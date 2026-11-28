@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
 import { requirePageWrite } from "@/modules/auth-rbac/middleware/page-access";
+import { setKeyWriteAccess } from "@/lib/mutations/mcp-key-access";
 import { updateAlertPreferences } from "@/lib/account/alert-preferences";
 
 export type KeyState = { success: boolean; rawKey?: string; error?: string };
@@ -28,12 +29,18 @@ export async function createMcpKeyAction(_prev: KeyState, formData: FormData): P
   return { success: true, rawKey };
 }
 
-export async function setMcpWritesAction(formData: FormData): Promise<void> {
+export async function setMcpWritesAction(_prev: KeyState, formData: FormData): Promise<KeyState> {
   const { user, company } = await requireCompany();
-  await requirePageWrite(user.id, company.id, "manage-account");
-  const enabled = formData.get("enabled") === "true";
-  await prisma.user.update({ where: { id: user.id }, data: { mcpWritesEnabled: enabled } });
-  revalidatePath("/manage/account");
+  try {
+    await requirePageWrite(user.id, company.id, "manage-account");
+    const enabled = formData.get("enabled");
+    if (enabled !== "true" && enabled !== "false") throw new Error("Invalid write setting.");
+    await setKeyWriteAccess(prisma, user.id, company.id, Number(formData.get("id")), enabled === "true");
+    revalidatePath("/manage/account");
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Could not update key access." };
+  }
 }
 
 export async function revokeMcpKeyAction(formData: FormData): Promise<void> {

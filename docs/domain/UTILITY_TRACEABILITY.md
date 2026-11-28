@@ -132,7 +132,7 @@ Reverse trace note: every implemented element row above maps to at least one req
 | REQ-10 backup | password + source export | module bound; no retry UI | Backup stored or error | backup owner; recovery = retry create | Not rehearsed |
 | REQ-10 restore | password + confirm + safety export | full transaction; no selective restore | Restored or rollback | backup owner; recovery = safety backup | GAP-07 |
 | REQ-11 MCP READ | page READ | no timeout/retry; no read-only DB restriction | Result may include unintended writes | MCP owner; recovery = process restart | GAP-04 |
-| REQ-11 MCP WRITE | writes toggle + page WRITE + approval | no retry; one audit entry | Result, error, or PENDING | MCP owner; approval dead-ends | GAP-05 |
+| REQ-11 MCP WRITE | per-key writes + page WRITE + approval | no retry; one audit entry | Result, error, or PENDING | MCP owner; approval dead-ends | GAP-05 |
 | REQ-10 scheduled backup | BackupSchedule exists | no runner | Never runs | backup owner; stop condition absent | GAP-11 |
 
 ## Orphans and Broken Links
@@ -198,7 +198,7 @@ Reverse trace note: every implemented element row above maps to at least one req
 | Restore happy | Valid password + RESTORE | Safety backup then restore | DEFERRED | not rehearsed |
 | Restore interrupted | Mid-transaction failure | Transaction rollback claimed by module | DEFERRED | not rehearsed |
 | MCP unauthorized key | Missing/invalid key | Boot fails fast | MAPPED | static |
-| MCP writes disabled | Flag false | WRITE tool rejected | MAPPED | static |
+| MCP writes disabled | Key grant false | WRITE tool rejected | MAPPED | static |
 | MCP READ isolation | READ handler invokes a write-capable helper | No read-only client supplied | DEFERRED | GAP-04; security |
 | MCP approval-required | needsApproval | PendingApproval only; no executor | DEFERRED | GAP-05 |
 | Cron unauthorized | Missing/wrong secret | 401 | MAPPED | static |

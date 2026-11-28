@@ -16,7 +16,7 @@ Last checked: 2026-11-19. Sources: `src/app/**/page.tsx`, `src/app/**/route.ts`,
 | PAGE-HOME | `/dashboard` | `src/app/(dashboard)/dashboard/page.tsx` | pageKey `dashboard` | implemented | Reads project/task/in-progress counts |
 | PAGE-TASKS | `/tasks` | `src/app/(dashboard)/tasks/page.tsx` | pageKey `tasks` | implemented | Lists tasks; create form; inline status update |
 | PAGE-TASK-DETAIL | `/tasks/[id]` | `src/app/(dashboard)/tasks/[id]/page.tsx` | pageKey `tasks` (prefix match) | implemented | Reads task/comments; status update; add comment |
-| PAGE-ACCOUNT | `/manage/account` | `src/app/(dashboard)/manage/account/page.tsx` | pageKey `manage-account`, always accessible | implemented | Profile; MCP keys/writes toggle; email alert prefs |
+| PAGE-ACCOUNT | `/manage/account` | `src/app/(dashboard)/manage/account/page.tsx` | pageKey `manage-account`, always accessible | implemented | Profile; MCP keys and per-key write access; email alert prefs |
 | PAGE-USERS | `/manage-system/users` | `src/app/(dashboard)/manage-system/users/page.tsx` | pageKey `manage-system-users` | implemented | Members/invitations; invite; revoke |
 | PAGE-BACKUPS | `/manage-system/backups` | `src/app/(dashboard)/manage-system/backups/page.tsx` | pageKey `manage-system-backups` | implemented | Create/list/preview/restore/delete |
 | PAGE-PROJECTS | `/projects` | placeholder | pageKey `projects` | placeholder | None |

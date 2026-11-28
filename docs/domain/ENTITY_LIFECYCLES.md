@@ -20,7 +20,7 @@ Last checked: 2026-11-19. Derived from `prisma/schema.prisma`, `src/modules/**`,
 | ENT-BACKUP `Backup` | row + storage locations | backup | backups | backup service | Restore point |
 | ENT-SCHED `BackupSchedule` | `isActive`, `nextRunAt` | backup | none | unused | Scheduled backups (unimplemented) |
 | ENT-APPROVAL `PendingApproval` | `status` default `PENDING` | auth-rbac/app | none | `approvalRouter` | Maker-checker (no executor) |
-| ENT-MCPKEY `McpApiKey` | `revokedAt`, `lastUsedAt` | MCP/auth | account | validator, account actions | Agent auth |
+| ENT-MCPKEY `McpApiKey` | `writesEnabled`, `revokedAt`, `lastUsedAt` | MCP/auth | account | validator, account actions | Agent auth |
 | ENT-DRIVE `CompanyGoogleDrive` | connection row + env | google-drive | none | `isConnected`, `saveConnection` | Drive storage |
 | ENT-GROUP/PROJECT/APP | row presence / archived | workspace | placeholders | seed only | Project organization |
 | ENT-SCHEMA-ONLY Discussion/FileFolder/FileRecord/TimeRecord/CalendarEvent/Milestone/Issue/SavedSearch/GroupMember/GroupApplication | row presence | none implemented | placeholders | none | Proposed clone scope |
@@ -226,7 +226,7 @@ No APPROVED/REJECTED/CANCELLED transition is implemented. Payload is stored JSON
 | ACTIVE | row, `revokedAt=null` | no |
 | REVOKED | `revokedAt` set | yes |
 
-Transitions: create (raw key shown once, bcrypt hash stored) → validate at boot (constant-time compare, updates `lastUsedAt`) → revoke. Multiple active keys per user allowed. Keys are company-scoped. Revocation affects next boot, not a running subprocess. No rotation UI beyond create/revoke.
+Transitions: create (raw key shown once, bcrypt hash stored) → validate at boot (constant-time compare, updates `lastUsedAt`) → revoke. Multiple active keys per user allowed. Keys are company-scoped. Each key starts read-only. Changes are audited and apply to subsequent write calls in open HTTP and stdio sessions. Revoked keys cannot authorize writes. No rotation UI beyond create/revoke.
 
 ## Domain: Google Drive Connection
 

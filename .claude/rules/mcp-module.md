@@ -83,7 +83,7 @@ The portable module accepts all app-specific behavior via callbacks. No concrete
 createMcpServer({
   db,               // PrismaClient — injected by subprocess entry
   toolRegistry,     // frozen ToolRegistry — injected by subprocess entry
-  apiKeyValidator,  // (rawKey, companyId) => Promise<{ userId, companyId }> — app-side
+  apiKeyValidator,  // (rawKey, companyId) => Promise<{ userId, companyId, apiKeyId }> — app-side
   permissionChecker,// (userId, companyId, pageKey, level) => Promise<void> — app-side, wraps requirePageAccess/requireWriteGate
   approvalRouter,   // (gate, toolName, input) => Promise<{ pendingApprovalId }> — app-side, wraps submitForApprovalIfNeeded
   auditWriter,      // (entry: AuditEntry) => Promise<void> — app-side, writes to WriteAuditLog
@@ -126,7 +126,7 @@ API key and company context are resolved **once at subprocess startup** — not 
 const rawKey = process.env.MCP_API_KEY;
 const companyId = Number(process.env.MCP_COMPANY_ID);
 const session = await apiKeyValidator(rawKey, companyId);
-// session = { userId, companyId } — held for lifetime of subprocess
+// session = { userId, companyId, apiKeyId } — held for lifetime of subprocess
 ```
 
 - **No per-request HTTP headers** (`x-api-key`, `x-company-id` do not exist in this architecture)
@@ -258,6 +258,8 @@ All handler responses must serialize types that don't cross JSON cleanly:
 Never return raw Prisma model objects — always map to a typed response shape that applies these conversions. Same discipline as server actions returning to the client.
 
 ## MCP Writes Toggle
+
+Each new key is read-only. Bind the permission checker to the authenticated key ID on HTTP and stdio, and read its current grant before each WRITE authorization. Keep page permissions and approvals in force.
 
 Every mutation handler must check the write toggle before calling the gatekeeper:
 

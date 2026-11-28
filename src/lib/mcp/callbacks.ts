@@ -27,29 +27,29 @@ export function createApiKeyValidator(db: PrismaClient): McpApiKeyValidator {
       if (key.revokedAt) continue;
       if (await bcrypt.compare(rawKey, key.keyHash)) {
         await db.mcpApiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
-        return { userId: key.userId, companyId };
+        return { userId: key.userId, companyId, apiKeyId: key.id };
       }
     }
     throw new Error("Invalid MCP API key.");
   };
 }
 
-export const permissionChecker: McpPermissionChecker = async (userId, companyId, pageKey, level: McpAccessLevel) => {
-  if (level === "READ") {
-    await requirePageAccess(userId, companyId, pageKey);
-    return;
-  }
-
-  const user = await requireWriteUser(userId);
-  if (!user) throw new Error("MCP writes are not enabled for this user.");
-  const gate = await requireWriteGate(userId, companyId, pageKey);
-  return { needsApproval: gate.needsApproval };
-};
-
-async function requireWriteUser(userId: number): Promise<boolean> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { mcpWritesEnabled: true } });
-  if (!user?.mcpWritesEnabled) throw new Error("MCP writes are not enabled. Enable them in My Account.");
-  return true;
+export function createPermissionChecker(db: PrismaClient, apiKeyId: number): McpPermissionChecker {
+  return async (userId, companyId, pageKey, level: McpAccessLevel) => {
+    if (level === "READ") {
+      await requirePageAccess(userId, companyId, pageKey);
+      return;
+    }
+    const key = await db.mcpApiKey.findUnique({
+      where: { id: apiKeyId, userId, companyId, revokedAt: null },
+      select: { writesEnabled: true },
+    });
+    if (!key?.writesEnabled) {
+      throw new Error("MCP writes are not enabled for this key. Check My Account.");
+    }
+    const gate = await requireWriteGate(userId, companyId, pageKey);
+    return { needsApproval: gate.needsApproval };
+  };
 }
 
 export const approvalRouter: McpApprovalRouter = async (userId, companyId, requiredPageKey, toolName, input) => {

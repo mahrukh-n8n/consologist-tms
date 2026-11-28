@@ -57,5 +57,6 @@ export interface OverrideAuditState {
 
 /** MCP write toggle state - used for MCP_WRITES */
 export interface McpWritesAuditState {
+  keyId?: number; // Older entries describe the user-wide switch.
   enabled: boolean;
 }

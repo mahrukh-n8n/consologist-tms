@@ -11,6 +11,7 @@
     "test": "vitest run",
     "mcp": "tsx scripts/mcp-server.ts",
     "db:generate": "prisma generate",
+    "predb:push": "prisma db execute --schema prisma/schema.prisma --file prisma/prepare-mcp-key-access.sql",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "alerts:due": "tsx scripts/send-due-alerts.ts",

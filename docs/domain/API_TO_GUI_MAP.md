@@ -64,7 +64,7 @@ Last checked: 2026-11-19. Sources: `src/app/**/actions.ts`, `src/app/api/**/rout
 | MCP-ACCOUNT-PREFS `account.get_alert_prefs` | READ | — | — | empty transform | 4 booleans | permission | `getAlertPreferences` | statically traced |
 | MCP-ACCOUNT-PREFS-UPDATE `account.update_alert_prefs` | WRITE | 4 booleans | — | `updateAlertPreferencesSchema` | saved prefs | permission | `updateAlertPreferences` | statically traced |
 
-MCP dispatch validates the API key once at boot (`MCP_API_KEY`, `MCP_COMPANY_ID`), filters tools by page permission, enforces `mcpWritesEnabled` for WRITE, routes approval-required writes to `PendingApproval`, and writes one audit entry per invocation. READ tools currently receive the unrestricted Prisma client (`runReadOnlyTool` is not supplied) — GAP-04.
+MCP dispatch validates the API key once at boot (`MCP_API_KEY`, `MCP_COMPANY_ID`), filters tools by page permission, enforces the authenticated key’s current `writesEnabled` for WRITE, routes approval-required writes to `PendingApproval`, and writes one audit entry per invocation. READ tools currently receive the unrestricted Prisma client (`runReadOnlyTool` is not supplied) — GAP-04.
 
 ## GUI Actions → Shared Implementation
 
@@ -76,7 +76,7 @@ MCP dispatch validates the API key once at boot (`MCP_API_KEY`, `MCP_COMPANY_ID`
 | `/tasks` | Status save | `updateTaskStatusAction` | `gkUpdateTaskStatus` | row status | invalid parse silent | Status |
 | `/tasks/[id]` | Add comment | `addTaskCommentAction` | `createTaskComment` → `gkCreateComment` | comment list | `notify`; pending | Comment + alerts |
 | `/tasks` | Open task | link + new-tab icon | — | detail page | `notFound()` | Navigation |
-| `/manage/account` | Create/revoke key; toggle writes; save prefs | `createMcpKeyAction`, `revokeMcpKeyAction`, `setMcpWritesAction`, `updateAlertPrefsAction` | key/preferences services | key once; badges; checkboxes | `notify`; pending | MCP/alert control |
+| `/manage/account` | Create/revoke key; set per-key writes; save prefs | `createMcpKeyAction`, `revokeMcpKeyAction`, `setMcpWritesAction`, `updateAlertPrefsAction` | key/preferences services | key once; badges; checkboxes | `notify`; pending | MCP/alert control |
 | `/manage-system/users` | Invite/revoke | `inviteUserAction`, `revokeInvitationAction` | `inviteWorkspaceUser`, `revokeWorkspaceInvitation` | member/invite lists | `notify`; pending | Membership |
 | `/manage-system/backups` | Create/preview/restore/delete | backup actions | `backup-service` | backup table + preview | `notify`; `<details>`; pending | Data protection |
 | `/forgot-password` | Send link | `forgotPasswordAction` | auth-session email | generic sent message | always generic | Reset |

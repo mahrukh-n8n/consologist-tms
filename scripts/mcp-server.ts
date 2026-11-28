@@ -3,7 +3,7 @@ import { getPrisma, runMcpReadOnly } from "@/lib/db";
 import { registerMcpTools } from "@/lib/mcp/register-tools";
 import {
   createApiKeyValidator,
-  permissionChecker,
+  createPermissionChecker,
   approvalRouter,
   auditWriter,
 } from "@/lib/mcp/callbacks";
@@ -28,7 +28,7 @@ async function main() {
       db,
       runReadOnlyTool: (_toolName, handler) => runMcpReadOnly(handler),
       apiKeyValidator,
-      permissionChecker,
+      permissionChecker: createPermissionChecker(db, session.apiKeyId),
       approvalRouter,
       auditWriter,
     }

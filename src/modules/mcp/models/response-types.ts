@@ -15,6 +15,7 @@
  */
 
 export type McpApiKeyRecord = {
+  writesEnabled: boolean;
   id: number;
   keyPrefix: string;
   label: string | null;
@@ -36,5 +37,5 @@ export type McpApiKeyResponse = {
 };
 
 export type McpWriteToggleResponse = {
-  mcpWritesEnabled: boolean;
+  writesEnabled: boolean;
 };

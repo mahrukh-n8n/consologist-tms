@@ -271,7 +271,7 @@ function formatMcpWrites(
   const afterValue = after.enabled ? "Enabled" : "Disabled";
 
   return {
-    summary: `Changed MCP writes from "${beforeValue}" to "${afterValue}"`,
+    summary: `Changed MCP writes${after.keyId ? ` for key #${after.keyId}` : ""} from "${beforeValue}" to "${afterValue}"`,
     changes: [
       {
         field: "MCP writes",

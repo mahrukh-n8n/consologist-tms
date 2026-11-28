@@ -8,6 +8,7 @@ set -e
 PRISMA_CLI="node node_modules/prisma/build/index.js"
 
 echo "==> Pushing Prisma schema (development mode)..."
+$PRISMA_CLI db execute --schema prisma/schema.prisma --file prisma/prepare-mcp-key-access.sql
 $PRISMA_CLI db push --skip-generate
 echo "==> Schema ready."
 

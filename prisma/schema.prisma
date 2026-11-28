@@ -131,6 +131,7 @@ model User {
   permissionAuditTarget     PermissionAuditLog[]       @relation("permissionAuditTarget")
   pendingApprovalSubmissions PendingApproval[] @relation("PendingApprovalSubmitter")
   pendingApprovalReviews     PendingApproval[] @relation("PendingApprovalReviewer")
+  /// Legacy user-wide grant used only when upgrading existing keys.
   mcpWritesEnabled          Boolean @default(false) @map("mcp_writes_enabled")
   mcpApiKeys                McpApiKey[]
   groupMembers              GroupMember[]
@@ -371,6 +372,7 @@ model Notification {
 }
 
 model McpApiKey {
+  writesEnabled Boolean @default(false) @map("writes_enabled")
   id         Int       @id @default(autoincrement())
   userId     Int       @map("user_id")
   companyId  Int       @map("company_id")

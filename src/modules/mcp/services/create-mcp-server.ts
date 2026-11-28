@@ -27,7 +27,7 @@ export type McpServer = {
   /**
    * Dispatch a tools/list request.
    * Filters to tools the session user has access to (READ or WRITE).
-   * WRITE tools are hidden when mcpWritesEnabled=false (enforced via permissionChecker).
+   * WRITE tools are hidden when the authenticated key has writes disabled (enforced via permissionChecker).
    */
   handleListTools(): Promise<McpListToolsResponse>;
 

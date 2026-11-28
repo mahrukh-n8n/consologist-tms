@@ -275,7 +275,7 @@ Create `src/lib/mcp/callbacks.ts` with app-side implementations. These are the *
 | Callback | Responsibility | App systems it adapts |
 |---|---|---|
 | `createApiKeyValidator` | Validates raw key + companyId at subprocess startup. bcrypt-compare against stored `keyHash`, confirm user belongs to company, fire-and-forget `lastUsedAt` update. | `McpApiKey` table, `UserCompanyRole` |
-| `createPermissionChecker` | READ: calls `requirePageAccess`. WRITE: checks `mcpWritesEnabled` for every role, then calls `requireWriteGate` unless SUPER_ADMIN bypasses page approval. | `requirePageAccess`, `requireWriteGate`, user `mcpWritesEnabled` flag |
+| `createPermissionChecker` | READ: calls `requirePageAccess`. WRITE: checks the authenticated key’s current `writesEnabled` for every role, then calls `requireWriteGate` unless SUPER_ADMIN bypasses page approval. | `requirePageAccess`, `requireWriteGate`, active key’s `writesEnabled` flag |
 | `createApprovalRouter` | Creates `PendingApproval` when `needsApproval=true`. Looks up `entityType` from `PAGE_ENTITY_MAP` using the tool's `requiredPageKey` (the single trusted source). | `submitForApproval`, `getEntityTypeForPage` |
 | `createAuditWriter` | Writes every tool invocation to the audit log with `source: "mcp"`, status, duration, args, and error/result detail. | `AuditLog` table |
 
@@ -293,18 +293,18 @@ export function createApiKeyValidator(db: PrismaClient): McpApiKeyValidator {
     // bcrypt-compare against stored keyHash
     // confirm user belongs to company
     // update lastUsedAt (fire-and-forget)
-    return { userId, companyId };
+    return { userId, companyId, apiKeyId: matchedKey.id };
   };
 }
 
 // 2. permissionChecker — enforces page-level access + MCP write toggle
-export function createPermissionChecker(db: PrismaClient): McpPermissionChecker {
+export function createPermissionChecker(db: PrismaClient, apiKeyId: number): McpPermissionChecker {
   return async (userId, companyId, pageKey, level) => {
     if (level === "READ") {
       await requirePageAccess(userId, companyId, pageKey);
       return;
     }
-    // Check write toggle — throw if disabled
+    // Read the active key by apiKeyId, userId and companyId. Deny if it lacks write access.
     // return { needsApproval } from requireWriteGate(...)
   };
 }
@@ -379,7 +379,7 @@ async function boot() {
   const mcpServer = createMcpServer(
     { ...session, requestId: randomUUID() },
     toolRegistry,
-    { db, apiKeyValidator: createApiKeyValidator(db), permissionChecker: createPermissionChecker(db), approvalRouter: createApprovalRouter(), auditWriter: createAuditWriter(db) }
+    { db, apiKeyValidator: createApiKeyValidator(db), permissionChecker: createPermissionChecker(db, session.apiKeyId), approvalRouter: createApprovalRouter(), auditWriter: createAuditWriter(db) }
   );
 
   await startStdioTransport(mcpServer);

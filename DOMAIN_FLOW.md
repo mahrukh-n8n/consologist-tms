@@ -85,7 +85,7 @@ Conflict decisions:
 | PAGE-HOME | Home | `/dashboard` | `src/app/(dashboard)/dashboard/page.tsx` | pageKey `dashboard` | reads counts of projects/tasks/in-progress | Workspace overview; static |
 | PAGE-TASKS | Tasks | `/tasks` | `src/app/(dashboard)/tasks/page.tsx` | pageKey `tasks` | lists tasks; create form; inline status update | Task work surface; static |
 | PAGE-TASK-DETAIL | Task detail | `/tasks/[id]` | `src/app/(dashboard)/tasks/[id]/page.tsx` | pageKey `tasks` (matched by prefix) | reads task/comments; status update; add comment | Task + discussion; static |
-| PAGE-ACCOUNT | My Account | `/manage/account` | `src/app/(dashboard)/manage/account/page.tsx` | pageKey `manage-account`, always accessible | profile; MCP keys/writes toggle; alert preferences | Account control; static |
+| PAGE-ACCOUNT | My Account | `/manage/account` | `src/app/(dashboard)/manage/account/page.tsx` | pageKey `manage-account`, always accessible | profile; MCP keys and per-key write access; alert preferences | Account control; static |
 | PAGE-USERS | Users | `/manage-system/users` | `src/app/(dashboard)/manage-system/users/page.tsx` | pageKey `manage-system-users`, admin-only nav | list members/invitations; invite; revoke | Membership admin; static |
 | PAGE-BACKUPS | Backups | `/manage-system/backups` | `src/app/(dashboard)/manage-system/backups/page.tsx` | pageKey `manage-system-backups`, admin-only nav | create/list/preview/restore/delete | Data protection; static |
 | PAGE-PROJECTS | Projects | `/projects` | placeholder | pageKey `projects` | none (placeholder) | **Not implemented** |
@@ -116,7 +116,7 @@ flowchart TD
     F --> G["Assignee email alerts"]
     D --> H["/manage-system/users: invite/revoke"]
     D --> I["/manage-system/backups: create/preview/restore/delete"]
-    D --> J["/manage/account: MCP keys, writes toggle, alert prefs"]
+    D --> J["/manage/account: MCP keys, per-key writes, alert prefs"]
     K["MCP client"] --> L["stdio server: key -> permissions -> tool"]
     L --> E
     L --> H
@@ -133,7 +133,7 @@ Status: statically traced from code; not runtime verified.
 | Entity / table / model | Ownership, relationship, cardinality | Key fields | Related pages | APIs/functions | Actual read/use / benefit |
 |---|---|---|---|---|---|
 | `Company` (workspace) | Root of tenant; 1-N groups, tags, RBAC records, backups | `id`, `name` | all dashboard | `requireCompany`, `getActiveCompany` | Tenant scope for every query |
-| `User` | Global identity; N-M companies via `UserCompanyRole` | `email`, `fullName`, `passwordHash`, `mcpWritesEnabled` | auth/account | `loginAction`, `createSession` | Authentication and recipient identity |
+| `User` | Global identity; N-M companies via `UserCompanyRole` | `email`, `fullName`, `passwordHash` | auth/account | `loginAction`, `createSession` | Authentication and recipient identity |
 | `UserCompanyRole` | User N-M Company + `Role` | `userId`, `companyId`, `role` | shell/user admin | `getUserRole` | SUPER_ADMIN bypass; admin nav |
 | `Session` | 1-N User | `token`, `expiresAt` | login/logout | `createSession`, `destroySession` | Revocable login |
 | `EmailToken` | 1-N User, one-time | `token`, `type`, `expiresAt`, `consumedAt` | reset | `createEmailToken`, `consumeEmailToken` | Password reset |
@@ -175,7 +175,7 @@ Status: statically traced from code; not runtime verified.
 | `previewRestoreAction` | id, password | preview counts | backups row | reads/decrypts/validates backup | Decision support; statically traced |
 | `executeRestoreAction` | id, password, confirm=`RESTORE` | `{success,error}` | backups row | safety backup + destructive restore | Recovery; **not rehearsed** |
 | `createMcpKeyAction` | label | raw key once | account page | creates `McpApiKey` | MCP auth; statically traced |
-| `setMcpWritesAction` | enabled | void | account page | toggles `User.mcpWritesEnabled` | Safety switch; statically traced |
+| `setMcpWritesAction` | key ID, enabled | success/error | account page | sets the active owned key’s write access and records the change | Safety switch; statically traced |
 | `revokeMcpKeyAction` | id | void | account page | sets `revokedAt` | Key revocation; statically traced |
 | `updateAlertPrefsAction` | 4 booleans | void | account page | upserts preferences | Alert control; statically traced |
 | `forgotPasswordAction` | email | generic redirect | forgot page | creates token; best-effort email | Reset link; statically traced |
@@ -242,7 +242,7 @@ stateDiagram-v2
 | Write access | access level READ_WRITE | forms visible (no disable logic beyond server) | `requirePageWrite`/`requireWriteGate` | Static |
 | Approval-required page | `requiresApproval=true` | no mutation-button hiding implemented | creates PendingApproval; **no executor** | GAP-05 |
 | Admin nav | `Role.ADMIN`/`SUPER_ADMIN` | hides admin items | page checks still apply | Static |
-| MCP writes | `User.mcpWritesEnabled` default false | account toggle | `permissionChecker` rejects | Static |
+| MCP writes | `McpApiKey.writesEnabled` default false | account toggle | `permissionChecker` rejects | Static |
 | MCP key | per-user/company, revocable | account page | bcrypt compare at boot | Static |
 | Email alert types | per-user preferences, default true | account checkboxes | service checks | Static |
 | Plan matrix (Free/Pro/Business/Enterprise) | captured reference | none | none | **Not implemented** (GAP-01) |

@@ -100,7 +100,7 @@ Key boundaries:
   Tool handlers live in `src/lib/mcp/tools/`.
 - `Company` = Freedcamp workspace. Groups → projects → apps → items.
 - Files use Google Drive (`CompanyGoogleDrive`), not S3.
-- `mcpWritesEnabled` defaults to false; the MCP write toggle applies to SUPER_ADMIN too.
+- MCP keys start read-only. Each key has its own write setting, including keys owned by SUPER_ADMIN.
 
 ## MCP parity
 

@@ -17,7 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { getPrisma, runMcpReadOnly } from "@/lib/db";
 import { registerMcpTools } from "@/lib/mcp/register-tools";
-import { approvalRouter, auditWriter, createApiKeyValidator, permissionChecker } from "@/lib/mcp/callbacks";
+import { approvalRouter, auditWriter, createApiKeyValidator, createPermissionChecker } from "@/lib/mcp/callbacks";
 import { resolveApiKeyByKey } from "@/lib/mcp/api-key-resolver";
 import {
   createMcpServer,
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       db,
       runReadOnlyTool: (_toolName, handler) => runMcpReadOnly(handler),
       apiKeyValidator,
-      permissionChecker,
+      permissionChecker: createPermissionChecker(db, session.apiKeyId),
       approvalRouter,
       auditWriter,
     }

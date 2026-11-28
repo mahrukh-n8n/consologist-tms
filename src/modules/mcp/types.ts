@@ -203,6 +203,7 @@ export type McpToolDefinition<TDb = unknown> = {
  * Returned once at subprocess startup; held for session lifetime.
  */
 export type McpValidatedSession = {
+  apiKeyId: number;
   userId: number;
   companyId: number;
 };

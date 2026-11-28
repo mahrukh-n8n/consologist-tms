@@ -2,6 +2,7 @@ import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NotifyForm } from "@/components/ui/notify-form";
 import { McpKeyForm } from "./key-form";
 import { revokeMcpKeyAction, setMcpWritesAction, updateAlertPrefsAction } from "./actions";
 import { getAlertPreferences } from "@/lib/account/alert-preferences";
@@ -70,18 +71,10 @@ export default async function AccountPage() {
         <CardHeader>
           <CardTitle>MCP access</CardTitle>
           <CardDescription>
-            API keys authenticate the MCP server over Streamable HTTP (<code>/api/mcp</code>) or stdio. Writes are off by default.
+            API keys authenticate the MCP server over Streamable HTTP (<code>/api/mcp</code>) or stdio. New keys are read-only. Allow writes for an individual key to use your existing permissions and approvals. <a className="underline" href="/htmldocs/index.html#mcp-keys">Key access help</a>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form action={setMcpWritesAction} className="flex items-center gap-3">
-            <input type="hidden" name="enabled" value={user.mcpWritesEnabled ? "false" : "true"} />
-            <span className="text-sm">MCP writes: <strong>{user.mcpWritesEnabled ? "enabled" : "disabled"}</strong></span>
-            <Button type="submit" variant="outline" size="sm">
-              {user.mcpWritesEnabled ? "Disable writes" : "Enable writes"}
-            </Button>
-          </form>
-
           <McpKeyForm appUrl={process.env.APP_URL ?? ""} companyId={company.id} />
 
           {keys.length > 0 ? (
@@ -90,13 +83,26 @@ export default async function AccountPage() {
                 <div key={key.id} className="flex items-center justify-between rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)] text-sm">
                   <span>
                     {key.label ?? "Unlabeled"} · …{key.keyPrefix} ·{" "}
-                    {key.revokedAt ? "revoked" : "active"}
+                    {key.revokedAt ? "Revoked" : key.writesEnabled ? "Writes enabled" : "Read-only"}
                   </span>
                   {key.revokedAt ? null : (
-                    <form action={revokeMcpKeyAction}>
-                      <input type="hidden" name="id" value={key.id} />
-                      <Button type="submit" variant="ghost" size="sm">Revoke</Button>
-                    </form>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <NotifyForm
+                        action={setMcpWritesAction}
+                        fields={[
+                          { kind: "hidden", name: "id", defaultValue: String(key.id) },
+                          { kind: "hidden", name: "enabled", defaultValue: String(!key.writesEnabled) },
+                        ]}
+                        submitLabel={key.writesEnabled ? "Disable writes" : "Allow writes"}
+                        successTitle="Key access saved"
+                        errorTitle="Could not update key access"
+                        actionId={`mcp-key-writes-${key.id}`}
+                      />
+                      <form action={revokeMcpKeyAction}>
+                        <input type="hidden" name="id" value={key.id} />
+                        <Button type="submit" variant="ghost" size="sm">Revoke</Button>
+                      </form>
+                    </div>
                   )}
                 </div>
               ))}
