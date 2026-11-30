@@ -120,3 +120,9 @@ flowchart TD
 - No browser runtime test was run.
 
 The Documents page links to its archived list at `/documents?archived=1`. Both lists preserve the project filter during paging and open the same document drawer. Archive, Restore and Delete refresh list membership. The help link opens `/htmldocs/documents.html`.
+
+The Tasks list, board, table and matrix share `/tasks?includeClosed=1`. Changing views carries the toggle and search filters forward. A Closed status filter opens a closed-only view. Task details stay accessible by ID. Matching results beyond 500 tasks are accessible through Previous and Next.
+
+### Task moves
+
+In Tasks → List, selecting rows opens the destination picker. It lists active project/list pairs across visible projects even when the page is filtered to one project. Task details also expose Project and Task list in Edit.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock, CheckSquare, FolderOpen, Flame } from "lucide-react";
 import { requireCompany } from "@/lib/company/require-company";
+import { OPEN_TASK_STATUS_FILTER } from "@/lib/tasks/status";
 import { prisma } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access";
@@ -22,9 +23,9 @@ export default async function DashboardPage() {
     prisma.project.count({ where: { ...scope, archivedAt: null } }),
     prisma.task.count({ where: { project: scope } }),
     prisma.task.count({ where: { project: scope, status: "IN_PROGRESS" } }),
-    prisma.task.count({ where: { project: scope, status: { not: "COMPLETED" }, dueAt: { lt: now } } }),
+    prisma.task.count({ where: { project: scope, status: OPEN_TASK_STATUS_FILTER, dueAt: { lt: now } } }),
     prisma.task.findMany({
-      where: { project: scope, status: { not: "COMPLETED" } },
+      where: { project: scope, status: OPEN_TASK_STATUS_FILTER },
       include: { assignees: { include: { user: { select: { fullName: true } } } }, tags: { include: { tag: true } } },
       orderBy: [{ dueAt: "asc" }, { updatedAt: "desc" }],
       take: 5,

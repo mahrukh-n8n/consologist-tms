@@ -24,7 +24,7 @@ Last checked: 2026-11-19 (post-fix pass). Severity is acceptance impact, not eff
 | GAP-19 | No workspace switcher | Header switcher writes `activeCompanyId` after membership check | dashboard layout/actions |
 | GAP-20 | No project/group CRUD | Create/list groups and projects with gatekeepers | `/projects`, `src/lib/projects/service.ts` |
 | GAP-21 | Tags create-only | Tags page, rename/delete, attach/detach, MCP tools | `/manage-system/tags` |
-| GAP-22 | Status transitions unrestricted | Transition guard + `AuditLog` write | `src/lib/mutations/tasks.ts` |
+| GAP-22 | Status transitions unrestricted | All four workflow statuses intentionally support reopening; enum validation + `AuditLog` write | `src/lib/mutations/tasks.ts` |
 | GAP-23 | Unbounded backup list | Page/limit wrapper with total | `src/lib/backup/backup-service.ts` |
 | GAP-24 | bcrypt scan over all keys | Prefix narrowing | `src/lib/mcp/callbacks.ts` |
 | GAP-25 | Broken capture paths | Absolute paths in `app/CLAUDE.md` | `CLAUDE.md` |
@@ -54,3 +54,7 @@ Last checked: 2026-11-19 (post-fix pass). Severity is acceptance impact, not eff
 `review-required:` code-level gaps are resolved. Personal edition has no tiers or billing. Runtime verification now covers GUI auth/tasks/comments/tags/approvals/backups/restore/schedule, MCP stdio reads and writes, cron and Resend. Remaining blockers: GAP-R10 (Drive OAuth redirect URI) and cross-database restore rehearsal. See `RUNTIME_VERIFICATION.md`.
 
 The document lifecycle and row controls were verified separately. A full browser pass through the authenticated Documents page is still pending after a local compilation timeout. See [runtime verification](RUNTIME_VERIFICATION.md).
+
+### Task moves
+
+Resolved the same-project restriction on the task list toolbar and drag-and-drop destination. Cross-project transfers now include descendants and project-scoped references.

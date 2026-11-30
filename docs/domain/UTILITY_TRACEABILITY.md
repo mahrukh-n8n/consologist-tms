@@ -224,3 +224,9 @@ Reverse trace note: every implemented element row above maps to at least one req
 ### Document inventory and archive
 
 `documentListQuery` shares tenant, project, status and cursor filters between GUI row summaries and MCP. The GUI reads up to 25 rows plus a lookahead and fetches Markdown and attachment metadata on Open. `gkSetDocumentArchived` enforces project membership, applies the requested state idempotently and records changes in the same transaction. It also handles approved MCP requests. The existing project-documents backup source includes the nullable archive timestamp. Older backup rows restore as active.
+
+Task workflow choices are shared by all editors. The GUI and MCP share the task list query and status gatekeepers. The dashboard work queue, overdue counts, due reminders and daily diary all use the same open-status predicate, which includes Completed and excludes Closed.
+
+### Task moves
+
+`gkBulkUpdateTasks` resolves the active destination list, checks source and destination write access, validates the parent, transfers each selected tree once and records the bulk move. The list toolbar, drag and drop, edit form, inline pickers, approval executor and MCP share the gatekeeper.

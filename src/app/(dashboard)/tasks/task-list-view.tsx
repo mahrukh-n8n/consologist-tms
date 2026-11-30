@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, ExternalLink, ListChecks, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CircleHelp, ExternalLink, ListChecks, Trash2 } from "lucide-react";
 import { presentTask, type TaskWithRelations } from "@/lib/tasks/query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,9 +20,7 @@ export type TaskGroup = {
   tasks: TaskWithRelations[];
 };
 
-export type MoveTargetList = { id: number; name: string; projectName: string };
-
-function toInline(task: TaskWithRelations): InlineTask {
+function toInline(task: TaskWithRelations, parentTitles: Record<string, string>, depth: number): InlineTask {
   const row = presentTask(task);
   return {
     id: row.id,
@@ -37,17 +35,55 @@ function toInline(task: TaskWithRelations): InlineTask {
     customStatusId: task.customStatusId ?? null,
     assigneeIds: row.assignees.map((assignee) => assignee.id),
     tags: row.tags.map((tag) => tag.title),
+    parentId: row.parentId,
+    parentTitle: row.parentId && depth === 0 ? parentTitles[String(row.parentId)] : undefined,
+    subtaskCount: row.subtaskCount,
+    depth,
   };
+}
+
+/**
+ * Order a group as a tree: each parent is immediately followed by its subtasks,
+ * indented by depth. Children whose parent lives in another list stay top-level
+ * and show the parent title instead.
+ */
+function buildRows(tasks: TaskWithRelations[]): { task: TaskWithRelations; depth: number }[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const children = new Map<number, TaskWithRelations[]>();
+  const roots: TaskWithRelations[] = [];
+  for (const task of tasks) {
+    if (task.parentId && task.parentId !== task.id && byId.has(task.parentId)) {
+      const bucket = children.get(task.parentId) ?? [];
+      bucket.push(task);
+      children.set(task.parentId, bucket);
+    } else {
+      roots.push(task);
+    }
+  }
+
+  const rows: { task: TaskWithRelations; depth: number }[] = [];
+  const seen = new Set<number>();
+  const walk = (task: TaskWithRelations, depth: number) => {
+    if (seen.has(task.id)) return;
+    seen.add(task.id);
+    rows.push({ task, depth });
+    for (const child of children.get(task.id) ?? []) walk(child, depth + 1);
+  };
+  for (const root of roots) walk(root, 0);
+  for (const task of tasks) if (!seen.has(task.id)) walk(task, 0);
+  return rows;
 }
 
 export function TaskListView({
   groups,
+  includeClosed,
   projects,
-  lists,
+  parentTitles,
 }: {
   groups: TaskGroup[];
+  includeClosed: boolean;
   projects: TaskProjectOption[];
-  lists: MoveTargetList[];
+  parentTitles: Record<string, string>;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -112,7 +148,7 @@ export function TaskListView({
     const taskId = Number(event.dataTransfer.getData("text/plain")) || dragId;
     setDragId(null);
     if (!taskId) return;
-    void runBulk({ taskIds: [taskId], action: "move", listId, parentId: null }, "Task moved");
+    void runBulk({ taskIds: [taskId], action: "move", listId }, "Task moved");
   }
 
   function dropOnTask(event: React.DragEvent, parentId: number) {
@@ -125,6 +161,13 @@ export function TaskListView({
   }
 
   const selectedIds = [...selected];
+  const destinations = projects.flatMap(project => project.lists.map(list => ({
+    value: String(list.id), label: `${project.name} / ${list.name}`, projectId: project.id,
+  })));
+  const target = destinations.find(option => option.value === moveListId);
+  const crossesProject = target && groups.some(group =>
+    group.tasks.some(task => selected.has(task.id) && task.projectId !== target.projectId)
+  );
 
   return (
     <div className="space-y-4">
@@ -142,21 +185,23 @@ export function TaskListView({
             <SearchableSelect
               compact
               className="min-w-0 flex-1 sm:w-44 sm:flex-none"
-              placeholder="Move to list…"
+              placeholder="Destination project / list"
               id="bulk-move-list"
               value={moveListId}
               onChange={setMoveListId}
-              options={[{ value: "", label: "Move to list…" }, ...lists.map((list) => ({ value: String(list.id), label: `${list.projectName} / ${list.name}` }))]}
+              options={destinations}
             />
             <Button
               size="sm"
               variant="outline"
               disabled={busy || !moveListId}
-              onClick={() => runBulk({ taskIds: selectedIds, action: "move", listId: Number(moveListId), parentId: null }, "Tasks moved")}
+              onClick={() => runBulk({ taskIds: selectedIds, action: "move", listId: Number(moveListId) }, "Tasks moved")}
             >
               Move
             </Button>
+            <Link href="/htmldocs/index.html#task-moves" aria-label="Help moving tasks" title="Help moving tasks"><CircleHelp className="size-4" /></Link>
           </div>
+          {crossesProject && <p className="col-span-full basis-full text-xs text-muted-foreground">Subtasks move too. Only destination project members stay assigned.</p>}
           <Button size="sm" variant="outline" className="col-span-full" disabled={busy} onClick={() => runBulk({ taskIds: selectedIds, action: "move", parentId: null }, "Parent cleared")}>
             Detach parent
           </Button>
@@ -171,6 +216,7 @@ export function TaskListView({
 
       {groups.map((group) => {
         const members = projects.find((project) => project.name === group.projectName)?.members ?? [];
+        const rows = buildRows(group.tasks);
         return (
           <section
             key={group.listId}
@@ -184,11 +230,13 @@ export function TaskListView({
                 <h3 className="flex items-center gap-2 font-heading text-lg font-extrabold uppercase">
                   <ListChecks className="size-4 text-primary" /> {group.listName}
                 </h3>
-                <p className="text-[11px] text-muted-foreground">Drop a task here to move it to this list.</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Drop a task here to move it to this list. Indented rows are subtasks of the task above.
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="chip chip-paper">{group.tasks.length} tasks</span>
-                <Link href={`/tasks?listId=${group.listId}`} className="text-[11px] font-bold uppercase text-primary underline">
+                <Link href={`/tasks?listId=${group.listId}${includeClosed ? "&includeClosed=1" : ""}`} className="text-[11px] font-bold uppercase text-primary underline">
                   Open list
                 </Link>
               </div>
@@ -198,8 +246,8 @@ export function TaskListView({
               <>
                 {/* Mobile cards */}
                 <div className="space-y-2 md:hidden">
-                  {group.tasks.map((task) => {
-                    const inline = toInline(task);
+                  {rows.map(({ task, depth }) => {
+                    const inline = toInline(task, parentTitles, depth);
                     return (
                       <article
                         key={task.id}
@@ -245,8 +293,8 @@ export function TaskListView({
                       </tr>
                     </thead>
                     <tbody>
-                      {group.tasks.map((task) => {
-                        const inline = toInline(task);
+                      {rows.map(({ task, depth }) => {
+                        const inline = toInline(task, parentTitles, depth);
                         return (
                           <tr
                             key={task.id}

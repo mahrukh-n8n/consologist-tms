@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
 import { Filter, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ export function TaskFilters({
     quadrant: string;
     assigneeId: string;
     due: string;
+    includeClosed: string;
   };
   savedFilters: { id: number; title: string; filter: Record<string, string> }[];
 }) {
@@ -53,7 +55,7 @@ export function TaskFilters({
   }, [saveState, filterName]);
 
   function currentFilter(): Record<string, string> {
-    const values: Record<string, string> = { q, projectId, listId, status, priority, quadrant, assigneeId, due };
+    const values: Record<string, string> = { q, projectId, listId, status, priority, quadrant, assigneeId, due, includeClosed: current.includeClosed };
     return Object.fromEntries(Object.entries(values).filter(([, value]) => value));
   }
 
@@ -76,16 +78,7 @@ export function TaskFilters({
   ];
 
   function apply() {
-    const params = new URLSearchParams();
-    params.set("view", view);
-    if (q.trim()) params.set("q", q.trim());
-    if (projectId) params.set("projectId", projectId);
-    if (listId) params.set("listId", listId);
-    if (status) params.set("status", status);
-    if (priority) params.set("priority", priority);
-    if (quadrant) params.set("quadrant", quadrant);
-    if (assigneeId) params.set("assigneeId", assigneeId);
-    if (due) params.set("due", due);
+    const params = new URLSearchParams({ ...currentFilter(), view });
     router.push(`/tasks?${params.toString()}`);
   }
 
@@ -141,8 +134,7 @@ export function TaskFilters({
         <div className="w-36 space-y-1">
           <Label htmlFor="filter-status">Status</Label>
           <SearchableSelect id="filter-status" value={status} onChange={setStatus} options={[
-            { value: "", label: "Any" }, { value: "NO_PROGRESS", label: "No Progress" },
-            { value: "IN_PROGRESS", label: "In Progress" }, { value: "COMPLETED", label: "Completed" },
+            { value: "", label: "Any" }, ...TASK_STATUS_OPTIONS,
           ]} />
         </div>
         <div className="w-32 space-y-1">

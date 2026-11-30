@@ -10,6 +10,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { AssigneePicker } from "@/components/ui/assignee-picker";
 import { TagInput } from "@/components/ui/tag-input";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
 import { BlockSelect } from "@/components/ui/block-select";
 import { MarkdownField } from "@/components/documents/markdown-field";
 import { notify } from "@/lib/notifications/client";
@@ -40,11 +41,6 @@ export type TaskProjectOption = {
   members: { id: number; fullName: string; email: string }[];
 };
 
-const STATUS_OPTIONS = [
-  { value: "NO_PROGRESS", label: "No Progress", tone: "paper" as const },
-  { value: "IN_PROGRESS", label: "In Progress", tone: "cyan" as const },
-  { value: "COMPLETED", label: "Completed", tone: "lime" as const },
-];
 const QUADRANT_OPTIONS = [
   { value: "", label: "No quadrant", tone: "paper" as const },
   { value: "DO_FIRST", label: "Do first", tone: "pink" as const },
@@ -182,6 +178,7 @@ function TaskEditDialog({
                 setProjectId(next);
                 const nextProject = projects.find((item) => String(item.id) === next);
                 setListId(String(nextProject?.lists[0]?.id ?? ""));
+                setAssigneeIds(ids => ids.filter(id => nextProject?.members.some(member => member.id === id)));
               }}
               options={projects.map((item) => ({ value: String(item.id), label: item.name }))}
             />
@@ -198,7 +195,7 @@ function TaskEditDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Status</Label>
-            <BlockSelect id={`edit-status-${task.id}`} value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+            <BlockSelect id={`edit-status-${task.id}`} value={status} onChange={setStatus} options={TASK_STATUS_OPTIONS} />
           </div>
           <div className="space-y-1.5">
             <Label>Priority</Label>
@@ -226,6 +223,7 @@ function TaskEditDialog({
 
         <div className="space-y-1.5">
           <Label>Assignees</Label>
+          {Number(projectId) !== task.projectId && <p className="text-xs text-muted-foreground">Subtasks move too. Only destination project members stay assigned.</p>}
           <AssigneePicker id={`edit-assignees-${task.id}`} members={project?.members ?? []} value={assigneeIds} onChange={setAssigneeIds} />
         </div>
 
@@ -235,7 +233,7 @@ function TaskEditDialog({
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save task"}</Button>
+          <Button type="submit" disabled={pending || !listId}>{pending ? "Saving…" : "Save task"}</Button>
         </div>
       </form>
     </div>

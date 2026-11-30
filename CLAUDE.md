@@ -114,6 +114,7 @@ and MCP API-key creation/revocation (an agent must not mint its own credentials)
 - Optional **Vibrant & Block-based** theme via the top-right Flat/Block toggle; persisted in `localStorage`.
 - Tasks support list, board, table and Eisenhower-matrix views (`/tasks?view=…`), task-list creation, rename, archive and delete.
 - Subtasks (`Task.parentId`), parent reassignment, list moves, drag-and-drop in the list view (drop on a list header = move list, drop on a task = make subtask), bulk archive/unarchive/move/delete, task archive (`Task.archivedAt`), archived tasks and archived task lists at `/tasks?archived=1`.
+- Hierarchy is visible everywhere: the list view nests subtasks under their parent with indentation (`buildRows`), parent rows carry a live subtask-count badge, and a subtask whose parent is outside the visible list shows `↳ parent title`. Board/table/matrix show the same badge and parent line; the task drawer and `/tasks/[id]` show a hierarchy block with the parent link and child list.
 - Project access override: `ProjectMember.accessOverride` (INHERIT / READ_ONLY / COMMENT / READ_WRITE) refines the workspace role per project; enforced by `getProjectAccess`/`assertProjectWrite`/`assertProjectComment` in gatekeepers, GUI and MCP. Owners and workspace admins always have write.
 - Members can be removed from a project (Members dialog, `projects.remove_member`) or from the workspace (Users page, `users.remove_member`; guards: not self, not a project owner, never the last super admin).
 - Filters can be saved by name (`SavedSearch`, appKey `tasks`) and reapplied from the Filters panel.
@@ -151,7 +152,11 @@ MCP tools (shared gatekeepers): `tasks.list` / `tasks.create` / `tasks.update_st
 `backups.list` / `backups.create` / `backups.preview_restore` / `backups.restore` / `backups.delete`,
 `users.list` / `users.invite` / `users.revoke_invitation`,
 `account.get_alert_prefs` / `account.update_alert_prefs`,
-email alerts (due soon, overdue, comment, mention, daily diary digest) for assignees + alert cron,
+email alerts (due soon, overdue, comment, mention, daily diary digest) for assignees + alert cron.
+The digest and due alerts include only open tasks: not `CLOSED` (completed work remains open for review; custom
+statuses are labels and never close a task), not archived, and in an active task list and project. Deleted
+tasks are hard-deleted through the audited path and cannot appear. A member with the digest on receives the
+diary instead of per-task due/overdue mail.
 account page with MCP API keys and write toggle.
 
 Next slices follow `../RECONSTRUCTION-SCOPE.md`: discussions, files (Drive), calendar,

@@ -198,11 +198,17 @@ stateDiagram-v2
     IN_PROGRESS --> NO_PROGRESS
     COMPLETED --> IN_PROGRESS
     COMPLETED --> NO_PROGRESS
+    NO_PROGRESS --> CLOSED
+    IN_PROGRESS --> CLOSED
+    COMPLETED --> CLOSED
+    CLOSED --> NO_PROGRESS
+    CLOSED --> IN_PROGRESS
+    CLOSED --> COMPLETED
 ```
 
 | From | To | Trigger / guard | Actor / permission | Enforced by | Side effect / consumer | Terminal outcome / test |
 |---|---|---|---|---|---|---|
-| any `TaskStatus` | any `TaskStatus` | status update; no transition table guard | WRITE page access | `gkUpdateTaskStatus` | progress 100 only when COMPLETED; completedAt set/cleared | Status visible; unverified |
+| any `TaskStatus` | any `TaskStatus` | status update; no transition table guard | WRITE page access | `gkUpdateTaskStatus` | closing preserves completion history; Completed remains open for review | Closed hidden by default; reversible |
 | none | `Task` with status | create; project/list/assignee/date guards | WRITE page access | `gkCreateTask` | task + assignees + tags | Task visible; unverified |
 | pending | approved/rejected/cancelled | **no executor implemented** | reviewer (missing UI) | none | PendingApproval remains PENDING | **No terminal outcome**; gap |
 
@@ -308,3 +314,7 @@ Architect owns journeys; planner preserves IDs/scope; executor implements and up
 ### Document management
 
 On `/documents`, a project member opens a document from the Active or Archived list. Authorized writers can archive or restore it with `documents.set_archived`, or confirm permanent deletion with a reason through `documents.delete`. The GUI and MCP use the same project-scoped gatekeepers. See [entity lifecycles](docs/domain/ENTITY_LIFECYCLES.md).
+
+### Task moves
+
+On Tasks, select one or more tasks and a destination project/list. Writers in both projects can transfer a task and its descendants in one transaction. The same operation serves individual edits and the MCP bulk tool.

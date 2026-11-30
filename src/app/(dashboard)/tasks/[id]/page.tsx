@@ -18,7 +18,7 @@ import { SubtaskForm } from "./subtask-form";
 import { ArchiveTaskButton } from "./archive-task-button";
 import { listTaskFiles } from "@/lib/files/service";
 import { isConnected } from "@/modules/google-drive";
-import { assertProjectMember } from "@/lib/projects/access";
+import { assertProjectMember, canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access";
 
 const PRIORITY_TONE: Record<string, string> = {
   NONE: "chip-paper",
@@ -42,7 +42,10 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
   const [parent, children, projectTasks] = await Promise.all([
     task.parentId
-      ? prisma.task.findFirst({ where: { id: task.parentId }, select: { id: true, title: true } })
+      ? prisma.task.findFirst({
+          where: { id: task.parentId, project: { group: { companyId: company.id } } },
+          select: { id: true, title: true },
+        })
       : Promise.resolve(null),
     prisma.task.findMany({
       where: { parentId: task.id, archivedAt: null },
@@ -57,9 +60,10 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     }),
   ]);
 
+  const seeAll = await canSeeAllProjects(prisma, user.id, company.id);
   const [projects, customStatuses] = await Promise.all([
     prisma.project.findMany({
-      where: { group: { companyId: company.id }, archivedAt: null },
+      where: { ...projectVisibilityWhere(company.id, user.id, seeAll), archivedAt: null },
       select: {
         id: true, name: true,
         taskLists: { where: { archived: false }, select: { id: true, name: true }, orderBy: { order: "asc" } },
@@ -102,7 +106,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           <span className={`chip ${PRIORITY_TONE[row.priority] ?? "chip-paper"}`}>{row.priority}</span>
           {row.customStatus ? <span className="chip chip-sun">{row.customStatus.name}</span> : null}
           {row.dueAt ? <span className="chip chip-cyan">Due {row.dueAt.slice(0, 10)}</span> : null}
-          {parent ? <Link href={`/tasks/${parent.id}`} className="chip chip-purple">Parent: {parent.title}</Link> : null}
+          {parent ? <Link href={`/tasks/${parent.id}`} className="chip chip-purple">↳ Subtask of {parent.title}</Link> : null}
+          {children.length ? (
+            <span className="chip chip-paper" title="Live subtasks of this task">
+              {children.length} subtask{children.length === 1 ? "" : "s"}
+            </span>
+          ) : null}
           <span className="chip chip-paper" title="Created">Created {task.createdAt.toISOString().slice(0, 10)}</span>
           <span className="chip chip-paper" title="Last updated">Updated {task.updatedAt.toISOString().slice(0, 10)}</span>
         </div>

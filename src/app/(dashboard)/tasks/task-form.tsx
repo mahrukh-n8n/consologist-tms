@@ -10,6 +10,7 @@ import { MarkdownField } from "@/components/documents/markdown-field";
 import { AssigneePicker } from "@/components/ui/assignee-picker";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { TagInput } from "@/components/ui/tag-input";
+import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
 import { BlockSelect } from "@/components/ui/block-select";
 import { notify } from "@/lib/notifications/client";
 import { createTaskAction, type TaskActionState } from "./actions";
@@ -22,11 +23,6 @@ type ProjectOption = {
   tags: string[];
 };
 
-const STATUSES = [
-  { value: "NO_PROGRESS", label: "No Progress", tone: "paper" as const },
-  { value: "IN_PROGRESS", label: "In Progress", tone: "cyan" as const },
-  { value: "COMPLETED", label: "Completed", tone: "lime" as const },
-];
 const QUADRANTS = [
   { value: "", label: "No quadrant", tone: "paper" as const },
   { value: "DO_FIRST", label: "Do first", tone: "pink" as const },
@@ -130,7 +126,7 @@ export function TaskCreateForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="status">Status</Label>
-          <BlockSelect id="status" name="status" value={status} onChange={setStatus} options={STATUSES} />
+          <BlockSelect id="status" name="status" value={status} onChange={setStatus} options={TASK_STATUS_OPTIONS} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="priority">Priority</Label>

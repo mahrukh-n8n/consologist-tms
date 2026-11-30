@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireCompany } from "@/lib/company/require-company";
+import { OPEN_TASK_STATUS_FILTER } from "@/lib/tasks/status";
 import { prisma } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -12,9 +13,9 @@ export default async function WidgetsPage() {
     prisma.project.count({ where: { group: { companyId: company.id }, archivedAt: null } }),
     prisma.task.count({ where: { project: { group: { companyId: company.id } } } }),
     prisma.task.count({ where: { project: { group: { companyId: company.id } }, status: "IN_PROGRESS" } }),
-    prisma.task.count({ where: { project: { group: { companyId: company.id } }, status: { not: "COMPLETED" }, dueAt: { lt: now } } }),
+    prisma.task.count({ where: { project: { group: { companyId: company.id } }, status: OPEN_TASK_STATUS_FILTER, dueAt: { lt: now } } }),
     prisma.task.findMany({
-      where: { project: { group: { companyId: company.id } }, status: { not: "COMPLETED" }, dueAt: { gte: now } },
+      where: { project: { group: { companyId: company.id } }, status: OPEN_TASK_STATUS_FILTER, dueAt: { gte: now } },
       orderBy: { dueAt: "asc" },
       take: 5,
       select: { id: true, title: true, dueAt: true },

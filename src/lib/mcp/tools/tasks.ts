@@ -40,7 +40,7 @@ const deleteCommentSchema = z.object({ commentId: z.coerce.number().int().positi
 export const taskTools: McpToolDefinition[] = [
   {
     name: "tasks.list",
-    description: "List tasks in this workspace, optionally filtered by project, list, status or assignee.",
+    description: "List open tasks, including Completed. Set includeClosed to include closed tasks, or status to CLOSED to list only closed tasks. Archived tasks have a separate filter.",
     inputSchema: listTasksSchema,
     requiredPageKey: "tasks",
     accessLevel: "READ",
@@ -87,8 +87,7 @@ export const taskTools: McpToolDefinition[] = [
     accessLevel: "WRITE",
     async handler(ctx, input) {
       const updated = await ctx.db.$transaction((tx) =>
-        gkUpdateTaskDetails(tx, ctx.companyId, ctx.userId, input as never)
-      );
+        gkUpdateTaskDetails(tx, ctx.companyId, ctx.userId, input as never), { isolationLevel: "Serializable" });
       const task = await ctx.db.task.findUniqueOrThrow({ where: { id: updated.id }, include: TASK_INCLUDE });
       return commitResult(presentTask(task));
     },
@@ -230,12 +229,12 @@ export const taskTools: McpToolDefinition[] = [
   },
   {
     name: "tasks.bulk",
-    description: "Bulk archive, unarchive or move tasks (target list and/or parent task).",
+    description: "Archive, restore or move one or more tasks. Set listId to an active list in any writable project. Cross-project moves include descendants and retain assignments to destination members. Set parentId separately to reparent or detach.",
     inputSchema: bulkTaskActionSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const result = await ctx.db.$transaction((tx) => gkBulkUpdateTasks(tx, ctx.companyId, ctx.userId, input as never));
+      const result = await ctx.db.$transaction((tx) => gkBulkUpdateTasks(tx, ctx.companyId, ctx.userId, input as never), { isolationLevel: "Serializable" });
       return commitResult(result);
     },
   },

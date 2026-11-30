@@ -154,3 +154,11 @@ Saving or forwarding alone is not utility. Secrets, raw MCP keys, session tokens
 | Active / Archived, Next page | `documents.list` with `archived`, optional `projectId` and `afterId` | Workspace/project visibility, latest update first, ID tie-breaker |
 | Archive / Restore | `documents.set_archived` with `documentId`, `archived` | Updates the archive timestamp and audits each transition |
 | Delete → reason → confirm | `documents.delete` | Existing audited deletion gatekeeper removes the document and attachments |
+
+### Task status and visibility
+
+The Tasks header shows counts for the current filters. Open includes Completed. **Show closed** adds closed tasks to any work view and **Hide closed** returns to open work. The status picker can reopen a task as No Progress, In Progress or Completed. MCP uses the same workflow through `tasks.update_status`, and the same list predicate through `tasks.list` with `includeClosed: true` or `status: "CLOSED"`. The archive filter remains independent.
+
+### Task moves
+
+Task list selection and list-header drops call the bulk task action. MCP `tasks.bulk` accepts the same `action: "move"`, `taskIds` and destination `listId`. An explicit `parentId` reparents or detaches selected tasks. Individual detail edits and `tasks.update` use the same transfer gate.

@@ -144,6 +144,45 @@ export function TaskDrawerProvider({
               ) : data ? (
                 <div className="space-y-6">
                   <section className="space-y-2">
+                    <h3 className="eyebrow text-muted-foreground">Hierarchy</h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {data.parent ? (
+                        <button
+                          type="button"
+                          onClick={() => openTask(data.parent!.id)}
+                          className="chip chip-purple"
+                          title={`Open parent task: ${data.parent.title}`}
+                        >
+                          ↳ Subtask of {data.parent.title}
+                        </button>
+                      ) : (
+                        <span className="chip chip-paper">Top-level task</span>
+                      )}
+                      <span className="chip chip-paper">
+                        {data.children.length} subtask{data.children.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    {data.children.length ? (
+                      <ul className="space-y-1">
+                        {data.children.map((child) => (
+                          <li key={child.id}>
+                            <button
+                              type="button"
+                              onClick={() => openTask(child.id)}
+                              className="flex w-full items-center justify-between gap-2 rounded-lg border border-border px-2 py-1 text-left text-sm hover:bg-muted"
+                            >
+                              <span className="truncate font-bold underline">{child.title}</span>
+                              <span className="chip chip-paper shrink-0">{child.status.replaceAll("_", " ")}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No subtasks yet.</p>
+                    )}
+                  </section>
+
+                  <section className="space-y-2">
                     <h3 className="eyebrow text-muted-foreground">Description</h3>
                     <TaskDescription taskId={data.task.id} description={data.task.description} onSaved={reload} />
                   </section>
@@ -161,6 +200,7 @@ export function TaskDrawerProvider({
                         status: data.task.status,
                         priority: data.task.priority,
                         quadrant: data.task.quadrant,
+                        parentId: data.task.parentId,
                         dueAt: data.task.dueAt,
                         customStatusId: data.task.customStatusId,
                         assigneeIds: data.task.assigneeIds,
@@ -169,6 +209,7 @@ export function TaskDrawerProvider({
                       progress={data.task.progress}
                       projects={projects}
                       customStatuses={customStatuses}
+                      parentOptions={data.parentOptions}
                       onSaved={reload}
                     />
                   </section>

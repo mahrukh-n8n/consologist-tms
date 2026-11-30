@@ -93,14 +93,16 @@ export async function createTaskAction(
 
 export async function updateTaskStatusAction(formData: FormData): Promise<void> {
   const { user, company } = await requireCompany();
-  await requireWriteGate(user.id, company.id, "tasks");
+  await requirePageWrite(user.id, company.id, "tasks");
   const parsed = updateTaskStatusSchema.safeParse({
     taskId: formData.get("taskId"),
     status: formData.get("status"),
   });
-  if (!parsed.success) return;
+  if (!parsed.success) throw new Error("Choose a valid task status.");
   await prisma.$transaction((tx) => gkUpdateTaskStatus(tx, company.id, user.id, parsed.data));
   revalidatePath("/tasks");
+  revalidatePath("/dashboard/tasks");
+  revalidatePath(`/tasks/${parsed.data.taskId}`);
 }
 
 export async function addTaskCommentAction(
@@ -197,16 +199,15 @@ export async function updateTaskDetailsAction(_prev: TaskActionState, formData: 
       priority: formData.get("priority"),
       quadrant: formData.get("quadrant") || undefined,
       parentId: formData.has("parentId") ? (String(formData.get("parentId")) || null) : undefined,
-      progress: formData.get("progress"),
+      progress: formData.get("progress") ?? undefined,
       dueAt: String(formData.get("dueAt") ?? "") || undefined,
       customStatusId: String(formData.get("customStatusId") ?? "") || undefined,
       assigneeIds: formData.getAll("assigneeIds").map(String),
       tags: String(formData.get("tags") ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
     });
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid task." };
-    await prisma.$transaction((tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data));
-    revalidatePath("/tasks");
-    revalidatePath(`/tasks/${parsed.data.taskId}`);
+    await prisma.$transaction((tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data), { isolationLevel: "Serializable" });
+    refreshTaskLocations();
     return { success: true };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Save failed." };
@@ -245,6 +246,14 @@ export async function updateTaskInlineAction(
       return { success: false, error: "Invalid edit." };
     }
 
+    // The inline list and project pickers only change location.
+    if (patch.listId && Object.keys(patch).every(key => key === "listId" || key === "projectId")) {
+      const move = bulkTaskActionSchema.parse({ action: "move", taskIds: [taskId], listId: patch.listId });
+      await prisma.$transaction(tx => gkBulkUpdateTasks(tx, company.id, user.id, move), { isolationLevel: "Serializable" });
+      refreshTaskLocations();
+      return { success: true };
+    }
+
     const current = await prisma.task.findFirst({
       where: { id: taskId, project: { group: { companyId: company.id } } },
       include: {
@@ -263,7 +272,7 @@ export async function updateTaskInlineAction(
       status: patch.status ?? current.status,
       priority: patch.priority ?? current.priority,
       quadrant: patch.quadrant === undefined ? (current.quadrant ?? undefined) : (patch.quadrant ?? undefined),
-      progress: patch.progress ?? current.progress,
+      progress: patch.progress,
       dueAt: patch.dueAt === undefined ? (current.dueAt ? current.dueAt.toISOString() : undefined) : (patch.dueAt ?? undefined),
       customStatusId: patch.customStatusId === undefined ? (current.customStatusId ?? undefined) : (patch.customStatusId ?? undefined),
       assigneeIds: patch.assigneeIds ?? current.assignees.map((row) => row.userId),
@@ -271,7 +280,7 @@ export async function updateTaskInlineAction(
     });
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid task." };
 
-    await prisma.$transaction((tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data));
+    await prisma.$transaction((tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data), { isolationLevel: "Serializable" });
     revalidatePath("/tasks");
     revalidatePath(`/tasks/${taskId}`);
     return { success: true };
@@ -295,9 +304,14 @@ export type TaskDrawerData = {
     customStatusId: number | null;
     assigneeIds: number[];
     tags: string[];
+    parentId: number | null;
+    subtaskCount: number;
     createdAt: string;
     updatedAt: string;
   };
+  parent: { id: number; title: string } | null;
+  children: { id: number; title: string; status: string }[];
+  parentOptions: { id: number; title: string }[];
   comments: { id: number; body: string; authorName: string; createdAt: string }[];
   files: { id: number; name: string; mimeType: string; size: number; webViewLink: string; createdAt: string }[];
   driveConnected: boolean;
@@ -316,7 +330,7 @@ export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawe
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectMember(prisma, company.id, user.id, task.projectId);
 
-  const [comments, files, driveConnected] = await Promise.all([
+  const [comments, files, driveConnected, parent, children, parentOptions] = await Promise.all([
     prisma.comment.findMany({
       where: { itemType: "task", itemId: taskId, projectId: task.projectId },
       include: { user: { select: { fullName: true } } },
@@ -324,6 +338,23 @@ export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawe
     }),
     listTaskFiles(prisma, company.id, taskId),
     isConnected(prisma, company.id),
+    task.parentId
+      ? prisma.task.findFirst({
+          where: { id: task.parentId, project: { group: { companyId: company.id } } },
+          select: { id: true, title: true },
+        })
+      : Promise.resolve(null),
+    prisma.task.findMany({
+      where: { parentId: task.id, archivedAt: null },
+      select: { id: true, title: true, status: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.task.findMany({
+      where: { projectId: task.projectId, archivedAt: null, id: { not: task.id } },
+      select: { id: true, title: true },
+      orderBy: { updatedAt: "desc" },
+      take: 200,
+    }),
   ]);
 
   const row = presentTask(task);
@@ -342,9 +373,14 @@ export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawe
       customStatusId: row.customStatusId,
       assigneeIds: row.assignees.map((assignee) => assignee.id),
       tags: row.tags.map((tag) => tag.title),
+      parentId: task.parentId,
+      subtaskCount: row.subtaskCount,
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString(),
     },
+    parent,
+    children,
+    parentOptions,
     comments: comments.map((comment) => ({
       id: comment.id,
       body: comment.body,
@@ -357,6 +393,12 @@ export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawe
 }
 
 export type BulkActionState = { success: boolean; error?: string; updated?: number };
+
+function refreshTaskLocations() {
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard/tasks");
+  revalidatePath("/tasks/[id]", "page");
+}
 
 /** Archive / unarchive / move one or many tasks (drag-drop and selection bar). */
 export async function bulkTaskAction(_prev: BulkActionState, formData: FormData): Promise<BulkActionState> {
@@ -371,8 +413,8 @@ export async function bulkTaskAction(_prev: BulkActionState, formData: FormData)
     }
     const parsed = bulkTaskActionSchema.safeParse(payload);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid bulk request." };
-    const result = await prisma.$transaction((tx) => gkBulkUpdateTasks(tx, company.id, user.id, parsed.data));
-    revalidatePath("/tasks");
+    const result = await prisma.$transaction((tx) => gkBulkUpdateTasks(tx, company.id, user.id, parsed.data), { isolationLevel: "Serializable" });
+    refreshTaskLocations();
     return { success: true, updated: result.updated };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Bulk action failed." };

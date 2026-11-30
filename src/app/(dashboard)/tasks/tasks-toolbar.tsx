@@ -32,7 +32,7 @@ export function TasksToolbar({
   view: string;
   projects: TaskProjectOption[];
   customStatuses: { id: number; name: string }[];
-  filters: { q: string; projectId: string; listId: string; status: string; priority: string; quadrant: string; assigneeId: string; due: string };
+  filters: { q: string; projectId: string; listId: string; status: string; priority: string; quadrant: string; assigneeId: string; due: string; includeClosed: string };
   assignees: { id: number; fullName: string; email: string }[];
   lists: ToolbarList[];
   savedFilters: { id: number; title: string; filter: Record<string, string> }[];
@@ -58,6 +58,7 @@ export function TasksToolbar({
       {panel === "filters" ? (
         <div className="rounded-xl border border-border bg-card p-2">
           <TaskFilters
+            key={JSON.stringify(filters)}
             view={view}
             projects={projects.map((project) => ({ id: project.id, name: project.name, lists: project.lists }))}
             assignees={assignees}

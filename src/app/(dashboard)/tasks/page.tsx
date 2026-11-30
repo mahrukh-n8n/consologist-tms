@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Grid2x2, LayoutGrid, List, Table2 } from "lucide-react";
+import { CircleHelp, Grid2x2, LayoutGrid, List, Table2 } from "lucide-react";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
 import { buildTaskWhere, TASK_INCLUDE } from "@/lib/tasks/query";
@@ -13,6 +13,7 @@ import { TaskBoard } from "./board";
 import { TaskTable, type TaskTableRow } from "./task-table";
 import { TaskMatrix, type MatrixRow } from "./task-matrix";
 import { ArchivedPanel } from "./archived-panel";
+import { Button } from "@/components/ui/button";
 import { TasksToolbar } from "./tasks-toolbar";
 import { TaskDrawerProvider } from "./task-drawer";
 import type { TaskProjectOption } from "./task-editor";
@@ -22,7 +23,7 @@ export default async function TasksPage({
 }: {
   searchParams: Promise<{
     projectId?: string; listId?: string; view?: string; q?: string;
-    status?: string; priority?: string; quadrant?: string; assigneeId?: string; due?: string; archived?: string;
+    status?: string; priority?: string; quadrant?: string; assigneeId?: string; due?: string; archived?: string; includeClosed?: string; page?: string;
   }>;
 }) {
   const { user, company } = await requireCompany();
@@ -30,6 +31,7 @@ export default async function TasksPage({
   const projectScope = projectVisibilityWhere(company.id, user.id, seeAll);
   const query = await searchParams;
   const archivedView = query.archived === "1";
+  const includeClosed = query.includeClosed === "1" || query.status === "CLOSED";
   const view =
     query.view === "board" ? "board" :
     query.view === "table" ? "table" :
@@ -45,6 +47,7 @@ export default async function TasksPage({
     quadrant: query.quadrant ?? "",
     assigneeId: query.assigneeId ?? "",
     due: query.due ?? "",
+    includeClosed: includeClosed ? "1" : "",
   };
 
   const [projects, taskLists, customStatuses, savedFilters] = await Promise.all([
@@ -71,7 +74,8 @@ export default async function TasksPage({
   }));
 
   const input = listTasksSchema.parse({
-    page: 1,
+    page: query.page || 1,
+    includeClosed,
     pageSize: 500,
     projectId,
     listId,
@@ -84,12 +88,32 @@ export default async function TasksPage({
     due: query.due || undefined,
   });
 
+  const where = buildTaskWhere(company.id, input, seeAll ? {} : { memberUserId: user.id });
+  const statusCounts = await prisma.task.groupBy({ by: ["status"], where, _count: true });
+  const total = statusCounts.reduce((sum, row) => sum + row._count, 0);
+  const closedCount = statusCounts.find((row) => row.status === "CLOSED")?._count ?? 0;
+  const completedCount = statusCounts.find((row) => row.status === "COMPLETED")?._count ?? 0;
+  const pages = Math.max(1, Math.ceil(total / input.pageSize));
+  const page = Math.min(input.page, pages);
   const tasks = await prisma.task.findMany({
-    where: buildTaskWhere(company.id, input, seeAll ? {} : { memberUserId: user.id }),
+    where,
     include: { ...TASK_INCLUDE, list: { select: { id: true, name: true } }, project: { select: { id: true, name: true } } },
-    orderBy: [{ project: { name: "asc" } }, { listId: "asc" }, { order: "asc" }],
+    orderBy: [{ project: { name: "asc" } }, { listId: "asc" }, { order: "asc" }, { id: "asc" }],
+    skip: (page - 1) * input.pageSize,
     take: input.pageSize,
   });
+
+  // Parent titles are shown on subtask rows whose parent is outside the visible list.
+  const parentIds = [...new Set(tasks.map((task) => task.parentId).filter((id): id is number => id !== null))];
+  const parentRows = parentIds.length
+    ? await prisma.task.findMany({
+        where: { id: { in: parentIds }, project: { group: { companyId: company.id } } },
+        select: { id: true, title: true },
+      })
+    : [];
+  const parentTitles: Record<string, string> = Object.fromEntries(
+    parentRows.map((parent) => [String(parent.id), parent.title])
+  );
 
   const archivedLists = archivedView
     ? await listTaskLists(prisma, company.id, projectId, seeAll ? undefined : user.id, true)
@@ -121,6 +145,9 @@ export default async function TasksPage({
     customStatusId: task.customStatusId ?? null,
     assigneeIds: (task.assignees ?? []).map((assignment) => assignment.user.id),
     tags: (task.tags ?? []).map(({ tag }) => tag.title),
+    parentId: task.parentId,
+    parentTitle: task.parentId ? parentTitles[String(task.parentId)] : undefined,
+    subtaskCount: task._count?.children ?? 0,
     projectName: task.project.name,
     listName: task.list.name,
   }));
@@ -143,6 +170,9 @@ export default async function TasksPage({
     assignees: (task.assignees ?? []).map((assignment) => assignment.user),
     tags_detail: (task.tags ?? []).map(({ tag }) => ({ id: tag.id, title: tag.title })),
     customStatus: task.customStatus ?? null,
+    parentId: task.parentId,
+    parentTitle: task.parentId ? parentTitles[String(task.parentId)] : undefined,
+    subtaskCount: task._count?.children ?? 0,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
   }));
@@ -151,13 +181,18 @@ export default async function TasksPage({
     projects.flatMap((project) => project.members.map((member) => [member.user.id, member.user] as const))
   ).values()];
 
-  const viewHref = (next: string) => {
+  const viewHref = (next: string, showClosed = includeClosed, nextPage = 1, archived = false) => {
     const params = new URLSearchParams({ view: next });
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    if (showClosed) params.set("includeClosed", "1");
+    else {
+      params.delete("includeClosed");
+      if (params.get("status") === "CLOSED") params.delete("status");
+    }
+    if (archived) params.set("archived", "1");
+    if (nextPage > 1) params.set("page", String(nextPage));
     return `/tasks?${params.toString()}`;
   };
-
-  const openCount = tasks.filter((task) => task.status !== "COMPLETED").length;
 
   return (
     <TaskDrawerProvider
@@ -188,12 +223,17 @@ export default async function TasksPage({
               </Link>
             ))}
           </div>
-          <span className="chip chip-purple">{tasks.length} total</span>
-          <span className="chip chip-cyan">{openCount} open</span>
-          <span className="chip chip-lime">{tasks.length - openCount} done</span>
+          <span className="chip chip-purple">{total} total</span>
+          <span className="chip chip-cyan" title="Includes completed tasks awaiting review">{total - closedCount} open</span>
+          <span className="chip chip-lime">{completedCount} completed</span>
+          {(includeClosed || archivedView) && <span className="chip chip-paper">{closedCount} closed</span>}
+          {!archivedView && <Button asChild size="sm" variant={includeClosed ? "secondary" : "outline"}>
+            <Link href={viewHref(view, !includeClosed)} scroll={false}>{includeClosed ? "Hide closed" : "Show closed"}</Link>
+          </Button>}
           <Link href={archivedView ? "/tasks" : "/tasks?archived=1"} className="chip chip-paper font-bold uppercase">
             {archivedView ? "Back to board" : "Archived"}
           </Link>
+          <Link href="/htmldocs/index.html#task-status" aria-label="Task status help" title="Task status help"><CircleHelp className="size-4" /></Link>
         </div>
       </header>
 
@@ -215,7 +255,7 @@ export default async function TasksPage({
       />
 
       {view === "board" ? (
-        <TaskBoard tasks={tasks} projects={taskProjectOptions} />
+        <TaskBoard includeClosed={includeClosed} tasks={tasks} projects={taskProjectOptions} parentTitles={parentTitles} />
       ) : view === "matrix" ? (
         <TaskMatrix rows={matrixRows} projects={taskProjectOptions} />
       ) : view === "table" ? (
@@ -228,10 +268,15 @@ export default async function TasksPage({
           <TaskTable rows={tableRows} projects={taskProjectOptions} customStatuses={customStatuses.map((status) => ({ id: status.id, name: status.name }))} />
         )
       ) : (
-        <TaskListView groups={groups} projects={taskProjectOptions} lists={taskLists.map((list) => ({ id: list.id, name: list.name, projectName: list.project.name }))} />
+        <TaskListView includeClosed={includeClosed} groups={groups} projects={taskProjectOptions} parentTitles={parentTitles} />
       )}
       </>
       )}
+      {pages > 1 && <nav aria-label="Task pages" className="flex items-center gap-3 text-sm">
+        {page > 1 && <Link className="underline" href={viewHref(view, includeClosed, page - 1, archivedView)}>Previous</Link>}
+        <span>Page {page} of {pages}</span>
+        {page < pages && <Link className="underline" href={viewHref(view, includeClosed, page + 1, archivedView)}>Next</Link>}
+      </nav>}
     </div>
     </TaskDrawerProvider>
   );

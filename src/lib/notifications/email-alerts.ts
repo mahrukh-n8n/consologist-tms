@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { TaskStatus } from "@/generated/prisma/enums";
+import { OPEN_TASK_STATUS_FILTER } from "@/lib/tasks/status";
 import {
   sendDailyDigestEmail,
   sendTaskCommentEmail,
@@ -7,12 +7,27 @@ import {
   sendTaskMentionEmail,
   sendTaskOverdueEmail,
 } from "@/lib/email/alerts";
+import { canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access";
 
 type Db = PrismaClient;
 
 export const DUE_SOON_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 type Assignee = { id: number; email: string; fullName: string };
+
+/**
+ * Task mail follows the same project visibility gate as the GUI: workspace
+ * admins see every project, everyone else only projects they belong to.
+ */
+async function canSeeTaskProject(
+  db: Db,
+  companyId: number,
+  userId: number,
+  members: { userId: number }[]
+): Promise<boolean> {
+  if (members.some((member) => member.userId === userId)) return true;
+  return canSeeAllProjects(db, userId, companyId);
+}
 
 async function preferences(db: Db, userId: number, companyId: number) {
   const row = await db.emailAlertPreference.findUnique({
@@ -105,7 +120,7 @@ export async function notifyTaskComment(db: Db, commentId: number): Promise<void
     select: {
       id: true,
       title: true,
-      project: { select: { name: true, group: { select: { companyId: true } } } },
+      project: { select: { name: true, group: { select: { companyId: true } }, members: { select: { userId: true } } } },
       assignees: { select: { user: { select: { id: true, email: true, fullName: true } } } },
     },
   });
@@ -123,6 +138,7 @@ export async function notifyTaskComment(db: Db, commentId: number): Promise<void
 
   for (const user of mentionedAssignees) {
     if (user.id === comment.userId) continue;
+    if (!(await canSeeTaskProject(db, companyId, user.id, task.project.members))) continue;
     const prefs = await preferences(db, user.id, companyId);
     if (!prefs.mention) continue;
     await deliver(
@@ -142,6 +158,7 @@ export async function notifyTaskComment(db: Db, commentId: number): Promise<void
 
   for (const user of assignees) {
     if (user.id === comment.userId) continue;
+    if (!(await canSeeTaskProject(db, companyId, user.id, task.project.members))) continue;
     if (mentionedAssignees.some((m) => m.id === user.id)) continue;
     const prefs = await preferences(db, user.id, companyId);
     if (!prefs.comment) continue;
@@ -174,7 +191,11 @@ export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRu
   while (true) {
     const tasks = await db.task.findMany({
       where: {
-        status: { not: TaskStatus.COMPLETED },
+        status: OPEN_TASK_STATUS_FILTER,
+        // Archived tasks, archived lists and archived projects are not chased.
+        archivedAt: null,
+        list: { archived: false },
+        project: { archivedAt: null },
         dueAt: { not: null, lte: soonCutoff },
         assignees: { some: {} },
       },
@@ -182,7 +203,7 @@ export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRu
         id: true,
         title: true,
         dueAt: true,
-        project: { select: { name: true, group: { select: { companyId: true } } } },
+        project: { select: { name: true, group: { select: { companyId: true } }, members: { select: { userId: true } } } },
         assignees: { select: { user: { select: { id: true, email: true, fullName: true } } } },
       },
       orderBy: { id: "asc" },
@@ -200,6 +221,7 @@ export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRu
       const dueKey = task.dueAt.toISOString();
 
       for (const { user } of task.assignees) {
+        if (!(await canSeeTaskProject(db, companyId, user.id, task.project.members))) continue;
         const prefs = await preferences(db, user.id, companyId);
         // When the daily diary is on, it carries due-soon/overdue instead of per-task mail.
         if (prefs.digest) continue;
@@ -246,6 +268,9 @@ export type DailyDigestRun = { sent: number; skipped: number; scanned: number };
 /**
  * Daily diary: one email per member per company per calendar day (UTC) with
  * overdue, due-soon and the rest of their assigned open tasks. Deduped by date.
+ * "Open" means any workflow status except CLOSED, not archived, and in an
+ * active task list and project. Custom statuses are labels and never close a task;
+ * deleted tasks are hard-deleted through the audited path and cannot appear.
  */
 export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDigestRun> {
   const date = now.toISOString().slice(0, 10);
@@ -264,6 +289,7 @@ export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDi
   let scanned = 0;
 
   for (const member of members) {
+    const seeAll = await canSeeAllProjects(db, member.userId, member.companyId);
     const prefs = await preferences(db, member.userId, member.companyId);
     if (!prefs.digest) {
       skipped += 1;
@@ -273,9 +299,9 @@ export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDi
     const tasks = await db.task.findMany({
       where: {
         archivedAt: null,
-        status: { not: TaskStatus.COMPLETED },
+        status: OPEN_TASK_STATUS_FILTER,
         assignees: { some: { userId: member.userId } },
-        project: { group: { companyId: member.companyId } },
+        project: { ...projectVisibilityWhere(member.companyId, member.userId, seeAll), archivedAt: null },
         list: { archived: false },
       },
       select: { id: true, title: true, dueAt: true, project: { select: { name: true } } },

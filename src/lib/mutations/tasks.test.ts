@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { gkUpdateTaskStatus } from "./tasks";
 import { TaskStatus } from "@/generated/prisma/enums";
 
-function txFor(current: TaskStatus) {
+function txFor(current: TaskStatus, progress = 0, completedAt: Date | null = null) {
   const create = vi.fn().mockResolvedValue({});
   const update = vi.fn().mockImplementation(({ data }) => ({ id: 7, ...data }));
   return {
     tx: {
+      userCompanyRole: { findUnique: vi.fn().mockResolvedValue({ role: "ADMIN" }) },
       task: {
-        findFirst: vi.fn().mockResolvedValue({ id: 7, status: current }),
+        findFirst: vi.fn().mockResolvedValue({ id: 7, projectId: 3, status: current, progress, completedAt }),
         update,
       },
       auditLog: { create },
@@ -27,6 +28,26 @@ describe("task status gatekeeper", () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ oldValues: { status: TaskStatus.IN_PROGRESS } }),
     }));
+  });
+
+  it("closes reviewed work without losing its completion date", async () => {
+    const completedAt = new Date("2026-11-20T08:00:00Z");
+    const { tx } = txFor(TaskStatus.COMPLETED, 100, completedAt);
+    const result = await gkUpdateTaskStatus(tx, 1, 9, { taskId: 7, status: TaskStatus.CLOSED });
+    expect(result).toMatchObject({ status: TaskStatus.CLOSED, progress: 100, completedAt });
+  });
+
+  it("can close unfinished work without marking it completed", async () => {
+    const { tx } = txFor(TaskStatus.IN_PROGRESS, 30);
+    expect(await gkUpdateTaskStatus(tx, 1, 9, { taskId: 7, status: TaskStatus.CLOSED }))
+      .toMatchObject({ progress: 30, completedAt: null });
+  });
+
+  it.each([TaskStatus.NO_PROGRESS, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED])("reopens closed work as %s", async (status) => {
+    const { tx } = txFor(TaskStatus.CLOSED, 100, new Date());
+    const result = await gkUpdateTaskStatus(tx, 1, 9, { taskId: 7, status });
+    expect(result.status).toBe(status);
+    if (status !== TaskStatus.COMPLETED) expect(result.completedAt).toBeNull();
   });
 
   it("rejects a missing task", async () => {

@@ -226,3 +226,11 @@ The app is a personal tool: the `Plan` enum/column, feature gates, plan page and
 ### Document list management (2026-11-25)
 
 A disposable PostgreSQL check exercised the MCP archive handler and shared queries, concurrent archive retries, restore, workspace and project scope, retained Markdown/version/attachment, and audited deletion with cascading attachment removal. A separate browser check mounted the row controls with a test action transport and exercised archive, restore, cancel, required reason and confirm. The full Next.js browser run timed out during local compilation.
+
+### Closed task status (2026-11-30)
+
+Verified against disposable PostgreSQL: a task marked Completed before the enum upgrade remained visible afterward. Closing preserved its completion date, the default query hid it, and both the visibility toggle and the Closed filter retrieved it. Reopening in the full edit gatekeeper returned it to the default list. A browser harness exercised the Tasks header, list and status picker against the database with a test transport, including counts and closing and reopening directly from the row.
+
+### Task moves (2026-11-30)
+
+A disposable PostgreSQL test covered moving between lists, transferring overlapping selections and archived descendants, retaining eligible assignees, moving comments, files and time, retrying and rejecting a read-only destination. A Microsoft Edge session against the production build signed in, moved one task and then two tasks from a project-filtered list, and found all three under their destination project.

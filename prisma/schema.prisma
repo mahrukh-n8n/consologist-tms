@@ -55,6 +55,7 @@ enum TaskStatus {
   NO_PROGRESS
   IN_PROGRESS
   COMPLETED
+  CLOSED
 }
 
 enum TaskPriority {

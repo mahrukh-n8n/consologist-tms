@@ -104,3 +104,9 @@ Everything outside this lane is `reference-only` (captured Freedcamp evidence) o
 `review-required: domain flow, full inventory, and utility evidence ready for reviewer/orchestrator acceptance.`
 
 For document archive, restore and deletion, follow [page connections](PAGE_CONNECTIONS.md), [GUI/MCP mapping](API_TO_GUI_MAP.md) and [document lifecycles](ENTITY_LIFECYCLES.md).
+
+Task closure, review and reopening are described in [Task lifecycles](ENTITY_LIFECYCLES.md#domain-task).
+
+### Task moves
+
+See [task moves](ENTITY_LIFECYCLES.md#task-moves) for project transfers, hierarchy, assignments and linked records.

@@ -215,7 +215,7 @@ async function executeDocumentAttachmentDelete(db: Db, payload: Record<string, u
   return { entityId: null };
 }
 async function executeTaskUpdate(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
-  const task = await db.$transaction((tx) => gkUpdateTaskDetails(tx, companyId, submitterId, payload as never));
+  const task = await db.$transaction((tx) => gkUpdateTaskDetails(tx, companyId, submitterId, payload as never), { isolationLevel: "Serializable" });
   return { entityId: task.id, result: task };
 }
 async function executeTaskListCreate(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
@@ -284,7 +284,7 @@ async function executeTaskArchive(db: Db, payload: Record<string, unknown>, subm
 }
 
 async function executeTaskBulk(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
-  const result = await db.$transaction((tx) => gkBulkUpdateTasks(tx, companyId, submitterId, payload as never));
+  const result = await db.$transaction((tx) => gkBulkUpdateTasks(tx, companyId, submitterId, payload as never), { isolationLevel: "Serializable" });
   return { entityId: null, result };
 }
 

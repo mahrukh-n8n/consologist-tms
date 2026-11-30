@@ -1,16 +1,18 @@
 "use client";
 
+import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
 import { InlineAssignees, InlineDue, InlinePriority, InlineQuadrant, InlineStatus, InlineTags, InlineTitle, type InlineTask } from "./task-inline";
 import { presentTask, type TaskWithRelations } from "@/lib/tasks/query";
 import type { TaskProjectOption } from "./task-editor";
 
-const COLUMNS = [
-  { key: "NO_PROGRESS", label: "No Progress", tone: "border-t-slate-400" },
-  { key: "IN_PROGRESS", label: "In Progress", tone: "border-t-amber-400" },
-  { key: "COMPLETED", label: "Completed", tone: "border-t-emerald-400" },
-] as const;
+const COLUMN_BORDERS = {
+  NO_PROGRESS: "border-t-slate-400",
+  IN_PROGRESS: "border-t-amber-400",
+  COMPLETED: "border-t-emerald-400",
+  CLOSED: "border-t-purple-400",
+};
 
-function toInline(task: TaskWithRelations): InlineTask {
+function toInline(task: TaskWithRelations, parentTitles: Record<string, string>): InlineTask {
   const row = presentTask(task);
   return {
     id: row.id,
@@ -25,23 +27,30 @@ function toInline(task: TaskWithRelations): InlineTask {
     customStatusId: task.customStatusId ?? null,
     assigneeIds: row.assignees.map((assignee) => assignee.id),
     tags: row.tags.map((tag) => tag.title),
+    parentId: row.parentId,
+    parentTitle: row.parentId ? parentTitles[String(row.parentId)] : undefined,
+    subtaskCount: row.subtaskCount,
   };
 }
 
 export function TaskBoard({
   tasks,
   projects,
+  parentTitles,
+  includeClosed,
 }: {
+  includeClosed: boolean;
   tasks: TaskWithRelations[];
   projects: TaskProjectOption[];
+  parentTitles: Record<string, string>;
 }) {
-  const rows = tasks.map((task) => ({ inline: toInline(task), task }));
+  const rows = tasks.map((task) => ({ inline: toInline(task, parentTitles), task }));
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      {COLUMNS.map((column) => {
-        const items = rows.filter((entry) => entry.inline.status === column.key);
+    <div className={includeClosed ? "grid gap-4 md:grid-cols-2 2xl:grid-cols-4" : "grid gap-4 lg:grid-cols-3"}>
+      {TASK_STATUS_OPTIONS.filter((column) => includeClosed || column.value !== "CLOSED").map((column) => {
+        const items = rows.filter((entry) => entry.inline.status === column.value);
         return (
-          <section key={column.key} className={`block-card border-t-4 ${column.tone} p-3`}>
+          <section key={column.value} className={`block-card border-t-4 ${COLUMN_BORDERS[column.value]} p-3`}>
             <header className="mb-3 flex items-center justify-between px-1">
               <h2 className="text-sm font-extrabold uppercase tracking-wide">{column.label}</h2>
               <span className="chip chip-paper">{items.length}</span>

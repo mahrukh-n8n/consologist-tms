@@ -40,6 +40,7 @@ export const updateTaskDetailsSchema = z.object({
 });
 
 export const listTasksSchema = z.object({
+  includeClosed: z.boolean().optional(),
   projectId: z.coerce.number().int().positive().optional(),
   listId: z.coerce.number().int().positive().optional(),
   status: z.nativeEnum(TaskStatus).optional(),

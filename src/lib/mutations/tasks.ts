@@ -1,4 +1,4 @@
-import type { PrismaClient, Task } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient, type Task } from "@/generated/prisma/client";
 import type { ArchiveTaskInput, BulkTaskActionInput, CreateTaskInput, UpdateTaskDetailsInput, UpdateTaskStatusInput } from "@/lib/tasks/schema";
 import { TaskStatus } from "@/generated/prisma/enums";
 import { assertProjectWrite } from "@/lib/projects/access";
@@ -73,9 +73,7 @@ export async function gkCreateTask(
       description: input.description,
       priority: input.priority,
       quadrant: input.quadrant ?? null,
-      status: input.status,
-      progress: input.status === TaskStatus.COMPLETED ? 100 : 0,
-      completedAt: input.status === TaskStatus.COMPLETED ? new Date() : null,
+      ...taskStatusFields(input.status),
       createdById: userId,
       customStatusId: input.customStatusId ?? null,
       startAt: input.startAt ? new Date(input.startAt) : null,
@@ -103,11 +101,20 @@ export async function gkCreateTask(
   return task;
 }
 
-const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
-  [TaskStatus.NO_PROGRESS]: [TaskStatus.NO_PROGRESS, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED],
-  [TaskStatus.IN_PROGRESS]: [TaskStatus.NO_PROGRESS, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED],
-  [TaskStatus.COMPLETED]: [TaskStatus.NO_PROGRESS, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED],
-};
+/** All built-in states can transition to one another. Closing preserves completion history. */
+function taskStatusFields(status: TaskStatus, previous?: Pick<Task, "status" | "progress" | "completedAt">, progress?: number) {
+  if (!Object.values(TaskStatus).includes(status)) throw new Error("Invalid task status.");
+  if (status === TaskStatus.CLOSED) {
+    return { status, progress: progress ?? previous?.progress ?? 0, completedAt: previous?.completedAt ?? null };
+  }
+  const completed = status === TaskStatus.COMPLETED;
+  const previousProgress = previous?.status === status ? previous.progress : 0;
+  return {
+    status,
+    progress: progress ?? (completed ? 100 : previousProgress),
+    completedAt: completed ? previous?.completedAt ?? new Date() : null,
+  };
+}
 
 export async function gkUpdateTaskStatus(
   tx: Tx,
@@ -117,21 +124,14 @@ export async function gkUpdateTaskStatus(
 ): Promise<Task> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
-    select: { id: true, status: true, projectId: true },
+    select: { id: true, status: true, progress: true, completedAt: true, projectId: true },
   });
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectWrite(tx, companyId, actorId, task.projectId);
-  if (!ALLOWED_TRANSITIONS[task.status].includes(input.status)) {
-    throw new Error(`Invalid status transition ${task.status} → ${input.status}.`);
-  }
 
   const updated = await tx.task.update({
     where: { id: input.taskId },
-    data: {
-      status: input.status,
-      progress: input.status === TaskStatus.COMPLETED ? 100 : 0,
-      completedAt: input.status === TaskStatus.COMPLETED ? new Date() : null,
-    },
+    data: taskStatusFields(input.status, task),
   });
 
   await tx.auditLog.create({
@@ -199,7 +199,7 @@ export async function gkUpdateTaskDetails(
 ): Promise<Task> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
-    select: { id: true, projectId: true, listId: true, status: true, title: true },
+    select: { id: true, projectId: true, listId: true, parentId: true, status: true, progress: true, completedAt: true, title: true },
   });
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectWrite(tx, companyId, actorId, task.projectId);
@@ -226,22 +226,10 @@ export async function gkUpdateTaskDetails(
     if (members.length !== assigneeIds.length) throw new Error("Every assignee must be a member of the project.");
   }
 
-  if (input.parentId) {
-    if (input.parentId === task.id) throw new Error("A task cannot be its own parent.");
-    const parent = await tx.task.findFirst({
-      where: { id: input.parentId, projectId: input.projectId, archivedAt: null },
-      select: { id: true },
+  if (task.projectId !== input.projectId || task.listId !== input.listId || (input.parentId !== undefined && input.parentId !== task.parentId)) {
+    await gkBulkUpdateTasks(tx, companyId, actorId, {
+      action: "move", taskIds: [task.id], listId: input.listId, parentId: input.parentId,
     });
-    if (!parent) throw new Error("Parent task must be an active task in the same project.");
-    let cursor: number | null = parent.id;
-    while (cursor) {
-      const row: { parentId: number | null } | null = await tx.task.findUnique({
-        where: { id: cursor },
-        select: { parentId: true },
-      });
-      cursor = row?.parentId ?? null;
-      if (cursor === task.id) throw new Error("Cannot move a task under its own subtask.");
-    }
   }
 
   if (input.customStatusId) {
@@ -252,26 +240,17 @@ export async function gkUpdateTaskDetails(
     if (!status) throw new Error("Custom status not found in this workspace.");
   }
 
-  if (!ALLOWED_TRANSITIONS[task.status].includes(input.status)) {
-    throw new Error(`Invalid status transition ${task.status} → ${input.status}.`);
-  }
-
   const dueAt = input.dueAt ? new Date(input.dueAt) : null;
   if (dueAt && Number.isNaN(dueAt.getTime())) throw new Error("A valid due date is required.");
 
   const updated = await tx.task.update({
     where: { id: task.id },
     data: {
-      projectId: input.projectId,
-      listId: input.listId,
       title: input.title,
       description: input.description,
-      status: input.status,
+      ...taskStatusFields(input.status, task, input.progress),
       priority: input.priority,
       quadrant: input.quadrant ?? null,
-      parentId: input.parentId ?? null,
-      progress: input.progress ?? (input.status === TaskStatus.COMPLETED ? 100 : 0),
-      completedAt: input.status === TaskStatus.COMPLETED ? new Date() : null,
       dueAt,
       customStatusId: input.customStatusId ?? null,
     },
@@ -414,38 +393,48 @@ export async function gkBulkUpdateTasks(
 
   // move
   if (!input.listId && input.parentId === undefined) throw new Error("Choose a target list or parent task.");
-  const selected = new Set(ids);
-  for (const task of tasks) {
-    if (input.listId) {
-      const list = await tx.taskList.findFirst({
-        where: { id: input.listId, projectId: task.projectId, archived: false },
-        select: { id: true },
-      });
-      if (!list) throw new Error("Target list does not belong to the task's project.");
+  const destination = input.listId ? await tx.taskList.findFirst({
+    where: { id: input.listId, archived: false, project: { archivedAt: null, group: { companyId } } },
+    select: { id: true, projectId: true },
+  }) : null;
+  if (input.listId && !destination) throw new Error("Choose an active destination list in this workspace.");
+  if (destination) await assertProjectWrite(tx, companyId, actorId, destination.projectId);
+
+  if (input.parentId) {
+    const parent = await tx.task.findFirst({
+      where: { id: input.parentId, archivedAt: null, project: { group: { companyId } } },
+      select: { projectId: true },
+    });
+    if (!parent || tasks.some(task => (destination?.projectId ?? task.projectId) !== parent.projectId)) {
+      throw new Error("Parent task must be an active task in the destination project.");
     }
-    if (input.parentId) {
-      if (input.parentId === task.id) throw new Error("A task cannot be its own parent.");
-      if (selected.has(input.parentId)) throw new Error("A task cannot be moved under another selected task.");
-      const parent = await tx.task.findFirst({
-        where: { id: input.parentId, projectId: task.projectId, archivedAt: null },
-        select: { id: true },
+    const visited = new Set(ids);
+    let cursor: number | null = input.parentId;
+    while (cursor !== null) {
+      if (visited.has(cursor)) throw new Error("Cannot move a task under itself or its own subtask.");
+      visited.add(cursor);
+      const row: { parentId: number | null } | null = await tx.task.findUnique({
+        where: { id: cursor }, select: { parentId: true },
       });
-      if (!parent) throw new Error("Parent task must be an active task in the same project.");
-      let cursor: number | null = parent.id;
-      while (cursor) {
-        const row: { parentId: number | null } | null = await tx.task.findUnique({ where: { id: cursor }, select: { parentId: true } });
-        cursor = row?.parentId ?? null;
-        if (cursor === task.id) throw new Error("Cannot move a task under its own subtask.");
-      }
+      cursor = row?.parentId ?? null;
     }
-    await tx.task.update({
-      where: { id: task.id },
-      data: {
-        ...(input.listId ? { listId: input.listId } : {}),
-        ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
-      },
+  }
+
+  let updated = ids.length;
+  if (destination) {
+    const crossing = tasks.filter(task => task.projectId !== destination.projectId);
+    if (crossing.length) {
+      const count = await transferTaskTrees(tx, crossing, destination);
+      updated += count - crossing.length;
+    }
+    const localIds = tasks.filter(task => task.projectId === destination.projectId).map(task => task.id);
+    if (localIds.length) await tx.task.updateMany({
+      where: { id: { in: localIds } }, data: { listId: destination.id },
     });
   }
+  if (input.parentId !== undefined) await tx.task.updateMany({
+    where: { id: { in: ids } }, data: { parentId: input.parentId },
+  });
   await tx.auditLog.create({
     data: {
       companyId,
@@ -453,8 +442,51 @@ export async function gkBulkUpdateTasks(
       tableName: "tasks",
       recordId: ids[0] ?? 0,
       action: "BULK_MOVE",
-      newValues: { taskIds: ids, listId: input.listId ?? null, parentId: input.parentId ?? null },
+      oldValues: { selected: tasks },
+      newValues: { taskIds: ids, updated, listId: destination?.id, projectId: destination?.projectId, parentId: input.parentId },
     },
   });
-  return { updated: tasks.length };
+  return { updated };
+}
+
+/** Transfer whole same-project subtrees, including archived descendants.
+ * UNION deduplicates overlapping selections. Only the affected count leaves PostgreSQL.
+ */
+async function transferTaskTrees(
+  tx: Tx,
+  roots: { id: number; projectId: number }[],
+  destination: { id: number; projectId: number },
+): Promise<number> {
+  const projectId = destination.projectId;
+  const [result] = await tx.$queryRaw<{ count: number }[]>(Prisma.sql`
+    WITH RECURSIVE tree(id, source) AS (
+      SELECT id, project_id FROM tasks WHERE (id, project_id) IN (
+        ${Prisma.join(roots.map(root => Prisma.sql`(${root.id}::int, ${root.projectId}::int)`))}
+      )
+      UNION
+      SELECT child.id, child.project_id FROM tasks child
+      JOIN tree ON child.parent_id = tree.id AND child.project_id = tree.source
+    ), moved AS (
+      UPDATE tasks t SET project_id = ${projectId}, list_id = ${destination.id},
+        parent_id = CASE WHEN t.parent_id IN (SELECT id FROM tree) THEN t.parent_id END,
+        updated_at = CURRENT_TIMESTAMP
+      FROM tree WHERE t.id = tree.id RETURNING t.id
+    ), comments_moved AS (
+      UPDATE comments c SET project_id = ${projectId} FROM tree
+      WHERE c.item_type = 'task' AND c.item_id = tree.id AND c.project_id = tree.source
+    ), files_moved AS (
+      UPDATE files f SET project_id = ${projectId}, folder_id = NULL FROM tree
+      WHERE f.item_type = 'task' AND f.item_id = tree.id AND f.project_id = tree.source
+    ), time_moved AS (
+      UPDATE time_records r SET project_id = ${projectId} FROM tree
+      WHERE r.link_item_type = 'task' AND r.link_item_id = tree.id AND r.project_id = tree.source
+    ), obsolete_assignments AS (
+      DELETE FROM task_assignees a USING tree WHERE a.task_id = tree.id AND NOT EXISTS (
+        SELECT 1 FROM project_members m WHERE m.project_id = ${projectId} AND m.user_id = a.user_id
+      )
+    )
+    SELECT count(*)::int AS count FROM moved
+  `);
+  if (!result) throw new Error("The task transfer returned no result.");
+  return result.count;
 }

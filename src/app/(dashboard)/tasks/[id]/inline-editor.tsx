@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
 import { BlockSelect } from "@/components/ui/block-select";
 import { AssigneePicker } from "@/components/ui/assignee-picker";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
@@ -16,11 +17,6 @@ import { notify } from "@/lib/notifications/client";
 import { updateTaskDetailsAction, type TaskActionState } from "../actions";
 import type { TaskEditData, TaskProjectOption } from "../task-editor";
 
-const STATUS_OPTIONS = [
-  { value: "NO_PROGRESS", label: "No Progress", tone: "paper" as const },
-  { value: "IN_PROGRESS", label: "In Progress", tone: "cyan" as const },
-  { value: "COMPLETED", label: "Completed", tone: "lime" as const },
-];
 const PRIORITY_OPTIONS = [
   { value: "NONE", label: "None", tone: "paper" as const },
   { value: "LOW", label: "Low", tone: "cyan" as const },
@@ -94,6 +90,8 @@ export function TaskInlineEditor({
               setProjectId(next);
               const nextProject = projects.find((item) => String(item.id) === next);
               setListId(String(nextProject?.lists[0]?.id ?? ""));
+              setParentId("");
+              setAssigneeIds(ids => ids.filter(id => nextProject?.members.some(member => member.id === id)));
             }}
             options={projects.map((item) => ({ value: String(item.id), label: item.name }))}
           />
@@ -110,7 +108,7 @@ export function TaskInlineEditor({
         </div>
         <div className="space-y-1.5">
           <Label>Status</Label>
-          <BlockSelect id={`inline-status-${task.id}`} value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+          <BlockSelect id={`inline-status-${task.id}`} value={status} onChange={setStatus} options={TASK_STATUS_OPTIONS} />
         </div>
         <div className="space-y-1.5">
           <Label>Priority</Label>
@@ -142,10 +140,11 @@ export function TaskInlineEditor({
 
       <div className="space-y-1.5">
         <Label>Assignees</Label>
+          {Number(projectId) !== task.projectId && <p className="text-xs text-muted-foreground">Subtasks move too. Only destination project members stay assigned.</p>}
         <AssigneePicker id={`inline-assignees-${task.id}`} members={project?.members ?? []} value={assigneeIds} onChange={setAssigneeIds} />
       </div>
 
-      {parentOptions.length > 0 ? (
+      {Number(projectId) === task.projectId && parentOptions.length > 0 ? (
         <div className="space-y-1.5">
           <Label>Parent task</Label>
           <BlockSelect
@@ -160,7 +159,7 @@ export function TaskInlineEditor({
       <TagInput id={`inline-tags-${task.id}`} defaultValue={task.tags} suggestions={[]} />
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending}><Save className="size-4" /> {pending ? "Saving…" : "Save changes"}</Button>
+        <Button type="submit" disabled={pending || !listId}><Save className="size-4" /> {pending ? "Saving…" : "Save changes"}</Button>
         {onCancel ? <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button> : null}
       </div>
     </form>

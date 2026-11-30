@@ -121,7 +121,8 @@ Invariants: server check on full load (`layout.tsx` + `x-pathname`), client guar
 |---|---|---|---|
 | `NO_PROGRESS` | created/default | no | edit, assign, comment, status change |
 | `IN_PROGRESS` | active work | no | same |
-| `COMPLETED` | done (`completedAt` set, progress 100) | yes (reopenable) | status change back |
+| `COMPLETED` | completed work, open for review | no | return to active work or close |
+| `CLOSED` | explicitly closed, hidden from active work views by default | reversible | show closed and choose any other status |
 
 ```mermaid
 stateDiagram-v2
@@ -132,17 +133,23 @@ stateDiagram-v2
     IN_PROGRESS --> COMPLETED
     COMPLETED --> IN_PROGRESS
     COMPLETED --> NO_PROGRESS
+    NO_PROGRESS --> CLOSED
+    IN_PROGRESS --> CLOSED
+    COMPLETED --> CLOSED
+    CLOSED --> NO_PROGRESS
+    CLOSED --> IN_PROGRESS
+    CLOSED --> COMPLETED
 ```
 
 ### Transitions
 
 | From | To | Trigger | Actor | Enforcing | Validation | Side effect | GUI | Status |
 |---|---|---|---|---|---|---|---|---|
-| — | NO_PROGRESS/IN_PROGRESS/COMPLETED | create | WRITE page | `gkCreateTask` | project/list/company, membership, dates, tags | task + assignees + tags | tasks form | statically traced |
+| — | NO_PROGRESS/IN_PROGRESS/COMPLETED/CLOSED | create | WRITE page | `gkCreateTask` | project/list/company, membership, dates, tags | task + assignees + tags | tasks form | statically traced |
 | any | any | status update | WRITE page | `gkUpdateTaskStatus` | task in company; enum only | progress/completedAt | inline select | statically traced |
 | — | PENDING approval | create when `needsApproval` | WRITE page | action branch | Zod | PendingApproval only | tasks form | statically traced; no approver |
 
-No transition table guard beyond the enum; custom statuses and workflow rules are not implemented (GAP-02). Status transitions are not audited.
+All four workflow statuses can transition to one another. Status changes go through a project-write gate and are audited. Custom status labels do not close a task. Closing preserves the previous completion date and progress unless progress is explicitly edited.
 
 Invariants: task must belong to a project in the active company; list must belong to the project; assignees must be project members; start ≤ due; tag titles unique per company (`Tag @@unique([companyId,title])`); order = max+1000 per list.
 
@@ -255,3 +262,7 @@ Full inventory and evidence: `docs/domain/UTILITY_TRACEABILITY.md`. All lifecycl
 ### Project documents
 
 Existing and newly created documents are active (`archivedAt = null`). Archive sets the timestamp and Restore clears it. Both transitions preserve the body, content version and attachment links. Repeating the same transition creates no additional audit entry. An authorized writer may delete from either state with a reason. The deletion snapshot and cascading document/attachment removal commit together.
+
+### Task moves
+
+A list move within a project keeps parent links. A cross-project move carries the selected trees, including archived descendants, and detaches roots from parents left behind. Comments, attachment metadata and linked time entries follow. Attachments enter the destination’s root folder. Only destination project members remain assigned. Task IDs, statuses and archive flags persist.

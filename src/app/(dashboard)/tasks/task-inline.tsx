@@ -3,22 +3,18 @@
 import { useCallback, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink, Loader2, Pencil, X } from "lucide-react";
+import { CornerDownRight, ExternalLink, ListTree, Loader2, Pencil, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
 import { BlockSelect } from "@/components/ui/block-select";
 import { AssigneePicker, type AssigneeOption } from "@/components/ui/assignee-picker";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { notify } from "@/lib/notifications/client";
 import { cn } from "@/lib/utils";
-import { updateTaskInlineAction, type InlinePatch } from "./actions";
+import { updateTaskStatusAction, updateTaskInlineAction, type InlinePatch } from "./actions";
 import { useTaskDrawer } from "./task-drawer";
 
-const STATUS_OPTIONS = [
-  { value: "NO_PROGRESS", label: "No Progress", tone: "paper" as const },
-  { value: "IN_PROGRESS", label: "In Progress", tone: "cyan" as const },
-  { value: "COMPLETED", label: "Completed", tone: "lime" as const },
-];
 export const QUADRANT_OPTIONS = [
   { value: "", label: "No quadrant", tone: "paper" as const },
   { value: "DO_FIRST", label: "Do first", tone: "pink" as const },
@@ -46,6 +42,14 @@ export type InlineTask = {
   customStatusId: number | null;
   assigneeIds: number[];
   tags: string[];
+  /** Set when this task is a subtask. */
+  parentId?: number | null;
+  /** Parent title, shown when the parent is not the row directly above. */
+  parentTitle?: string;
+  /** Live (non-archived) subtask count; renders a count badge on parent rows. */
+  subtaskCount?: number;
+  /** Nesting level inside the current grouping; 0 = top level. */
+  depth?: number;
 };
 
 function useTaskPatch(taskId: number) {
@@ -94,9 +98,12 @@ export function InlineTitle({ task, href = true, scope = "" }: { task: InlineTas
     else setValue(lastSaved);
   }
 
+  const depth = task.depth ?? 0;
+  const indent = depth > 0 ? { paddingLeft: depth * 14 } : undefined;
+
   if (editing) {
     return (
-      <div className="flex min-w-0 items-center gap-1 [td_&]:max-w-80">
+      <div className="flex min-w-0 items-center gap-1 [td_&]:max-w-80" style={indent}>
         <Input
           compact
           autoFocus
@@ -127,50 +134,76 @@ export function InlineTitle({ task, href = true, scope = "" }: { task: InlineTas
     );
   }
 
+  const subtaskLabel = `${task.subtaskCount ?? 0} subtask${task.subtaskCount === 1 ? "" : "s"}`;
+
   return (
-    <div className="flex min-w-0 items-center gap-1 [td_&]:max-w-80">
-      <button
-        type="button"
-        onClick={() => openTask(task.id)}
-        title={value}
-        className="h-control-sm min-w-0 flex-1 truncate rounded-lg border border-transparent px-2.5 text-left text-sm font-bold hover:border-border hover:bg-muted focus-visible:border-border focus-visible:bg-card focus-visible:outline-none"
-      >
-        {value}
-      </button>
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        aria-label={`Rename task ${task.title}`}
-        title="Rename inline"
-        className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
-      >
-        <Pencil className="size-3" />
-      </button>
-      {href ? (
-        <a href={`/tasks/${task.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${task.title} in a new tab`} className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
-          <ExternalLink className="size-3.5" />
-        </a>
+    <div className="flex min-w-0 flex-col gap-0.5 [td_&]:max-w-80" style={indent}>
+      <div className="flex min-w-0 items-center gap-1">
+        {task.parentId ? (
+          <CornerDownRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+        ) : null}
+        <button
+          type="button"
+          onClick={() => openTask(task.id)}
+          title={value}
+          className="h-control-sm min-w-0 flex-1 truncate rounded-lg border border-transparent px-2.5 text-left text-sm font-bold hover:border-border hover:bg-muted focus-visible:border-border focus-visible:bg-card focus-visible:outline-none"
+        >
+          {value}
+        </button>
+        {task.subtaskCount ? (
+          <span
+            className="chip chip-paper shrink-0 !px-1.5 !text-[10px]"
+            aria-label={subtaskLabel}
+            title={subtaskLabel}
+          >
+            <ListTree className="size-2.5" aria-hidden /> {task.subtaskCount}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          aria-label={`Rename task ${task.title}`}
+          title="Rename inline"
+          className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+        >
+          <Pencil className="size-3" />
+        </button>
+        {href ? (
+          <a href={`/tasks/${task.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${task.title} in a new tab`} className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
+            <ExternalLink className="size-3.5" />
+          </a>
+        ) : null}
+      </div>
+      {task.parentId && task.parentTitle ? (
+        <span className="block truncate pl-4 text-[11px] text-muted-foreground" title={`Subtask of ${task.parentTitle}`}>
+          ↳ {task.parentTitle}
+        </span>
       ) : null}
     </div>
   );
 }
 
 export function InlineStatus({ task, scope = "" }: { task: InlineTask; scope?: string }) {
-  const { save } = useTaskPatch(task.id);
-  const [value, setValue] = useState(task.status);
+  const [pending, startTransition] = useTransition();
+
+  function changeStatus(next: string) {
+    const data = new FormData();
+    data.set("taskId", String(task.id));
+    data.set("status", next);
+    startTransition(async () => {
+      try {
+        await updateTaskStatusAction(data);
+        notify.success("Task status updated", task.title, `status-${task.id}`);
+      } catch (error) {
+        notify.error("Task status not saved", error instanceof Error ? error.message : "Try again.", `status-${task.id}`);
+      }
+    });
+  }
+
   return (
-    <BlockSelect
-      compact
-      id={`inline-status-${task.id}${scope}`}
-      value={value}
-      onChange={async (next) => {
-        const previous = value;
-        setValue(next);
-        const ok = await save({ status: next });
-        if (!ok) setValue(previous);
-      }}
-      options={STATUS_OPTIONS}
-    />
+    <fieldset disabled={pending}>
+      <BlockSelect compact id={`inline-status-${task.id}${scope}`} value={task.status} onChange={changeStatus} options={TASK_STATUS_OPTIONS} />
+    </fieldset>
   );
 }
 
@@ -371,7 +404,7 @@ export function InlineProject({ task, projects }: { task: InlineTask; projects: 
         const ok = await save({ projectId: Number(next), listId: project?.lists[0]?.id ?? task.listId }, { refresh: true });
         if (!ok) setValue(previous);
       }}
-      options={projects.map((project) => ({ value: String(project.id), label: project.name }))}
+      options={projects.filter(project => project.lists.length > 0).map((project) => ({ value: String(project.id), label: project.name }))}
     />
   );
 }
