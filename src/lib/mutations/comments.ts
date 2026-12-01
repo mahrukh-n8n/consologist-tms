@@ -1,4 +1,4 @@
-import type { PrismaClient, Comment } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import type { AddCommentInput } from "@/lib/tasks/schema";
 import { assertProjectComment } from "@/lib/projects/access";
 
@@ -10,7 +10,7 @@ export async function gkCreateComment(
   companyId: number,
   userId: number,
   input: AddCommentInput
-): Promise<Comment> {
+) {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
     select: { id: true, projectId: true },
@@ -19,6 +19,7 @@ export async function gkCreateComment(
   await assertProjectComment(tx, companyId, userId, task.projectId);
 
   return tx.comment.create({
+    include: { user: { select: { fullName: true } } },
     data: {
       projectId: task.projectId,
       itemType: "task",

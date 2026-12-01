@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
 import type { listDocumentsSchema } from "./schema";
 
-import { attachmentMetadata, presentAttachment } from "./attachment";
+import { attachmentAuthorNames, attachmentMetadata, presentAttachment } from "./attachment";
 
 type DocumentFilters = z.infer<typeof listDocumentsSchema>;
 
@@ -34,15 +34,17 @@ export function listDocumentRows(db: PrismaClient, companyId: number, filters: D
   });
 }
 
-export function listDocuments(db: PrismaClient, companyId: number, filters: DocumentFilters, memberUserId?: number) {
-  return db.projectDocument.findMany({
+export async function listDocuments(db: PrismaClient, companyId: number, filters: DocumentFilters, memberUserId?: number) {
+  const docs = await db.projectDocument.findMany({
     ...documentListQuery(companyId, filters, memberUserId),
     include: {
       project: { select: { id: true, name: true } },
-      attachments: { select: { id: true, kind: true, fileName: true, mimeType: true, size: true, createdAt: true } },
+      attachments: { select: { id: true, kind: true, fileName: true, mimeType: true, size: true, createdById: true, createdAt: true } },
     },
     take: 100,
   });
+  const authorName = await attachmentAuthorNames(db, docs.flatMap(doc => doc.attachments));
+  return docs.map(doc => ({ ...doc, attachments: doc.attachments.map(item => ({ ...item, authorName: authorName(item.createdById) })) }));
 }
 
 export async function getDocument(db: PrismaClient, companyId: number, documentId: number) {
@@ -56,5 +58,7 @@ export async function getDocument(db: PrismaClient, companyId: number, documentI
       },
     },
   });
-  return row && { ...row, attachments: row.attachments.map(presentAttachment) };
+  if (!row) return null;
+  const authorName = await attachmentAuthorNames(db, row.attachments);
+  return { ...row, attachments: row.attachments.map(item => presentAttachment(item, authorName(item.createdById))) };
 }

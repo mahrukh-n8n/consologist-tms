@@ -273,7 +273,10 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
               {!displayedNotes.length && <p className="text-sm text-muted-foreground">No notes here yet.</p>}
               {displayedNotes.map(note => <article key={note.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <strong>{note.kind === "AUDIO" ? "Voice note" : "Text note"}</strong>
+                  <div className="min-w-0">
+                    <strong>{note.kind === "AUDIO" ? "Voice note" : "Text note"}</strong>
+                    <p className="break-words text-xs text-muted-foreground">By {note.authorName}</p>
+                  </div>
                   {canManage && <Button size="icon-sm" variant="ghost" disabled={pending} aria-label={`Delete note ${note.id}`} onClick={() => { setRemoval({ id: note.id, name: "Note" }); setReason(""); }}><Trash2 /></Button>}
                 </div>
                 {note.passage ? <>

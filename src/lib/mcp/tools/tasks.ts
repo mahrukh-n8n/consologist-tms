@@ -118,6 +118,8 @@ export const taskTools: McpToolDefinition[] = [
         id: comment.id,
         taskId: comment.itemId,
         body: comment.body,
+        createdById: comment.userId,
+        authorName: comment.user.fullName,
         createdAt: comment.createdAt.toISOString(),
       });
     },

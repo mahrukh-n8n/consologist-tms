@@ -1,4 +1,4 @@
-import { attachmentMetadata, presentAttachment } from "@/lib/documents/attachment";
+import { attachmentAuthorNames, attachmentMetadata, presentAttachment } from "@/lib/documents/attachment";
 import { documentText, makePassage } from "@/lib/documents/passages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
@@ -111,7 +111,8 @@ export async function gkAddDocumentAttachment(
       },
       select: attachmentMetadata,
     });
-    return presentAttachment(row);
+    const authorName = await attachmentAuthorNames(tx, [row]);
+    return presentAttachment(row, authorName(row.createdById));
   });
 }
 
