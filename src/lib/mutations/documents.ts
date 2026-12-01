@@ -1,9 +1,12 @@
+import { attachmentMetadata, presentAttachment } from "@/lib/documents/attachment";
+import { documentText, makePassage } from "@/lib/documents/passages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
 import { assertProjectWrite } from "@/lib/projects/access";
 import {
   MAX_ATTACHMENT_BYTES,
   attachmentSchema,
+  textNoteSchema,
   createDocumentSchema,
   setDocumentArchivedSchema,
   updateDocumentSchema,
@@ -46,7 +49,7 @@ export async function gkUpdateDocument(
       throw new Error("This document changed in another window. Reload before saving.");
     }
     const updated = await tx.projectDocument.update({
-      where: { id: doc.id },
+      where: { id: doc.id, version: input.version },
       data: {
         title: input.title,
         contentMarkdown: input.contentMarkdown,
@@ -74,28 +77,41 @@ export async function gkAddDocumentAttachment(
   db: Db,
   companyId: number,
   userId: number,
-  input: z.infer<typeof attachmentSchema>
+  input: z.infer<typeof attachmentSchema> | z.infer<typeof textNoteSchema>
 ) {
-  const bytes = Buffer.from(input.base64, "base64");
-  if (bytes.length === 0) throw new Error("Attachment is empty.");
+  const note = "text" in input ? textNoteSchema.parse(input) : attachmentSchema.parse(input);
+  const isText = "text" in note;
+  const bytes = isText ? new Uint8Array(0) : Buffer.from(note.base64, "base64");
+  if (!isText && !bytes.length) throw new Error("Attachment is empty.");
   if (bytes.length > MAX_ATTACHMENT_BYTES) throw new Error("Attachments are limited to 5 MB.");
-  const doc = await db.projectDocument.findFirst({
-    where: { id: input.documentId, project: { group: { companyId } } },
-    select: { id: true, projectId: true },
-  });
-  if (!doc) throw new Error("Document not found in this workspace.");
-  await assertProjectWrite(db, companyId, userId, doc.projectId);
-  return db.documentAttachment.create({
-    data: {
-      documentId: doc.id,
-      kind: input.kind,
-      fileName: input.fileName,
-      mimeType: input.mimeType,
-      size: bytes.length,
-      data: bytes,
-      createdById: userId,
-    },
-    select: { id: true, kind: true, fileName: true, mimeType: true, size: true, createdAt: true },
+  return db.$transaction(async tx => {
+    const doc = await tx.projectDocument.findFirst({
+      where: { id: note.documentId, project: { group: { companyId } } },
+      select: { id: true, projectId: true, version: true, contentMarkdown: !!note.passage },
+    });
+    if (!doc) throw new Error("Document not found in this workspace.");
+    await assertProjectWrite(tx, companyId, userId, doc.projectId);
+    const passage = note.passage;
+    let anchorJson: string | null = null;
+    if (passage) {
+      if (!isText && note.kind !== "AUDIO") throw new Error("Select a passage for a text or voice note.");
+      if (passage.version !== doc.version) throw new Error("The document changed. Reopen it and select the passage again.");
+      const text = documentText(doc.contentMarkdown);
+      if (!passage.quote.trim() || !text.startsWith(passage.quote, passage.start)) {
+        throw new Error("Select a passage from the saved document.");
+      }
+      anchorJson = JSON.stringify(makePassage(text, passage.start, passage.start + passage.quote.length, doc.version));
+    }
+    const row = await tx.documentAttachment.create({
+      data: {
+        documentId: doc.id, createdById: userId, anchorJson,
+        kind: isText ? "TEXT" : note.kind, fileName: isText ? "Text note" : note.fileName,
+        mimeType: isText ? "text/plain" : note.mimeType, size: isText ? Buffer.byteLength(note.text) : bytes.length,
+        data: bytes, noteText: isText ? note.text : null,
+      },
+      select: attachmentMetadata,
+    });
+    return presentAttachment(row);
   });
 }
 
@@ -103,15 +119,23 @@ export async function gkDeleteDocumentAttachment(
   db: Db,
   companyId: number,
   userId: number,
-  attachmentId: number
+  attachmentId: number,
+  reason = "Removed from the document"
 ) {
-  const attachment = await db.documentAttachment.findFirst({
-    where: { id: attachmentId, document: { project: { group: { companyId } } } },
-    select: { id: true, document: { select: { projectId: true } } },
-  });
-  if (!attachment) throw new Error("Attachment not found in this workspace.");
-  await assertProjectWrite(db, companyId, userId, attachment.document.projectId);
-  await db.documentAttachment.delete({ where: { id: attachment.id } });
+  if (!reason.trim()) throw new Error("A deletion reason is required.");
+  return db.$transaction(async tx => {
+    const item = await tx.documentAttachment.findFirst({
+      where: { id: attachmentId, document: { project: { group: { companyId } } } },
+      select: { ...attachmentMetadata, documentId: true, createdById: true, document: { select: { projectId: true } } },
+    });
+    if (!item) throw new Error("Note or attachment not found in this workspace.");
+    await assertProjectWrite(tx, companyId, userId, item.document.projectId);
+    await tx.deletionAudit.create({ data: {
+      companyId, actorId: userId, entityId: item.id, entityType: "DocumentAttachment",
+      reason: reason.trim(), snapshot: { ...item, createdAt: item.createdAt.toISOString() },
+    } });
+    await tx.documentAttachment.delete({ where: { id: item.id } });
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function gkSetDocumentArchived(db: Db, companyId: number, userId: number, input: unknown) {
@@ -149,7 +173,7 @@ export async function deleteDocumentWithAudit(
       where: { id: input.documentId, project: { group: { companyId: input.companyId } } },
       include: {
         project: { select: { id: true, name: true } },
-        attachments: { select: { id: true, kind: true, fileName: true, mimeType: true, size: true, createdById: true, createdAt: true } },
+        attachments: { select: { ...attachmentMetadata, createdById: true } },
       },
     });
     if (!doc) throw new Error("Document not found in this workspace.");

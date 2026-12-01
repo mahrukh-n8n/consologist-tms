@@ -126,3 +126,7 @@ The Tasks list, board, table and matrix share `/tasks?includeClosed=1`. Changing
 ### Task moves
 
 In Tasks → List, selecting rows opens the destination picker. It lists active project/list pairs across visible projects even when the page is filtered to one project. Task details also expose Project and Task list in Edit.
+
+### Document notes
+
+Opening a document shows the full-width reader with optional Outline, Notes and Attachments panels. Select text to create an anchored note, or click its highlight to open associated notes. Edit opens the Markdown editor. Save returns to the reader.

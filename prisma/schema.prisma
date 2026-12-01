@@ -677,6 +677,8 @@ model DocumentAttachment {
   fileName   String   @map("file_name")
   mimeType   String   @map("mime_type")
   size       Int
+  noteText    String?  @map("note_text")
+  anchorJson  String?  @map("anchor_json")
   data       Bytes
   createdById Int     @map("created_by_id")
   createdAt  DateTime @default(now()) @map("created_at")

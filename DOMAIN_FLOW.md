@@ -318,3 +318,7 @@ On `/documents`, a project member opens a document from the Active or Archived l
 ### Task moves
 
 On Tasks, select one or more tasks and a destination project/list. Writers in both projects can transfer a task and its descendants in one transaction. The same operation serves individual edits and the MCP bulk tool.
+
+### Document notes
+
+Opening a document starts a full-width reader. Users can open Outline, Notes or Attachments on demand. Writers can attach a text or voice note to the document or a passage of its saved version.

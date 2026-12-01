@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
 import type { listDocumentsSchema } from "./schema";
 
+import { attachmentMetadata, presentAttachment } from "./attachment";
+
 type DocumentFilters = z.infer<typeof listDocumentsSchema>;
 
 function documentListQuery(companyId: number, { archived, projectId, afterId }: DocumentFilters, memberUserId?: number) {
@@ -43,15 +45,16 @@ export function listDocuments(db: PrismaClient, companyId: number, filters: Docu
   });
 }
 
-export function getDocument(db: PrismaClient, companyId: number, documentId: number) {
-  return db.projectDocument.findFirst({
+export async function getDocument(db: PrismaClient, companyId: number, documentId: number) {
+  const row = await db.projectDocument.findFirst({
     where: { id: documentId, project: { group: { companyId } } },
     include: {
       project: { select: { id: true, name: true } },
       attachments: {
-        select: { id: true, kind: true, fileName: true, mimeType: true, size: true, createdAt: true },
+        select: attachmentMetadata,
         orderBy: { createdAt: "asc" },
       },
     },
   });
+  return row && { ...row, attachments: row.attachments.map(presentAttachment) };
 }

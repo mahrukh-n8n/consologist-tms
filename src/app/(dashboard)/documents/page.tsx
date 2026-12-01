@@ -55,7 +55,7 @@ export default async function DocumentsPage({
         <div>
           <p className="eyebrow text-primary">Project knowledge</p>
           <h1 className="page-title">Documents</h1>
-          <p className="page-subtitle mt-2">Markdown documents with outline navigation, voice notes and attachments.</p>
+          <p className="page-subtitle mt-2">Markdown documents with highlighted passages, text and voice notes, and attachments.</p>
         </div>
         <Link href="/htmldocs/documents.html" aria-label="Document help" title="Document help"><CircleHelp className="size-5" /></Link>
       </header>
@@ -63,7 +63,7 @@ export default async function DocumentsPage({
       {canCreate && !archived && <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><FileText className="size-5 text-primary" /> New document</CardTitle>
-          <CardDescription>Create it here, then open it to edit content, record voice notes or attach files.</CardDescription>
+          <CardDescription>Create it here, then open it to edit content, add notes or attach files.</CardDescription>
         </CardHeader>
         <CardContent>
           {projects.length === 0 ? (
@@ -103,7 +103,7 @@ export default async function DocumentsPage({
                 <div className="min-w-0">
                   <h2 className="break-words font-bold"><DocumentButton asTitle id={doc.id} title={doc.title} canManage={canManage} /></h2>
                   <p className="text-sm text-muted-foreground">
-                    {doc.project.name} · v{doc.version} · {doc._count.attachments} attachments · Updated {doc.updatedAt.toISOString().slice(0, 10)}
+                    {doc.project.name} · v{doc.version} · {doc._count.attachments} notes and attachments · Updated {doc.updatedAt.toISOString().slice(0, 10)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

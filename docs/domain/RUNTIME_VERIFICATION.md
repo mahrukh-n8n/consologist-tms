@@ -234,3 +234,7 @@ Verified against disposable PostgreSQL: a task marked Completed before the enum 
 ### Task moves (2026-11-30)
 
 A disposable PostgreSQL test covered moving between lists, transferring overlapping selections and archived descendants, retaining eligible assignees, moving comments, files and time, retrying and rejecting a read-only destination. A Microsoft Edge session against the production build signed in, moved one task and then two tasks from a project-filtered list, and found all three under their destination project.
+
+### Document reader and notes (2026-12-01)
+
+An authenticated Edge session against the production build and disposable PostgreSQL recorded and played an audio note using a simulated microphone, added a written note to the same formatted passage, reopened the document and opened both notes from the persisted highlight. It also added a whole-document note, navigated the outline and checked that closing panels restored the full reader width at 1200 and 390 pixels. A separate database check exercised the MCP text-note handler, reanchoring after edits, missing passages, stale-version rejection and backup source export/restore with remapped document IDs and intact audio.

@@ -1,6 +1,7 @@
 import type { McpToolDefinition } from "@/lib/mcp/types";
 import {
   attachmentSchema,
+  textNoteSchema,
   createDocumentSchema,
   deleteAttachmentSchema,
   deleteDocumentSchema,
@@ -98,8 +99,18 @@ export const documentTools: McpToolDefinition[] = [
     },
   },
   {
+    name: "documents.add_text_note",
+    description: "Add a written note to a document. An optional passage identifies rendered text by UTF-16 offset, exact quote and saved document version. Context is computed on save.",
+    inputSchema: textNoteSchema,
+    requiredPageKey: "documents",
+    accessLevel: "WRITE",
+    async handler(ctx, input) {
+      return commitResult(await gkAddDocumentAttachment(ctx.db, ctx.companyId, ctx.userId, textNoteSchema.parse(input)));
+    },
+  },
+  {
     name: "documents.add_attachment",
-    description: "Attach a base64 audio/image/file (max 5 MB) to a document.",
+    description: "Attach a base64 audio/image/file (max 5 MB). Audio notes accept an optional passage from the saved document.",
     inputSchema: attachmentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
@@ -115,7 +126,8 @@ export const documentTools: McpToolDefinition[] = [
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      await gkDeleteDocumentAttachment(ctx.db, ctx.companyId, ctx.userId, (input as { attachmentId: number }).attachmentId);
+      const { attachmentId, reason } = deleteAttachmentSchema.parse(input);
+      await gkDeleteDocumentAttachment(ctx.db, ctx.companyId, ctx.userId, attachmentId, reason);
       return commitResult({ deleted: true });
     },
   },

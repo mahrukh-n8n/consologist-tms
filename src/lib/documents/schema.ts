@@ -31,14 +31,30 @@ export const deleteDocumentSchema = z.object({
   reason: z.string().trim().min(1).max(500),
 });
 
+export const passageSchema = z.object({
+  start: z.number().int().nonnegative().max(1_000_000),
+  quote: z.string().min(1).max(8000),
+  prefix: z.string().max(48).default(""),
+  suffix: z.string().max(48).default(""),
+  version: z.number().int().positive(),
+});
+export type Passage = z.infer<typeof passageSchema>;
+
 export const attachmentSchema = z.object({
   documentId: z.coerce.number().int().positive(),
   kind: z.enum(["AUDIO", "IMAGE", "FILE"]).default("FILE"),
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.string().trim().min(1).max(150),
-  base64: z.string().min(1),
+  base64: z.string().min(1).max(Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4),
+  passage: passageSchema.optional(),
 });
 
 export const deleteAttachmentSchema = z.object({
   attachmentId: z.coerce.number().int().positive(),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+
+export const textNoteSchema = getDocumentSchema.extend({
+  text: z.string().trim().min(1).max(4000),
+  passage: passageSchema.optional(),
 });

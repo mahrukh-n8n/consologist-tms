@@ -3,6 +3,7 @@
  * App-side backup bridge for Consologist TMS.
  * Registers every company-scoped domain table as a backup data source.
  */
+import { installPagedExport } from "@/modules/backup/storage/paged-source";
 import { dataSourceRegistry } from "@/modules/backup";
 import type { BackupIdMaps, DataSource } from "@/modules/backup";
 import { BACKUP_GROUP } from "./groups";
@@ -84,6 +85,26 @@ function childSource(opts: {
     count: (db, companyId) => opts.model(db).count({ where: companyWhere(companyId) }),
     clear: (db, companyId) => opts.model(db).deleteMany({ where: companyWhere(companyId) }),
   };
+}
+
+function documentAttachmentsSource(): DataSource {
+  const source = childSource({
+    key: "document-attachments", displayName: "Document notes and attachments", group: BACKUP_GROUP.CONTENT,
+    dependsOn: ["project-documents", "users"], model: db => db.documentAttachment, parentRelation: "document",
+    companyWhere: companyId => ({ document: { project: { group: { companyId } } } }),
+    remapFks: (row, maps) => {
+      row.documentId = remap(maps, "project-documents", row.documentId);
+      row.createdById = remap(maps, "users", row.createdById);
+      row.data = Buffer.from(row.data, "base64");
+    },
+  });
+  const read = source.export;
+  source.export = async (db, companyId) => (await read(db, companyId)).map(raw => {
+    const row = raw as { data: Uint8Array };
+    return { ...row, data: Buffer.from(row.data).toString("base64") };
+  });
+  installPagedExport(source, "documentAttachment");
+  return source;
 }
 
 /** Register all backup sources. Idempotent — safe to call in every worker. */
@@ -479,6 +500,7 @@ export function registerBackupSources(): void {
         if (row.updatedById) row.updatedById = remap(idMaps, "users", row.updatedById);
       },
     }),
+    documentAttachmentsSource(),
     simpleSource({
       key: "audit-logs", displayName: "Audit Logs", group: BACKUP_GROUP.WORKSPACE,
       dependsOn: ["users"], model: (db: any) => db.auditLog,

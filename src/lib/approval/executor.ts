@@ -211,7 +211,7 @@ async function executeDocumentAttachment(db: Db, payload: Record<string, unknown
   return { entityId: attachment.id, result: attachment };
 }
 async function executeDocumentAttachmentDelete(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
-  await gkDeleteDocumentAttachment(db, companyId, submitterId, Number(payload["attachmentId"]));
+  await gkDeleteDocumentAttachment(db, companyId, submitterId, Number(payload["attachmentId"]), typeof payload.reason === "string" ? payload.reason : undefined);
   return { entityId: null };
 }
 async function executeTaskUpdate(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
@@ -359,6 +359,7 @@ const HANDLERS: Record<string, Handler> = {
     return { entityId: doc.id, result: doc };
   },
   "documents.delete": executeDocumentDelete,
+  "documents.add_text_note": executeDocumentAttachment,
   "documents.add_attachment": executeDocumentAttachment,
   "documents.delete_attachment": executeDocumentAttachmentDelete,
   "tasks.delete_comment": executeCommentDelete,

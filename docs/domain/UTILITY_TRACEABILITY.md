@@ -230,3 +230,7 @@ Task workflow choices are shared by all editors. The GUI and MCP share the task 
 ### Task moves
 
 `gkBulkUpdateTasks` resolves the active destination list, checks source and destination write access, validates the parent, transfers each selected tree once and records the bulk move. The list toolbar, drag and drop, edit form, inline pickers, approval executor and MCP share the gatekeeper.
+
+### Document notes
+
+The document-attachments backup source includes text notes, quote/context metadata and base64 attachment bytes, paged one record at a time. Restore remaps document and creator IDs. documentText, locatePassage and highlightPassages share the reader’s Markdown text representation across validation, rendering and MCP.

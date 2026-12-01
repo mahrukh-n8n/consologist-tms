@@ -12,6 +12,8 @@ function pickMimeType(): string | undefined {
 }
 
 export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file: File) => void; disabled?: boolean }) {
+  const mounted = useRef(true);
+  const [requesting, setRequesting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const elapsedRef = useRef(0);
@@ -27,14 +29,25 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
     timerRef.current = null;
   }
 
-  useEffect(() => () => {
-    stopTracks();
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const recorder = recorderRef.current;
+      if (recorder?.state === "recording") {
+        recorder.onstop = null;
+        recorder.stop();
+        notify.info("Recording discarded", "Use Stop to save a voice note before closing Notes.", "voice-record");
+      }
+      stopTracks();
+    };
   }, []);
 
   async function start() {
+    setRequesting(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) { stream.getTracks().forEach(track => track.stop()); return; }
       streamRef.current = stream;
       const mimeType = pickMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -57,7 +70,10 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
         if (elapsedRef.current >= 120) stop();
       }, 1000);
     } catch {
+      stopTracks();
       notify.error("Microphone unavailable", "Allow microphone access to record a voice note.", "voice-record");
+    } finally {
+      if (mounted.current) setRequesting(false);
     }
   }
 
@@ -71,7 +87,7 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
       <Square className="size-3.5" /> Stop {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
     </Button>
   ) : (
-    <Button type="button" variant="outline" size="sm" onClick={start} disabled={disabled}>
+    <Button type="button" variant="outline" size="sm" onClick={start} disabled={disabled || requesting}>
       <Mic className="size-3.5" /> Voice note
     </Button>
   );

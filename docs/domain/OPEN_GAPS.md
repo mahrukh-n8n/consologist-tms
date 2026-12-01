@@ -58,3 +58,7 @@ The document lifecycle and row controls were verified separately. A full browser
 ### Task moves
 
 Resolved the same-project restriction on the task list toolbar and drag-and-drop destination. Cross-project transfers now include descendants and project-scoped references.
+
+### Document notes
+
+Passage tracking retains the quoted text when an edit makes its location missing or ambiguous. These notes remain accessible in the Notes panel.

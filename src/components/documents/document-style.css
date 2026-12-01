@@ -60,3 +60,10 @@
   padding: 4px !important;
   min-width: 12rem;
 }
+
+.portfolio-document-prose mark[data-note-ids] {
+  background: #ffe590;
+  color: #302600;
+  border-bottom: 2px solid #976600;
+  cursor: pointer;
+}

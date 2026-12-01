@@ -266,3 +266,7 @@ Existing and newly created documents are active (`archivedAt = null`). Archive s
 ### Task moves
 
 A list move within a project keeps parent links. A cross-project move carries the selected trees, including archived descendants, and detaches roots from parents left behind. Comments, attachment metadata and linked time entries follow. Attachments enter the destination’s root folder. Only destination project members remain assigned. Task IDs, statuses and archive flags persist.
+
+### Document notes
+
+Text and audio notes use DocumentAttachment. A null anchor means the whole document, including legacy recordings. A passage records its rendered UTF-16 offset, exact quote, prefix, suffix and saved version. Saving verifies the position server-side. After a revision, a unique best contextual match restores the highlight. Missing and ambiguous matches retain the original quotation in Notes. Notes do not change the document version.

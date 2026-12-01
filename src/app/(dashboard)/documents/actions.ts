@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db";
 import { requirePageAccess, requirePageWrite, requireWriteGate } from "@/modules/auth-rbac/middleware/page-access";
 import {
   attachmentSchema,
+  MAX_ATTACHMENT_BYTES,
+  textNoteSchema,
   createDocumentSchema,
   deleteAttachmentSchema,
   deleteDocumentSchema,
@@ -20,13 +22,16 @@ import {
   gkUpdateDocument,
 } from "@/lib/mutations/documents";
 import { getDocument } from "@/lib/documents/query";
-import { assertProjectAccess } from "@/lib/projects/access";
+import { assertProjectWrite, getProjectAccess } from "@/lib/projects/access";
+
+import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 
 export type DocumentState = { success: boolean; error?: string; version?: number };
 export type AttachmentState = {
   success: boolean;
   error?: string;
-  attachment?: { id: number; kind: string; fileName: string; mimeType: string; size: number; createdAt: string };
+  attachment?: DocumentAttachmentMeta;
+  awaitingApproval?: boolean;
 };
 
 export async function createDocumentAction(_prev: DocumentState, formData: FormData): Promise<DocumentState> {
@@ -94,35 +99,53 @@ export async function deleteDocumentAction(_prev: DocumentState, formData: FormD
   } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Delete failed." }; }
 }
 
+async function readDocumentItem(formData: FormData) {
+  const documentId = formData.get("documentId");
+  const selection = formData.get("passage");
+  const passage = typeof selection === "string" ? JSON.parse(selection) : undefined;
+  if (formData.has("text")) return textNoteSchema.parse({ documentId, text: formData.get("text"), passage });
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || !file.size) throw new Error("Choose a file to attach.");
+  if (file.size > MAX_ATTACHMENT_BYTES) throw new Error("Attachments are limited to 5 MB.");
+  const audioNote = file.type.startsWith("audio/") && formData.get("voice") !== "0";
+  return attachmentSchema.parse({
+    documentId, passage, kind: audioNote ? "AUDIO" : file.type.startsWith("image/") ? "IMAGE" : "FILE",
+    fileName: file.name || "voice-note.webm", mimeType: file.type || "application/octet-stream",
+    base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
+  });
+}
+
 export async function uploadAttachmentAction(_prev: AttachmentState, formData: FormData): Promise<AttachmentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
-    const file = formData.get("file");
-    if (!(file instanceof File) || file.size === 0) return { success: false, error: "Choose a file to attach." };
-    if (file.size > 5 * 1024 * 1024) return { success: false, error: "Attachments are limited to 5 MB." };
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const parsed = attachmentSchema.safeParse({
-      documentId: formData.get("documentId"),
-      kind: String(file.type).startsWith("audio/") ? "AUDIO" : String(file.type).startsWith("image/") ? "IMAGE" : "FILE",
-      fileName: file.name || "voice-note.webm",
-      mimeType: file.type || "application/octet-stream",
-      base64: bytes.toString("base64"),
-    });
-    if (!parsed.success) return { success: false, error: "Invalid attachment." };
-    const attachment = await gkAddDocumentAttachment(prisma, company.id, user.id, parsed.data);
+    const gate = await requireWriteGate(user.id, company.id, "documents");
+    const input = await readDocumentItem(formData);
+    if (gate.needsApproval) {
+      const doc = await prisma.projectDocument.findFirst({
+        where: { id: input.documentId, project: { group: { companyId: company.id } } }, select: { projectId: true },
+      });
+      if (!doc) throw new Error("Document not found.");
+      await assertProjectWrite(prisma, company.id, user.id, doc.projectId);
+      await prisma.pendingApproval.create({ data: {
+        companyId: company.id, pageKey: "documents", submittedBy: user.id, payload: input,
+        entityType: "text" in input ? "documents.add_text_note" : "documents.add_attachment",
+      } });
+      return { success: true, awaitingApproval: true };
+    }
+    const attachment = await gkAddDocumentAttachment(prisma, company.id, user.id, input);
     revalidatePath("/documents");
-    return { success: true, attachment: { ...attachment, createdAt: attachment.createdAt.toISOString() } };
-  } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Upload failed." }; }
+    return { success: true, attachment };
+  } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Could not add item." }; }
 }
 
 export async function deleteAttachmentAction(_prev: AttachmentState, formData: FormData): Promise<AttachmentState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "documents");
-    const parsed = deleteAttachmentSchema.safeParse({ attachmentId: formData.get("attachmentId") });
+    const parsed = deleteAttachmentSchema.safeParse({ attachmentId: formData.get("attachmentId"), reason: formData.get("reason") ?? undefined });
     if (!parsed.success) return { success: false, error: "Invalid attachment." };
-    await gkDeleteDocumentAttachment(prisma, company.id, user.id, parsed.data.attachmentId);
+    await gkDeleteDocumentAttachment(prisma, company.id, user.id, parsed.data.attachmentId, parsed.data.reason);
     revalidatePath("/documents");
     return { success: true };
   } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Delete failed." }; }
@@ -133,6 +156,7 @@ export async function refreshDocumentAction(documentId: number) {
   await requirePageAccess(user.id, company.id, "documents");
   const doc = await getDocument(prisma, company.id, documentId);
   if (!doc) return null;
-  await assertProjectAccess(prisma, company.id, user.id, doc.projectId);
-  return doc;
+  const access = await getProjectAccess(prisma, company.id, user.id, doc.projectId);
+  if (!access) return null;
+  return { ...doc, projectWritable: access === "WRITE" };
 }

@@ -110,3 +110,7 @@ Task closure, review and reopening are described in [Task lifecycles](ENTITY_LIF
 ### Task moves
 
 See [task moves](ENTITY_LIFECYCLES.md#task-moves) for project transfers, hierarchy, assignments and linked records.
+
+### Document notes
+
+See [document notes](ENTITY_LIFECYCLES.md#document-notes) for quote matching, recordings and persistence.

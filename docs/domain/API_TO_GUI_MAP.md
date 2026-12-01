@@ -162,3 +162,7 @@ The Tasks header shows counts for the current filters. Open includes Completed. 
 ### Task moves
 
 Task list selection and list-header drops call the bulk task action. MCP `tasks.bulk` accepts the same `action: "move"`, `taskIds` and destination `listId`. An explicit `parentId` reparents or detaches selected tasks. Individual detail edits and `tasks.update` use the same transfer gate.
+
+### Document notes
+
+Documents → Notes and MCP documents.add_text_note use the attachment gatekeeper. Recording and documents.add_attachment accept the same optional passage. documents.get returns note text and passage metadata. Playback checks document-page access and project visibility. Attachment deletion records the metadata and original note in the deletion audit.
