@@ -221,3 +221,17 @@ export function errorResult(
     errorCode,
   };
 }
+
+/** Encode a tools/call result for either transport, keeping binary content out of the text. */
+export function toToolCallResult({ audio, ...envelope }: import("../types").McpToolResult) {
+  const text = JSON.stringify(envelope, (_key, value) => {
+    if (typeof value === "bigint" || (value && typeof value === "object" && "isDecimal" in value)) {
+      return value.toString();
+    }
+    return value;
+  }, 2);
+  return {
+    content: [{ type: "text" as const, text }, ...(envelope.ok && audio ? [audio] : [])],
+    ...(!envelope.ok && { isError: true }),
+  };
+}

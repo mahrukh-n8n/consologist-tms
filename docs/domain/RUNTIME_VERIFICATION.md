@@ -238,3 +238,7 @@ A disposable PostgreSQL test covered moving between lists, transferring overlapp
 ### Document reader and notes (2026-12-01)
 
 An authenticated Edge session against the production build and disposable PostgreSQL recorded and played an audio note using a simulated microphone, added a written note to the same formatted passage, reopened the document and opened both notes from the persisted highlight. It also added a whole-document note, navigated the outline and checked that closing panels restored the full reader width at 1200 and 390 pixels. A separate database check exercised the MCP text-note handler, reanchoring after edits, missing passages, stale-version rejection and backup source export/restore with remapped document IDs and intact audio.
+
+### Document voice notes over MCP · 2026-12-02
+
+A local PostgreSQL fixture held a 4,272-byte WebM voice note. The authenticated HTTP route and stdio server each returned the exact stored bytes and media type through the download call advertised by documents.get. Requests with a text note ID, a missing ID or another document ID returned only an error. The read query rejected other projects and workspaces, and a key without Documents page access received a permission error. The regression test in `src/lib/mcp/__tests__/document-audio.test.ts` covers discovery and the audio response.

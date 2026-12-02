@@ -5,12 +5,12 @@ import {
   createDocumentSchema,
   deleteAttachmentSchema,
   deleteDocumentSchema,
-  getDocumentSchema,
+  readDocumentSchema,
   listDocumentsSchema,
   setDocumentArchivedSchema,
   updateDocumentSchema,
 } from "@/lib/documents/schema";
-import { getDocument, listDocuments } from "@/lib/documents/query";
+import { getDocument, listDocuments, readAttachmentFile } from "@/lib/documents/query";
 import {
   deleteDocumentWithAudit,
   gkAddDocumentAttachment,
@@ -37,16 +37,31 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.get",
-    description: "Read one document with markdown content and attachments.",
-    inputSchema: getDocumentSchema,
+    description: "Read document Markdown and notes. Each voice note includes a download call. Pass its audioAttachmentId to retrieve the original recording as MCP audio content.",
+    inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
     async handler(ctx, input) {
-      const documentId = (input as { documentId: number }).documentId;
+      const { documentId, audioAttachmentId } = readDocumentSchema.parse(input);
+      if (audioAttachmentId !== undefined) {
+        const file = await readAttachmentFile(ctx.db, ctx.companyId, ctx.userId, audioAttachmentId, {
+          voiceNoteOnDocument: documentId,
+        });
+        if (!file) throw new Error("Voice note not found on this document.");
+        return {
+          ...dataResult({ documentId, audioAttachmentId, fileName: file.fileName, mimeType: file.mimeType }),
+          audio: { type: "audio", mimeType: file.mimeType, data: Buffer.from(file.data).toString("base64") },
+        };
+      }
       const doc = await getDocument(ctx.db, ctx.companyId, documentId);
       if (!doc) throw new Error("Document not found in this workspace.");
       await assertProjectAccess(ctx.db, ctx.companyId, ctx.userId, doc.projectId);
-      return dataResult(doc);
+      return dataResult({
+        ...doc,
+        attachments: doc.attachments.map(note => note.kind === "AUDIO"
+          ? { ...note, download: { tool: "documents.get", arguments: { documentId, audioAttachmentId: note.id } } }
+          : note),
+      });
     },
   },
   {

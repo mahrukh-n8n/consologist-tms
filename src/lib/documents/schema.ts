@@ -12,6 +12,11 @@ export const getDocumentSchema = z.object({
   documentId: z.coerce.number().int().positive(),
 });
 
+export const readDocumentSchema = getDocumentSchema.extend({
+  audioAttachmentId: z.coerce.number().int().positive().max(2147483647).optional()
+    .describe("ID of a voice note on this document to return as audio."),
+});
+
 export const setDocumentArchivedSchema = getDocumentSchema.extend({ archived: z.boolean() });
 
 export const createDocumentSchema = z.object({

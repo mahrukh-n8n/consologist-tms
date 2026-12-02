@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth/require-auth";
 import { getActiveCompany } from "@/lib/company/get-active-company";
 import { prisma } from "@/lib/db";
 
-import { canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access";
+import { readAttachmentFile } from "@/lib/documents/query";
 import { requirePageAccess } from "@/modules/auth-rbac/middleware/page-access";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +15,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   if (!Number.isInteger(id)) return new Response("Not found", { status: 404 });
 
   await requirePageAccess(user.id, company.id, "documents");
-  const seeAll = await canSeeAllProjects(prisma, user.id, company.id);
-  const attachment = await prisma.documentAttachment.findFirst({
-    where: { id, kind: { not: "TEXT" }, document: { project: projectVisibilityWhere(company.id, user.id, seeAll) } },
-    select: { data: true, mimeType: true, fileName: true },
-  });
+  const attachment = await readAttachmentFile(prisma, company.id, user.id, id);
   if (!attachment) return new Response("Not found", { status: 404 });
 
   return new Response(new Uint8Array(attachment.data), {

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
-import type { listDocumentsSchema } from "./schema";
+import { canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access";
+import { MAX_ATTACHMENT_BYTES, type listDocumentsSchema } from "./schema";
 
 import { attachmentAuthorNames, attachmentMetadata, presentAttachment } from "./attachment";
 
@@ -61,4 +62,21 @@ export async function getDocument(db: PrismaClient, companyId: number, documentI
   if (!row) return null;
   const authorName = await attachmentAuthorNames(db, row.attachments);
   return { ...row, attachments: row.attachments.map(item => presentAttachment(item, authorName(item.createdById))) };
+}
+
+export async function readAttachmentFile(
+  db: PrismaClient, companyId: number, userId: number, attachmentId: number,
+  options?: { voiceNoteOnDocument: number },
+) {
+  const seeAll = await canSeeAllProjects(db, userId, companyId);
+  return db.documentAttachment.findFirst({
+    where: {
+      id: attachmentId,
+      document: { project: projectVisibilityWhere(companyId, userId, seeAll) },
+      ...(options
+        ? { documentId: options.voiceNoteOnDocument, kind: "AUDIO", size: { gt: 0, lte: MAX_ATTACHMENT_BYTES } }
+        : { kind: { not: "TEXT" } }),
+    },
+    select: { data: true, mimeType: true, fileName: true },
+  });
 }

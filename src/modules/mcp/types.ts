@@ -97,6 +97,9 @@ export type McpToolResult = {
   /** Primary payload — present on data/selection/resolution/preview results. */
   payload?: unknown;
 
+  /** Native MCP audio content, sent alongside the text envelope. */
+  audio?: { type: "audio"; mimeType: string; data: string };
+
   /** Derived values auto-computed from upstream choices. */
   derived?: Record<string, unknown>;
 

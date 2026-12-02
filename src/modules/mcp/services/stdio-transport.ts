@@ -11,7 +11,7 @@
 
 import type { McpServer } from "./create-mcp-server";
 import { negotiateProtocolVersion } from "./protocol-version";
-import { errorResult } from "../utils/serialize";
+import { toToolCallResult } from "../utils/serialize";
 
 /** JSON-RPC 2.0 request shape. */
 type JsonRpcRequest = {
@@ -139,29 +139,7 @@ async function handleLine(line: string, server: McpServer): Promise<void> {
           arguments: toolArgs,
         });
 
-        // Map McpToolResult to MCP protocol content format
-        if (result.ok) {
-          sendResult(id, {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(result, null, 2),
-              },
-            ],
-          });
-        } else {
-          // Tool-level errors are returned as content (not RPC errors)
-          // so the AI agent can read the structured error
-          sendResult(id, {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(result, null, 2),
-              },
-            ],
-            isError: true,
-          });
-        }
+        sendResult(id, toToolCallResult(result));
         break;
       }
 
@@ -213,6 +191,3 @@ function sendError(
   };
   process.stdout.write(JSON.stringify(response) + "\n");
 }
-
-// Suppress unused import lint — errorResult is available for callers that extend this transport
-void errorResult;

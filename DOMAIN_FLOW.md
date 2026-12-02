@@ -321,4 +321,4 @@ On Tasks, select one or more tasks and a destination project/list. Writers in bo
 
 ### Document notes
 
-Opening a document starts a full-width reader. Users can open Outline, Notes or Attachments on demand. Writers can attach a text or voice note to the document or a passage of its saved version.
+Opening a document starts a full-width reader. Users can open Outline, Notes or Attachments on demand. Writers can attach a text or voice note to the document or a passage of its saved version. MCP readers can request the original audio for either kind of voice note through documents.get.

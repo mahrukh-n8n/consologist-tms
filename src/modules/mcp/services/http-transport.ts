@@ -12,6 +12,7 @@
  * (create-mcp-server.ts) remains unchanged.
  */
 
+import { toToolCallResult } from "../utils/serialize";
 import type { McpServer } from "./create-mcp-server";
 import { negotiateProtocolVersion } from "./protocol-version";
 
@@ -119,49 +120,7 @@ export async function handleMcpHttpRequest(
           arguments: toolArgs,
         });
 
-        // Map McpToolResult to MCP protocol content format (same as stdio)
-        // Use custom replacer to handle Decimal, Date, BigInt serialization
-        const serialized = JSON.stringify(result, (key, value) => {
-          if (value === undefined) return undefined; // omit undefined fields
-          if (value === null) return null;
-          // Decimal.js has isDecimal property
-          if (typeof value === "object" && value !== null && "isDecimal" in value) {
-            return value.toString();
-          }
-          if (value instanceof Date) return value.toISOString();
-          if (typeof value === "bigint") return value.toString();
-          return value;
-        }, 2);
-
-        if (result.ok) {
-          return {
-            jsonrpc: "2.0",
-            id,
-            result: {
-              content: [
-                {
-                  type: "text",
-                  text: serialized,
-                },
-              ],
-            },
-          };
-        } else {
-          // Tool-level errors returned as content with isError flag
-          return {
-            jsonrpc: "2.0",
-            id,
-            result: {
-              content: [
-                {
-                  type: "text",
-                  text: serialized,
-                },
-              ],
-              isError: true,
-            },
-          };
-        }
+        return { jsonrpc: "2.0", id, result: toToolCallResult(result) };
       }
 
       case "notifications/initialized":
