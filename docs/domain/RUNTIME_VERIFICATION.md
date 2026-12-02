@@ -242,3 +242,7 @@ An authenticated Edge session against the production build and disposable Postgr
 ### Document voice notes over MCP · 2026-12-02
 
 A local PostgreSQL fixture held a 4,272-byte WebM voice note. The authenticated HTTP route and stdio server each returned the exact stored bytes and media type through the download call advertised by documents.get. Requests with a text note ID, a missing ID or another document ID returned only an error. The read query rejected other projects and workspaces, and a key without Documents page access received a permission error. The regression test in `src/lib/mcp/__tests__/document-audio.test.ts` covers discovery and the audio response.
+
+### Edit your profile name · 2026-12-02
+
+An authenticated Edge session saved a trimmed name under My Account → Profile, reloaded the page and saw the new name on an existing task comment and document note. A whitespace-only save showed validation feedback and preserved the draft. A disposable PostgreSQL transaction verified that the profile gatekeeper accepts a read-only member’s own name change, rejects an invalid workspace or supplied target user ID, and applies MCP approvals to the submitting user.

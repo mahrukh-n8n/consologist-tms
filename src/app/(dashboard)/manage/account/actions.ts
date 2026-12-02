@@ -1,5 +1,7 @@
 "use server";
 
+import { ZodError } from "zod";
+import { updateOwnName } from "@/lib/mutations/profile";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -8,6 +10,17 @@ import { prisma } from "@/lib/db";
 import { requirePageWrite } from "@/modules/auth-rbac/middleware/page-access";
 import { setKeyWriteAccess } from "@/lib/mutations/mcp-key-access";
 import { updateAlertPreferences } from "@/lib/account/alert-preferences";
+
+export async function updateProfileNameAction(formData: FormData) {
+  const { user, company } = await requireCompany();
+  try {
+    const saved = await updateOwnName(prisma, user.id, company.id, { fullName: formData.get("fullName") });
+    revalidatePath("/", "layout");
+    return { success: true as const, fullName: saved.fullName };
+  } catch (error) {
+    return { success: false as const, error: error instanceof ZodError ? error.issues[0]?.message : "Please try again." };
+  }
+}
 
 export type KeyState = { success: boolean; rawKey?: string; error?: string };
 

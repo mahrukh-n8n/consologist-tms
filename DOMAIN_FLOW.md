@@ -85,7 +85,7 @@ Conflict decisions:
 | PAGE-HOME | Home | `/dashboard` | `src/app/(dashboard)/dashboard/page.tsx` | pageKey `dashboard` | reads counts of projects/tasks/in-progress | Workspace overview; static |
 | PAGE-TASKS | Tasks | `/tasks` | `src/app/(dashboard)/tasks/page.tsx` | pageKey `tasks` | lists tasks; create form; inline status update | Task work surface; static |
 | PAGE-TASK-DETAIL | Task detail | `/tasks/[id]` | `src/app/(dashboard)/tasks/[id]/page.tsx` | pageKey `tasks` (matched by prefix) | reads task/comments; status update; add comment | Task + discussion; static |
-| PAGE-ACCOUNT | My Account | `/manage/account` | `src/app/(dashboard)/manage/account/page.tsx` | pageKey `manage-account`, always accessible | profile; MCP keys and per-key write access; alert preferences | Account control; static |
+| PAGE-ACCOUNT | My Account | `/manage/account` | `src/app/(dashboard)/manage/account/page.tsx` | pageKey `manage-account`, always accessible | edit own account-wide name; MCP keys and per-key write access; alert preferences | Account control; static |
 | PAGE-USERS | Users | `/manage-system/users` | `src/app/(dashboard)/manage-system/users/page.tsx` | pageKey `manage-system-users`, admin-only nav | list members/invitations; invite; revoke | Membership admin; static |
 | PAGE-BACKUPS | Backups | `/manage-system/backups` | `src/app/(dashboard)/manage-system/backups/page.tsx` | pageKey `manage-system-backups`, admin-only nav | create/list/preview/restore/delete | Data protection; static |
 | PAGE-PROJECTS | Projects | `/projects` | placeholder | pageKey `projects` | none (placeholder) | **Not implemented** |

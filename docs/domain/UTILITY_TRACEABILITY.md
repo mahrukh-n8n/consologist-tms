@@ -236,3 +236,5 @@ Task workflow choices are shared by all editors. The GUI and MCP share the task 
 The document-attachments backup source includes text notes, quote/context metadata and base64 attachment bytes, paged one record at a time. Restore remaps document and creator IDs. documentText, locatePassage and highlightPassages share the reader’s Markdown text representation across validation, rendering and MCP.
 
 GUI playback and MCP documents.get use readAttachmentFile. An MCP audio request reads one voice note scoped to its document, visible project and workspace, and returns its bytes as native audio content over HTTP or stdio.
+
+My Account → Profile changes the signed-in user’s full name across workspaces. Notes and comments resolve the current name from the original author ID. The form, MCP write tool and approval executor share `updateOwnName`; it trims and validates the name and requires membership in the calling workspace.

@@ -4,9 +4,20 @@ import {
   updateAlertPreferences,
   updateAlertPreferencesSchema,
 } from "@/lib/account/alert-preferences";
+import { updateOwnName, profileNameSchema } from "@/lib/mutations/profile";
 import { commitResult, dataResult } from "@/modules/mcp/utils/serialize";
 
 export const accountTools: McpToolDefinition[] = [
+  {
+    name: "account.update_profile_name",
+    description: "Change your own profile name across all workspaces.",
+    inputSchema: profileNameSchema,
+    requiredPageKey: "manage-account",
+    accessLevel: "WRITE",
+    async handler(ctx, input) {
+      return commitResult(await updateOwnName(ctx.db, ctx.userId, ctx.companyId, input));
+    },
+  },
   {
     name: "account.get_alert_prefs",
     description: "Read the caller's email alert preferences (assignee-only alerts).",

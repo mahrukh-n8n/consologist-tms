@@ -7,6 +7,7 @@ import { createWorkspaceBackup, executeWorkspaceRestore, deleteWorkspaceBackup }
 import { registerBackupSources } from "@/lib/backup/register-sources";
 import { inviteWorkspaceUser, revokeWorkspaceInvitation } from "@/lib/users/membership";
 import { removeWorkspaceMember } from "@/lib/users/removal";
+import { updateOwnName } from "@/lib/mutations/profile";
 import { updateAlertPreferences } from "@/lib/account/alert-preferences";
 import type { CreateTaskInput, UpdateTaskStatusInput, AddCommentInput } from "@/lib/tasks/schema";
 import { deleteCommentWithAudit, deleteTaskWithAudit } from "@/lib/audit/delete-with-audit";
@@ -331,6 +332,10 @@ const HANDLERS: Record<string, Handler> = {
   "backups.create": executeBackupCreate,
   "backups.restore": executeBackupRestore,
   "backups.delete": executeBackupDelete,
+  "account.update_profile_name": async (db, payload, submitterId, companyId) => {
+    const user = await updateOwnName(db, submitterId, companyId, payload);
+    return { entityId: user.id, result: user };
+  },
   "account.update_alert_prefs": executeAlertPrefs,
   "tasks.delete": executeTaskDelete,
   "projects.create_group": executeGroupCreate,

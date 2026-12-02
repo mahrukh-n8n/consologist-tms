@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NotifyForm } from "@/components/ui/notify-form";
+import { ProfileNameForm } from "./profile-name-form";
 import { McpKeyForm } from "./key-form";
 import { revokeMcpKeyAction, setMcpWritesAction, updateAlertPrefsAction } from "./actions";
+import { MAX_PROFILE_NAME_LENGTH } from "@/lib/mutations/profile";
 import { getAlertPreferences } from "@/lib/account/alert-preferences";
 
 export default async function AccountPage() {
@@ -25,10 +28,10 @@ export default async function AccountPage() {
       <Card>
         <CardHeader>
           <CardTitle>Profile</CardTitle>
-          <CardDescription>Name and workspace membership.</CardDescription>
+          <CardDescription>Your name appears across all your workspaces. <Link prefetch={false} className="underline" href="/htmldocs/index.html#profile">Profile help</Link></CardDescription>
         </CardHeader>
-        <CardContent className="space-y-1 text-sm">
-          <p><span className="text-muted-foreground">Name:</span> {user.fullName}</p>
+        <CardContent className="space-y-3 text-sm">
+          <ProfileNameForm name={user.fullName} maxLength={MAX_PROFILE_NAME_LENGTH} />
           <p><span className="text-muted-foreground">Workspace:</span> {company.name}</p>
         </CardContent>
       </Card>
@@ -71,7 +74,7 @@ export default async function AccountPage() {
         <CardHeader>
           <CardTitle>MCP access</CardTitle>
           <CardDescription>
-            API keys authenticate the MCP server over Streamable HTTP (<code>/api/mcp</code>) or stdio. New keys are read-only. Allow writes for an individual key to use your existing permissions and approvals. <a className="underline" href="/htmldocs/index.html#mcp-keys">Key access help</a>
+            API keys authenticate the MCP server over Streamable HTTP (<code>/api/mcp</code>) or stdio. New keys are read-only. Allow writes for an individual key to use your existing permissions and approvals. <Link prefetch={false} className="underline" href="/htmldocs/index.html#mcp-keys">Key access help</Link>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

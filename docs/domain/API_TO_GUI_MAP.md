@@ -31,6 +31,7 @@ Last checked: 2026-11-19. Sources: `src/app/**/actions.ts`, `src/app/api/**/rout
 | ACT-KEY-CREATE `createMcpKeyAction` | POST | label | — | FormData | `{success,rawKey?}` | permission error | `/manage/account` | creates `McpApiKey` | statically traced |
 | ACT-WRITES `setMcpWritesAction` | POST | enabled | — | FormData | void | permission error | `/manage/account` | updates `User.mcpWritesEnabled` | statically traced |
 | ACT-KEY-REVOKE `revokeMcpKeyAction` | POST | id | — | FormData | void | permission error | `/manage/account` | sets `revokedAt` | statically traced |
+| ACT-PROFILE `updateProfileNameAction` | POST | fullName | session user | FormData | success | invalid name | `/manage/account` | updates own `User.fullName` | shared gatekeeper |
 | ACT-PREFS `updateAlertPrefsAction` | POST | dueSoon, overdue, comment, mention | — | FormData | void | permission error | `/manage/account` | upserts `EmailAlertPreference` | statically traced |
 | ACT-INVITE `inviteUserAction` | POST | email, role | — | `inviteUserSchema` | `{success,error?}` | duplicate active invite; email failure logged | `/manage-system/users` | creates User if absent + Invitation | statically traced |
 | ACT-INVITE-REVOKE `revokeInvitationAction` | POST | id | — | `revokeInvitationSchema` | void | not found throws | `/manage-system/users` | deletes pending invitation | statically traced |
@@ -61,6 +62,7 @@ Last checked: 2026-11-19. Sources: `src/app/**/actions.ts`, `src/app/api/**/rout
 | MCP-USERS-LIST `users.list` | READ | — | — | empty transform | members + invitations | permission | `listWorkspaceUsers`, `listWorkspaceInvitations` | statically traced |
 | MCP-USERS-INVITE `users.invite` | WRITE | email, role | — | `inviteUserSchema` | invitation identity | permission/duplicate | `inviteWorkspaceUser` → `gkInviteUser` | statically traced |
 | MCP-USERS-REVOKE `users.revoke_invitation` | WRITE | invitationId | — | `revokeInvitationSchema` | `{revoked:true}` | permission/not found | `revokeWorkspaceInvitation` | statically traced |
+| MCP-ACCOUNT-NAME `account.update_profile_name` | WRITE | fullName | authenticated user | `profileNameSchema` | id, fullName | permission, invalid name | `updateOwnName` | shared with Profile |
 | MCP-ACCOUNT-PREFS `account.get_alert_prefs` | READ | — | — | empty transform | 4 booleans | permission | `getAlertPreferences` | statically traced |
 | MCP-ACCOUNT-PREFS-UPDATE `account.update_alert_prefs` | WRITE | 4 booleans | — | `updateAlertPreferencesSchema` | saved prefs | permission | `updateAlertPreferences` | statically traced |
 
@@ -76,7 +78,7 @@ MCP dispatch validates the API key once at boot (`MCP_API_KEY`, `MCP_COMPANY_ID`
 | `/tasks` | Status save | `updateTaskStatusAction` | `gkUpdateTaskStatus` | row status | invalid parse silent | Status |
 | `/tasks/[id]` | Add comment | `addTaskCommentAction` | `createTaskComment` → `gkCreateComment` | comment list | `notify`; pending | Comment + alerts |
 | `/tasks` | Open task | link + new-tab icon | — | detail page | `notFound()` | Navigation |
-| `/manage/account` | Create/revoke key; set per-key writes; save prefs | `createMcpKeyAction`, `revokeMcpKeyAction`, `setMcpWritesAction`, `updateAlertPrefsAction` | key/preferences services | key once; badges; checkboxes | `notify`; pending | MCP/alert control |
+| `/manage/account` | Edit own name; create/revoke key; set per-key writes; save prefs | `updateProfileNameAction`, `createMcpKeyAction`, `revokeMcpKeyAction`, `setMcpWritesAction`, `updateAlertPrefsAction` | key/preferences services | key once; badges; checkboxes | `notify`; pending | MCP/alert control |
 | `/manage-system/users` | Invite/revoke | `inviteUserAction`, `revokeInvitationAction` | `inviteWorkspaceUser`, `revokeWorkspaceInvitation` | member/invite lists | `notify`; pending | Membership |
 | `/manage-system/backups` | Create/preview/restore/delete | backup actions | `backup-service` | backup table + preview | `notify`; `<details>`; pending | Data protection |
 | `/forgot-password` | Send link | `forgotPasswordAction` | auth-session email | generic sent message | always generic | Reset |
