@@ -27,7 +27,7 @@
 .tms-prose blockquote { border-left: 3px solid var(--primary); padding-left: .8rem; color: var(--muted-foreground); margin: .6rem 0; }
 .tms-prose table { border-collapse: collapse; margin: .6rem 0; }
 .tms-prose th, .tms-prose td { border: 1px solid var(--border); padding: .4rem .6rem; }
-.tms-prose code { background: var(--muted); padding: .1rem .3rem; border-radius: 4px; }
+.tms-prose code:not(pre > code) { background: var(--muted); padding: .1rem .3rem; border-radius: 4px; }
 .tms-prose pre { background: #0f172a; color: #e2e8f0; padding: .8rem; border-radius: 8px; overflow-x: auto; }
 
 /* Toolbar dropdowns (heading selector) must escape the editor box */
