@@ -37,7 +37,7 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.get",
-    description: "Read document Markdown and notes. Each voice note includes a download call. Pass its audioAttachmentId to retrieve the original recording as MCP audio content.",
+    description: "Read document Markdown and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Pass its audioAttachmentId to retrieve the original recording as MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
@@ -115,7 +115,7 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.add_text_note",
-    description: "Add a written note to a document. An optional passage identifies rendered text by UTF-16 offset, exact quote and saved document version. Context is computed on save.",
+    description: "Add a written note to a document. An optional passage identifies rendered text by UTF-16 offset, exact quote and saved document version. To reply to a note or reply, pass replyToId instead of passage.",
     inputSchema: textNoteSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
@@ -125,7 +125,7 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.add_attachment",
-    description: "Attach a base64 audio/image/file (max 5 MB). Audio notes accept an optional passage from the saved document.",
+    description: "Attach a base64 audio/image/file (max 5 MB). Audio notes accept a passage or a replyToId to record a reply.",
     inputSchema: attachmentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",

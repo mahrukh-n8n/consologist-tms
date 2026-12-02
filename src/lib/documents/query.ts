@@ -40,7 +40,7 @@ export async function listDocuments(db: PrismaClient, companyId: number, filters
     ...documentListQuery(companyId, filters, memberUserId),
     include: {
       project: { select: { id: true, name: true } },
-      attachments: { select: { id: true, kind: true, fileName: true, mimeType: true, size: true, createdById: true, createdAt: true } },
+      attachments: { select: { id: true, replyToId: true, kind: true, fileName: true, mimeType: true, size: true, createdById: true, createdAt: true } },
     },
     take: 100,
   });
@@ -55,7 +55,7 @@ export async function getDocument(db: PrismaClient, companyId: number, documentI
       project: { select: { id: true, name: true } },
       attachments: {
         select: attachmentMetadata,
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       },
     },
   });

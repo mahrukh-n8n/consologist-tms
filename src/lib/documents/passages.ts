@@ -66,6 +66,7 @@ export function highlightPassages(ranges: NoteRange[]) {
     const events = ranges.flatMap(({ id, start, end }) => [{ pos: start, id, add: true }, { pos: end, id, add: false }])
       .sort((a, b) => a.pos - b.pos);
     let next = 0;
+    let previousIds = "";
     const active = new Set<number>();
     const replacements = new Map<Text, (Text | Element)[]>();
     const parents = new Set<Root | Element>();
@@ -82,8 +83,24 @@ export function highlightPassages(ranges: NoteRange[]) {
         const part: Text = { type: "text", value: node.value.slice(pos - start, to - start) };
         if (active.size) {
           marked = true;
-          pieces.push({ type: "element", tagName: "mark", properties: { dataNoteIds: [...active].join(" ") }, children: [part] });
-        } else pieces.push(part);
+          const ids = [...active].join(" ");
+          const label = active.size === 1 ? "1 note" : `${active.size} notes`;
+          const first = previousIds !== ids;
+          pieces.push({
+            type: "element", tagName: "mark",
+            properties: {
+              dataNoteIds: ids, title: label,
+              ...(first && { role: "button", tabIndex: 0, ariaDescription: `Open ${label} on this passage` }),
+              ...(active.size > 1 && { dataOverlap: true }),
+              ...(first && active.size > 1 && { dataNoteCount: active.size }),
+            },
+            children: [part],
+          });
+          previousIds = ids;
+        } else {
+          pieces.push(part);
+          previousIds = "";
+        }
         pos = to;
       }
       if (marked) { replacements.set(node, pieces); parents.add(parent); }

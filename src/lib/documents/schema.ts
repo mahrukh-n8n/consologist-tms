@@ -45,6 +45,9 @@ export const passageSchema = z.object({
 });
 export type Passage = z.infer<typeof passageSchema>;
 
+const replyTarget = z.coerce.number().int().positive().max(2147483647).optional()
+  .describe("ID of a text or voice note on this document to reply to. Omit passage when replying.");
+
 export const attachmentSchema = z.object({
   documentId: z.coerce.number().int().positive(),
   kind: z.enum(["AUDIO", "IMAGE", "FILE"]).default("FILE"),
@@ -52,6 +55,7 @@ export const attachmentSchema = z.object({
   mimeType: z.string().trim().min(1).max(150),
   base64: z.string().min(1).max(Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4),
   passage: passageSchema.optional(),
+  replyToId: replyTarget,
 });
 
 export const deleteAttachmentSchema = z.object({
@@ -62,4 +66,5 @@ export const deleteAttachmentSchema = z.object({
 export const textNoteSchema = getDocumentSchema.extend({
   text: z.string().trim().min(1).max(4000),
   passage: passageSchema.optional(),
+  replyToId: replyTarget,
 });

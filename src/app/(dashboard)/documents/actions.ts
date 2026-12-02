@@ -101,16 +101,17 @@ export async function deleteDocumentAction(_prev: DocumentState, formData: FormD
 
 async function readDocumentItem(formData: FormData) {
   const documentId = formData.get("documentId");
+  const replyToId = formData.get("replyToId") ?? undefined;
   const selection = formData.get("passage");
   const passage = typeof selection === "string" ? JSON.parse(selection) : undefined;
-  if (formData.has("text")) return textNoteSchema.parse({ documentId, text: formData.get("text"), passage });
+  if (formData.has("text")) return textNoteSchema.parse({ documentId, text: formData.get("text"), passage, replyToId });
 
   const file = formData.get("file");
   if (!(file instanceof File) || !file.size) throw new Error("Choose a file to attach.");
   if (file.size > MAX_ATTACHMENT_BYTES) throw new Error("Attachments are limited to 5 MB.");
   const audioNote = file.type.startsWith("audio/") && formData.get("voice") !== "0";
   return attachmentSchema.parse({
-    documentId, passage, kind: audioNote ? "AUDIO" : file.type.startsWith("image/") ? "IMAGE" : "FILE",
+    documentId, passage, replyToId, kind: audioNote ? "AUDIO" : file.type.startsWith("image/") ? "IMAGE" : "FILE",
     fileName: file.name || "voice-note.webm", mimeType: file.type || "application/octet-stream",
     base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
   });

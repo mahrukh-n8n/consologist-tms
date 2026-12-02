@@ -246,3 +246,9 @@ A local PostgreSQL fixture held a 4,272-byte WebM voice note. The authenticated 
 ### Edit your profile name · 2026-12-02
 
 An authenticated Edge session saved a trimmed name under My Account → Profile, reloaded the page and saw the new name on an existing task comment and document note. A whitespace-only save showed validation feedback and preserved the draft. A disposable PostgreSQL transaction verified that the profile gatekeeper accepts a read-only member’s own name change, rejects an invalid workspace or supplied target user ID, and applies MCP approvals to the submitting user.
+
+### Document note threads and overlap counts
+
+An authenticated Edge session opened two overlapping notes on a line with bold text. Only the shared words carried a count of two. Opening the badge by keyboard showed both conversations, including a nested voice reply. A written reply created in the reader persisted after reopening, and clicking the non-overlapping words showed only their thread. The badge left the selectable document text intact.
+
+A disposable PostgreSQL fixture exercised MCP creation by two authors, project access, invalid parent IDs, deletion of a note with replies, and whole-document deletion with an audit snapshot. A paged attachment backup restored new parent IDs for nested replies and preserved the recording bytes. The overlap regression in `src/lib/documents/passages.test.ts` also covers identical selections and Markdown formatting boundaries.

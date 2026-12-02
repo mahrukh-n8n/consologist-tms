@@ -15,6 +15,12 @@ export function DocumentReader({ markdown, ranges, host, onHighlight }: {
   ), [markdown, ranges]);
   return (
     <div ref={host} className="portfolio-document-prose tms-prose min-h-full break-words px-4 py-3 leading-relaxed sm:px-8"
+      onKeyDown={event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        if (!(event.target instanceof HTMLElement) || !event.target.matches("mark[data-note-ids]")) return;
+        event.preventDefault();
+        onHighlight(event.target.dataset.noteIds!.split(" ").map(Number));
+      }}
       onClick={event => {
         const mark = event.target instanceof Element && event.target.closest<HTMLElement>("mark[data-note-ids]");
         if (!mark || window.getSelection()?.toString()) return;

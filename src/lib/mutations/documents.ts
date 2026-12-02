@@ -1,4 +1,4 @@
-import { attachmentAuthorNames, attachmentMetadata, presentAttachment } from "@/lib/documents/attachment";
+import { attachmentAuthorNames, attachmentMetadata, presentAttachment, requireDocumentReplyTarget } from "@/lib/documents/attachment";
 import { documentText, makePassage } from "@/lib/documents/passages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
@@ -92,6 +92,9 @@ export async function gkAddDocumentAttachment(
     if (!doc) throw new Error("Document not found in this workspace.");
     await assertProjectWrite(tx, companyId, userId, doc.projectId);
     const passage = note.passage;
+    if (note.replyToId !== undefined) {
+      await requireDocumentReplyTarget(tx, companyId, doc.id, note.replyToId, isText ? "TEXT" : note.kind, !!passage);
+    }
     let anchorJson: string | null = null;
     if (passage) {
       if (!isText && note.kind !== "AUDIO") throw new Error("Select a passage for a text or voice note.");
@@ -104,7 +107,7 @@ export async function gkAddDocumentAttachment(
     }
     const row = await tx.documentAttachment.create({
       data: {
-        documentId: doc.id, createdById: userId, anchorJson,
+        documentId: doc.id, createdById: userId, anchorJson, replyToId: note.replyToId,
         kind: isText ? "TEXT" : note.kind, fileName: isText ? "Text note" : note.fileName,
         mimeType: isText ? "text/plain" : note.mimeType, size: isText ? Buffer.byteLength(note.text) : bytes.length,
         data: bytes, noteText: isText ? note.text : null,
@@ -131,6 +134,9 @@ export async function gkDeleteDocumentAttachment(
     });
     if (!item) throw new Error("Note or attachment not found in this workspace.");
     await assertProjectWrite(tx, companyId, userId, item.document.projectId);
+    if (await tx.documentAttachment.count({ where: { replyToId: item.id } })) {
+      throw new Error("Delete this note’s replies first.");
+    }
     await tx.deletionAudit.create({ data: {
       companyId, actorId: userId, entityId: item.id, entityType: "DocumentAttachment",
       reason: reason.trim(), snapshot: { ...item, createdAt: item.createdAt.toISOString() },

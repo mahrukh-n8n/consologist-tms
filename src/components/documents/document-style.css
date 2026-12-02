@@ -67,3 +67,24 @@
   border-bottom: 2px solid #976600;
   cursor: pointer;
 }
+
+.portfolio-document-prose mark[data-overlap] {
+  background: #ffcb88;
+  border-color: #93400b;
+}
+.portfolio-document-prose mark[data-note-count]::before {
+  content: attr(data-note-count);
+  display: inline-block;
+  vertical-align: super;
+  margin-inline-end: .2em;
+  padding: .12em .38em;
+  border-radius: 1em;
+  background: #733210;
+  color: white;
+  font: 700 .7em/1.1 var(--font-body), sans-serif;
+  user-select: none;
+}
+.portfolio-document-prose mark[role="button"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

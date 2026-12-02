@@ -679,6 +679,9 @@ model DocumentAttachment {
   size       Int
   noteText    String?  @map("note_text")
   anchorJson  String?  @map("anchor_json")
+  replyToId   Int?     @map("reply_to_id")
+  replyTo     DocumentAttachment?  @relation("DocumentNoteReplies", fields: [replyToId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies     DocumentAttachment[] @relation("DocumentNoteReplies")
   data       Bytes
   createdById Int     @map("created_by_id")
   createdAt  DateTime @default(now()) @map("created_at")
@@ -686,6 +689,7 @@ model DocumentAttachment {
   document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([documentId])
+  @@index([replyToId])
   @@map("document_attachments")
 }
 

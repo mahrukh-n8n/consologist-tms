@@ -1,5 +1,6 @@
+import type { Root } from "hast";
 import { describe, expect, it } from "vitest";
-import { documentText, locatePassage, makePassage } from "./passages";
+import { documentText, highlightPassages, locatePassage, makePassage } from "./passages";
 
 describe("document passage anchors", () => {
   it("indexes visible text across formatting, headings and table cells", () => {
@@ -17,4 +18,22 @@ describe("document passage anchors", () => {
     expect(locatePassage("gone", anchor, 2)).toBeNull();
     expect(locatePassage("review or review", anchor, 2)).toBeNull();
   });
+});
+
+it("shows the active note count once across formatting and only on the overlapping segment", () => {
+  const tree: Root = { type: "root", children: [
+    { type: "text", value: "Pay on " },
+    { type: "element", tagName: "strong", properties: {}, children: [{ type: "text", value: "Fri" }] },
+    { type: "text", value: "day." },
+  ] };
+  highlightPassages([
+    { id: 4, start: 0, end: 14 },
+    { id: 9, start: 7, end: 13 },
+    { id: 12, start: 7, end: 13 },
+  ])(tree);
+  const marks = tree.children.flatMap(node => node.type === "element" && node.tagName === "strong" ? node.children : [node])
+    .filter(node => node.type === "element");
+  expect(marks.map(mark => [mark.properties.dataNoteIds, mark.properties.dataNoteCount])).toEqual([
+    ["4", undefined], ["4 9 12", 3], ["4 9 12", undefined], ["4", undefined],
+  ]);
 });

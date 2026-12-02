@@ -167,6 +167,6 @@ Task list selection and list-header drops call the bulk task action. MCP `tasks.
 
 ### Document notes
 
-Documents → Notes and MCP documents.add_text_note use the attachment gatekeeper. Recording and documents.add_attachment accept the same optional passage. documents.get returns note text and passage metadata. GUI playback and MCP audio retrieval both require document-page access and project visibility. Each voice note in documents.get includes the arguments to retrieve its recording. Attachment deletion records the metadata and original note in the deletion audit.
+Documents → Notes and MCP documents.add_text_note use the attachment gatekeeper. Recording and documents.add_attachment accept the same optional passage. The reader’s Reply control and both MCP creation tools accept a parent note ID. documents.get returns note text, passage metadata and replyToId for reconstructing threads. GUI playback and MCP audio retrieval both require document-page access and project visibility. Each voice note in documents.get includes the arguments to retrieve its recording. Attachment deletion records the metadata and original note in the deletion audit.
 
 The Notes panel and document MCP results identify the creator of each text and voice note using its stored creator ID. Task comments also identify their author in the task views and MCP creation result.

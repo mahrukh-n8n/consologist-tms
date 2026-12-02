@@ -14,6 +14,7 @@ import {
   uploadAttachmentAction,
 } from "@/app/(dashboard)/documents/actions";
 import { DeleteDocumentButton } from "./document-actions";
+import { threadEntries } from "@/lib/documents/threads";
 import { DocumentReader } from "./document-reader";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -90,6 +91,8 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const [saved, setSaved] = useState({ title: document.title, markdown: document.contentMarkdown });
   const [selection, setSelection] = useState<Passage | null>(null);
   const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [replyText, setReplyText] = useState("");
   const [removal, setRemoval] = useState<{ id: number; name: string } | null>(null);
   const [reason, setReason] = useState("");
   const [focused, setFocused] = useState<number[]>([]);
@@ -161,16 +164,24 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     });
   }
 
-  function addItem(item: File | string, passage: Passage | null, voice = false) {
+  function addItem(item: File | string, passage: Passage | null, voice = false, replyToId?: number) {
     const data = new FormData();
     data.set("documentId", String(document.id));
     if (typeof item === "string") data.set("text", item);
     else data.set("file", item);
     if (typeof item !== "string") data.set("voice", voice ? "1" : "0");
+    if (replyToId !== undefined) data.set("replyToId", String(replyToId));
     if (passage) data.set("passage", JSON.stringify(passage));
     startTransition(async () => {
-      const result = await uploadAttachmentAction({ success: false }, data);
+      let result;
+      try {
+        result = await uploadAttachmentAction({ success: false }, data);
+      } catch {
+        notify.error("Could not add item", "Check your connection and try again.", `doc-attach-${document.id}`);
+        return;
+      }
       if (result.awaitingApproval) {
+        if (replyToId !== undefined) { setReplyTo(null); setReplyText(""); }
         notify.info("Submitted for approval");
         return;
       }
@@ -180,6 +191,12 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
       }
       const added = result.attachment;
       setAttachments(previous => [...previous, added]);
+      if (added.replyToId != null) {
+        setReplyTo(null);
+        setReplyText("");
+        notify.success("Reply added", undefined, `doc-attach-${document.id}`);
+        return;
+      }
       if (added.kind === "TEXT" || added.kind === "AUDIO") {
         if (added.kind === "TEXT") setText("");
         clearSelection();
@@ -209,7 +226,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     });
   }
 
-  const displayedNotes = focused.length ? notes.filter(note => focused.includes(note.id)) : notes;
+  const displayedNotes = useMemo(() => threadEntries(notes, focused), [notes, focused]);
   function togglePanel(next: "Outline" | "Notes" | "Attachments") {
     setFocused([]);
     setPanel(panel === next ? null : next);
@@ -271,9 +288,11 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
               </div>}
               {focused.length > 0 && <Button size="sm" variant="outline" onClick={() => setFocused([])}>Show all notes</Button>}
               {!displayedNotes.length && <p className="text-sm text-muted-foreground">No notes here yet.</p>}
-              {displayedNotes.map(note => <article key={note.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">
+              {displayedNotes.map(({ note, depth, parentAuthor }) => <article key={note.id} data-note-id={note.id}
+                style={depth ? { marginInlineStart: `${Math.min(depth, 3) * 0.75}rem` } : undefined} className="space-y-2 rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
+                    {depth > 0 && <p className="text-xs text-muted-foreground">Reply to {parentAuthor}</p>}
                     <strong>{note.kind === "AUDIO" ? "Voice note" : "Text note"}</strong>
                     <p className="break-words text-xs text-muted-foreground">By {note.authorName}</p>
                   </div>
@@ -285,8 +304,20 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
                     reader.current?.querySelector(`mark[data-note-ids~="${note.id}"]`)?.scrollIntoView({ block: "center" });
                     if (window.matchMedia("(max-width: 767px)").matches) setPanel(null);
                   }}>Show passage</Button> : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>}
-                </> : <p className="text-xs text-muted-foreground">Whole document</p>}
+                </> : !depth && <p className="text-xs text-muted-foreground">Whole document</p>}
                 {note.kind === "AUDIO" ? <audio controls preload="none" className="w-full" src={`/api/documents/attachments/${note.id}`} /> : <p className="whitespace-pre-wrap break-words">{note.noteText}</p>}
+                {canManage && (replyTo === note.id ? <div className="space-y-2">
+                  <Textarea aria-label={`Reply to ${note.authorName}`} placeholder="Write a reply…" maxLength={4000}
+                    autoFocus value={replyText} disabled={pending} onChange={event => setReplyText(event.target.value)} />
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={pending || !replyText.trim()} onClick={() => addItem(replyText, null, false, note.id)}>Send reply</Button>
+                    <VoiceNoteRecorder disabled={pending} onRecorded={file => addItem(file, null, true, note.id)} />
+                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => { setReplyTo(null); setReplyText(""); }}>Cancel</Button>
+                  </div>
+                </div> : <Button size="sm" variant="outline" disabled={pending} onClick={() => {
+                  setReplyTo(note.id);
+                  setReplyText("");
+                }}>Reply</Button>)}
               </article>)}
             </>}
             {panel === "Attachments" && <>

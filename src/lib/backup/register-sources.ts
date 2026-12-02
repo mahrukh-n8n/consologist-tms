@@ -3,6 +3,7 @@
  * App-side backup bridge for Consologist TMS.
  * Registers every company-scoped domain table as a backup data source.
  */
+import { requireDocumentReplyTarget } from "@/lib/documents/attachment";
 import { installPagedExport } from "@/modules/backup/storage/paged-source";
 import { dataSourceRegistry } from "@/modules/backup";
 import type { BackupIdMaps, DataSource } from "@/modules/backup";
@@ -95,14 +96,31 @@ function documentAttachmentsSource(): DataSource {
     remapFks: (row, maps) => {
       row.documentId = remap(maps, "project-documents", row.documentId);
       row.createdById = remap(maps, "users", row.createdById);
+      row.replyToId = remap(maps, "document-attachments", row.replyToId) ?? null;
       row.data = Buffer.from(row.data, "base64");
     },
   });
-  const read = source.export;
-  source.export = async (db, companyId) => (await read(db, companyId)).map(raw => {
-    const row = raw as { data: Uint8Array };
-    return { ...row, data: Buffer.from(row.data).toString("base64") };
-  });
+  const importRows = source.import;
+  source.import = async (db, companyId, rows, maps) => {
+    if (!rows.length) return importRows(db, companyId, rows, maps);
+    for (const raw of rows) {
+      const row = raw as AnyRow;
+      if (row.replyToId != null) {
+        const documentId = remap(maps, "project-documents", row.documentId);
+        const parentId = remap(maps, "document-attachments", row.replyToId);
+        if (documentId == null || parentId == null) throw new Error("Missing reply target in backup.");
+        await requireDocumentReplyTarget(db, companyId, documentId, parentId, row.kind, row.anchorJson != null);
+      }
+      await importRows(db, companyId, [row], maps);
+    }
+  };
+  // Reply targets are immutable and always exist before their replies are created.
+  source.export = async (db, companyId) => {
+    const rows = await db.documentAttachment.findMany({
+      where: { document: { project: { group: { companyId } } } }, orderBy: { id: "asc" },
+    });
+    return rows.map(row => ({ ...row, data: Buffer.from(row.data).toString("base64") }));
+  };
   installPagedExport(source, "documentAttachment");
   return source;
 }
