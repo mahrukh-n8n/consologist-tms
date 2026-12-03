@@ -59,7 +59,7 @@ Last checked: 2026-11-19. Sources: `src/app/**/actions.ts`, `src/app/api/**/rout
 | MCP-BACKUP-PREVIEW `backups.preview_restore` | READ | backupId, password | — | `previewRestoreSchema` | manifest/missing/extra/warnings | permission/decrypt | `previewWorkspaceRestore` | statically traced |
 | MCP-BACKUP-RESTORE `backups.restore` | WRITE | backupId, password, confirm=`RESTORE` | — | `restoreBackupSchema` | restore result | permission/decrypt | `executeWorkspaceRestore` | statically traced; not rehearsed |
 | MCP-BACKUP-DELETE `backups.delete` | WRITE | backupId | — | `deleteBackupSchema` | `{deleted:true}` | permission | `deleteWorkspaceBackup` | statically traced |
-| MCP-USERS-LIST `users.list` | READ | — | — | empty transform | members + invitations | permission | `listWorkspaceUsers`, `listWorkspaceInvitations` | statically traced |
+| MCP-USERS-LIST `users.list` | READ | — | — | empty transform | members + pending invitation metadata (one-time tokens excluded) | Users page read permission | `listWorkspaceUsers`, `listWorkspaceInvitations` | statically traced |
 | MCP-USERS-INVITE `users.invite` | WRITE | email, role | — | `inviteUserSchema` | invitation identity | permission/duplicate | `inviteWorkspaceUser` → `gkInviteUser` | statically traced |
 | MCP-USERS-REVOKE `users.revoke_invitation` | WRITE | invitationId | — | `revokeInvitationSchema` | `{revoked:true}` | permission/not found | `revokeWorkspaceInvitation` | statically traced |
 | MCP-ACCOUNT-NAME `account.update_profile_name` | WRITE | fullName | authenticated user | `profileNameSchema` | id, fullName | permission, invalid name | `updateOwnName` | shared with Profile |

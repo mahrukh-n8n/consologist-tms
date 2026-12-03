@@ -28,6 +28,7 @@ export function listWorkspaceUsers(db: Db, companyId: number) {
 export function listWorkspaceInvitations(db: Db, companyId: number) {
   return db.invitation.findMany({
     where: { companyId, accepted: false, expiresAt: { gt: new Date() } },
+    select: { id: true, companyId: true, email: true, role: true, invitedBy: true, createdAt: true, expiresAt: true, accepted: true },
     orderBy: { createdAt: "desc" },
   });
 }
