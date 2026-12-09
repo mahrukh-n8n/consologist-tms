@@ -156,6 +156,18 @@ Evidence: `/home/mahrukh/rea-analysis/freedcamp/ui-theme/flat.png`, `block.png`,
 | Verification | ✅ tsc, eslint, 9 tests, next build |
 
 
+## Document note selection and unread replies — 2026-12-09
+
+| Check | Result |
+|---|---|
+| Active passage | ✅ selected note's `mark` gets `data-note-active`; pink style in `document-style.css`; replies highlight the root note's passage |
+| Selection wiring | ✅ clicking a note, its mark, "Show passage" or "Show parent passage" sets the active note and scrolls the passage into view |
+| Read marker | ✅ `DocumentNoteRead` upsert per document/user; `db push` applied locally |
+| Unread computation | ✅ notes by other users after `lastSeenAt` are returned as `unreadNoteIds`; own notes excluded (verified against dev Postgres) |
+| New-reply UI | ✅ New chip per unread note/reply, count on the Notes button, "Jump to first new" scrolls note + passage |
+| Backup | ✅ `document-note-reads` source registered; restore remaps document and user IDs |
+| Checks | ✅ `npm run typecheck`, `npm run lint`, 5 document tests |
+
 ## Personal edition (no tiers or billing)
 
 The app is a personal tool: the `Plan` enum/column, feature gates, plan page and upgrade prompts were removed. Every member sees every implemented feature; RBAC still governs page access and approvals.

@@ -233,7 +233,7 @@ Task workflow choices are shared by all editors. The GUI and MCP share the task 
 
 ### Document notes
 
-The document-attachments backup source includes text notes, quote/context metadata and base64 attachment bytes, paged one record at a time. Restore remaps document, creator and parent note IDs. Attachments export parent-first in ID order. A missing or invalid reply target stops restore. documentText, locatePassage and highlightPassages share the reader’s Markdown text representation across validation, rendering and MCP.
+The document-attachments backup source includes text notes, quote/context metadata and base64 attachment bytes, paged one record at a time. Restore remaps document, creator and parent note IDs. Attachments export parent-first in ID order. A missing or invalid reply target stops restore. documentText, locatePassage and highlightPassages share the reader’s Markdown text representation across validation, rendering and MCP. highlightPassages accepts active note IDs and marks those segments data-note-active for the pink selected-passage style. The document-note-reads source exports per-user lastSeenAt markers, remaps document and user IDs, and is cleared with the destination company before restore.
 
 GUI playback and MCP documents.get use readAttachmentFile. An MCP audio request reads one voice note scoped to its document, visible project and workspace, and returns its bytes as native audio content over HTTP or stdio.
 

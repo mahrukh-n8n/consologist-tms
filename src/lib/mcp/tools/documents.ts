@@ -11,6 +11,7 @@ import {
   updateDocumentSchema,
 } from "@/lib/documents/schema";
 import { getDocument, listDocuments, readAttachmentFile } from "@/lib/documents/query";
+import { getDocumentNoteSeenAt, unreadNoteIds } from "@/lib/documents/reads";
 import {
   deleteDocumentWithAudit,
   gkAddDocumentAttachment,
@@ -56,8 +57,12 @@ export const documentTools: McpToolDefinition[] = [
       const doc = await getDocument(ctx.db, ctx.companyId, documentId);
       if (!doc) throw new Error("Document not found in this workspace.");
       await assertProjectAccess(ctx.db, ctx.companyId, ctx.userId, doc.projectId);
+      const notesSeenAt = await getDocumentNoteSeenAt(ctx.db, documentId, ctx.userId);
+      const notes = doc.attachments.filter((note) => note.kind === "TEXT" || note.kind === "AUDIO");
       return dataResult({
         ...doc,
+        notesSeenAt,
+        unreadNoteIds: unreadNoteIds(notes, notesSeenAt, ctx.userId),
         attachments: doc.attachments.map(note => note.kind === "AUDIO"
           ? { ...note, download: { tool: "documents.get", arguments: { documentId, audioAttachmentId: note.id } } }
           : note),

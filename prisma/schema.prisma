@@ -144,6 +144,7 @@ model User {
   timeRecords               TimeRecord[]
   savedSearches             SavedSearch[]
   backups                   Backup[]
+  documentNoteReads         DocumentNoteRead[]
 
   @@map("users")
 }
@@ -665,6 +666,7 @@ model ProjectDocument {
 
   project     Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
   attachments DocumentAttachment[]
+  noteReads   DocumentNoteRead[]
 
   @@index([projectId])
   @@map("project_documents")
@@ -691,6 +693,21 @@ model DocumentAttachment {
   @@index([documentId])
   @@index([replyToId])
   @@map("document_attachments")
+}
+
+/// Per-user "notes seen" marker for a document; drives the New badges.
+model DocumentNoteRead {
+  id         Int      @id @default(autoincrement())
+  documentId Int      @map("document_id")
+  userId     Int      @map("user_id")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+
+  document ProjectDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+  @@index([userId])
+  @@map("document_note_reads")
 }
 
 model Discussion {

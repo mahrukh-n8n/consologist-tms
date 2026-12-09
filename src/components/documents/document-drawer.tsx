@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/notifications/client";
 import {
   deleteAttachmentAction,
+  markDocumentNotesSeenAction,
   refreshDocumentAction,
   updateDocumentAction,
   uploadAttachmentAction,
@@ -37,7 +38,20 @@ export type DocumentData = {
   contentMarkdown: string;
   version: number;
   attachments: DocumentAttachmentMeta[];
+  currentUserId: number;
+  notesSeenAt: string | null;
+  unreadNoteIds: number[];
 };
+
+function timeAgo(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return days < 7 ? `${days}d ago` : new Date(iso).toLocaleDateString();
+}
 
 export function DocumentButton({ id, title, canManage, asTitle = false }: { id: number; title: string; canManage: boolean; asTitle?: boolean }) {
   const [document, setDocument] = useState<DocumentData | null>(null);
@@ -51,6 +65,7 @@ export function DocumentButton({ id, title, canManage, asTitle = false }: { id: 
         setDocument({
           id: doc.id, title: doc.title, projectName: doc.project.name, contentMarkdown: doc.contentMarkdown, version: doc.version,
           attachments: doc.attachments, projectWritable: doc.projectWritable,
+          currentUserId: doc.currentUserId, notesSeenAt: doc.notesSeenAt, unreadNoteIds: doc.unreadNoteIds,
         });
       } catch (error) {
         notify.error("Document could not be opened", error instanceof Error ? error.message : "Try again.", `doc-open-${id}`);
@@ -96,6 +111,9 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const [removal, setRemoval] = useState<{ id: number; name: string } | null>(null);
   const [reason, setReason] = useState("");
   const [focused, setFocused] = useState<number[]>([]);
+  const [activeIds, setActiveIds] = useState<number[]>([]);
+  const [unread, setUnread] = useState<Set<number>>(() => new Set(document.unreadNoteIds));
+  const notesViewed = useRef(false);
   const reader = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [pending, startTransition] = useTransition();
@@ -109,6 +127,24 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     const start = locatePassage(plain, note.passage, version);
     return start === null ? [] : [{ id: note.id, start, end: start + note.passage.quote.length }];
   }), [notes, plain, version]);
+
+  const notesById = useMemo(() => new Map(notes.map(note => [note.id, note])), [notes]);
+  /** Replies share their parent's passage, so highlight and scroll the root note. */
+  function rootNoteId(noteId: number): number {
+    let current = notesById.get(noteId);
+    const seen = new Set<number>();
+    while (current && current.replyToId != null && !seen.has(current.id)) {
+      seen.add(current.id);
+      const parent = notesById.get(current.replyToId);
+      if (!parent) break;
+      current = parent;
+    }
+    return current?.id ?? noteId;
+  }
+
+  useEffect(() => () => {
+    if (notesViewed.current) void markDocumentNotesSeenAction(document.id);
+  }, [document.id]);
 
   useEffect(() => {
     if (editing || !canManage) return;
@@ -132,7 +168,28 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
 
   function openNotes(ids: number[] = []) {
     setFocused(ids);
+    setActiveIds(ids);
     setPanel("Notes");
+    notesViewed.current = true;
+  }
+
+  /** Highlight the selected note's passage in pink and bring it into view. */
+  function selectNote(note: DocumentAttachmentMeta, closeOnMobile: boolean) {
+    const rootId = rootNoteId(note.id);
+    setActiveIds([rootId]);
+    const mark = reader.current?.querySelector<HTMLElement>(`mark[data-note-ids~="${rootId}"]`);
+    mark?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (closeOnMobile && window.matchMedia("(max-width: 767px)").matches) setPanel(null);
+  }
+
+  function jumpToFirstUnread() {
+    const entry = threadEntries(notes, []).find(item => unread.has(item.note.id));
+    if (!entry) return;
+    setFocused([]);
+    selectNote(entry.note, true);
+    window.setTimeout(() => {
+      window.document.querySelector(`[data-note-id="${entry.note.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 50);
   }
 
   function clearSelection() {
@@ -141,7 +198,10 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   }
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { if (panel) setPanel(null); else onClose(); } };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (panel) { setPanel(null); setActiveIds([]); } else onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, panel]);
@@ -220,6 +280,12 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
       }
       setAttachments((previous) => previous.filter((item) => item.id !== attachmentId));
       setFocused(ids => ids.filter(id => id !== attachmentId));
+      setActiveIds(ids => ids.filter(id => id !== attachmentId));
+      setUnread(ids => {
+        const next = new Set(ids);
+        next.delete(attachmentId);
+        return next;
+      });
       setRemoval(null);
       setReason("");
       notify.success(fileName === "Note" ? "Note deleted" : "Attachment deleted", fileName, `doc-attach-${document.id}`);
@@ -229,7 +295,9 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const displayedNotes = useMemo(() => threadEntries(notes, focused), [notes, focused]);
   function togglePanel(next: "Outline" | "Notes" | "Attachments") {
     setFocused([]);
+    setActiveIds([]);
     setPanel(panel === next ? null : next);
+    if (next === "Notes" && panel !== "Notes") notesViewed.current = true;
   }
 
   return (
@@ -239,7 +307,9 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
           : <h2 className="min-w-36 flex-1 break-words font-heading font-bold">{saved.title}</h2>}
         {canManage && !editing && <Button size="sm" variant="outline" onClick={() => { clearSelection(); setEditing(true); setPanel(null); }}><Pencil />Edit</Button>}
         <Button size="sm" variant="outline" aria-expanded={panel === "Outline"} onClick={() => togglePanel("Outline")}><ListTree />Outline</Button>
-        <Button size="sm" variant="outline" aria-expanded={panel === "Notes"} onClick={() => togglePanel("Notes")}><MessageSquare />Notes ({notes.length})</Button>
+        <Button size="sm" variant="outline" aria-expanded={panel === "Notes"} onClick={() => togglePanel("Notes")}>
+          <MessageSquare />Notes ({notes.length}{unread.size ? ` · ${unread.size} new` : ""})
+        </Button>
         <Button size="sm" variant="outline" aria-expanded={panel === "Attachments"} onClick={() => togglePanel("Attachments")}><Paperclip />Attachments ({files.length})</Button>
         {selection && !editing && panel !== "Notes" && <Button size="sm" onClick={() => openNotes()}>Add note to selection</Button>}
         <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close document"><X /></Button>
@@ -249,7 +319,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
         <div className="flex min-w-0 flex-1 flex-col">
           <div ref={editorHost} className="min-h-0 flex-1 overflow-auto">
             {editing ? <MarkdownEditor markdown={markdown} onChange={setMarkdown} minHeight={420} />
-              : <DocumentReader host={reader} markdown={saved.markdown} ranges={ranges} onHighlight={openNotes} />}
+              : <DocumentReader host={reader} markdown={saved.markdown} ranges={ranges} activeIds={activeIds} onHighlight={openNotes} />}
           </div>
           {editing && <footer className="flex flex-wrap items-center gap-2 border-t border-border p-3">
             <form id={`save-document-${document.id}`} onSubmit={save}>
@@ -267,7 +337,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
         {panel && <aside aria-label={panel} className="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-border bg-background md:static md:w-80 md:shrink-0">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <h3 className="font-heading font-bold">{panel}</h3>
-            <Button size="icon-sm" variant="ghost" aria-label={`Close ${panel}`} onClick={() => setPanel(null)}><X /></Button>
+            <Button size="icon-sm" variant="ghost" aria-label={`Close ${panel}`} onClick={() => { setPanel(null); setActiveIds([]); }}><X /></Button>
           </div>
           <div className="space-y-4 overflow-y-auto p-3">
             {panel === "Outline" && <DocumentOutline headings={headings} collapsed={collapsed} onCollapseChange={setCollapsed}
@@ -286,25 +356,43 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
                   <VoiceNoteRecorder onRecorded={file => addItem(file, selection, true)} disabled={pending || (selection?.quote.length ?? 0) > 8000} />
                 </div>
               </div>}
-              {focused.length > 0 && <Button size="sm" variant="outline" onClick={() => setFocused([])}>Show all notes</Button>}
+              {unread.size > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-pink-300 bg-pink-50 p-2 text-sm">
+                <span className="font-bold text-pink-900">{unread.size} new {unread.size === 1 ? "note" : "notes"}</span>
+                <Button size="sm" variant="outline" onClick={jumpToFirstUnread}>Jump to first new</Button>
+              </div>}
+              {focused.length > 0 && <Button size="sm" variant="outline" onClick={() => { setFocused([]); setActiveIds([]); }}>Show all notes</Button>}
               {!displayedNotes.length && <p className="text-sm text-muted-foreground">No notes here yet.</p>}
-              {displayedNotes.map(({ note, depth, parentAuthor }) => <article key={note.id} data-note-id={note.id}
-                style={depth ? { marginInlineStart: `${Math.min(depth, 3) * 0.75}rem` } : undefined} className="space-y-2 rounded-lg border border-border p-3 text-sm">
+              {displayedNotes.map(({ note, depth, parentAuthor }) => {
+                const rootId = rootNoteId(note.id);
+                const root = notesById.get(rootId);
+                const isNew = unread.has(note.id);
+                const isActive = activeIds.includes(rootId);
+                return <article key={note.id} data-note-id={note.id}
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("button, a, audio, input, textarea")) return;
+                  if (window.getSelection()?.toString()) return;
+                  selectNote(note, false);
+                }}
+                style={depth ? { marginInlineStart: `${Math.min(depth, 3) * 0.75}rem` } : undefined}
+                className={`space-y-2 rounded-lg border p-3 text-sm ${isNew ? "border-pink-300 bg-pink-50/60" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     {depth > 0 && <p className="text-xs text-muted-foreground">Reply to {parentAuthor}</p>}
                     <strong>{note.kind === "AUDIO" ? "Voice note" : "Text note"}</strong>
-                    <p className="break-words text-xs text-muted-foreground">By {note.authorName}</p>
+                    {isNew ? <span className="chip chip-pink ml-1.5 !text-[10px]">New</span> : null}
+                    <p className="break-words text-xs text-muted-foreground">By {note.authorName} · {timeAgo(note.createdAt)}</p>
                   </div>
                   {canManage && <Button size="icon-sm" variant="ghost" disabled={pending} aria-label={`Delete note ${note.id}`} onClick={() => { setRemoval({ id: note.id, name: "Note" }); setReason(""); }}><Trash2 /></Button>}
                 </div>
                 {note.passage ? <>
                   <blockquote className="max-h-24 overflow-auto border-l-2 border-primary pl-2">{note.passage.quote}</blockquote>
-                  {ranges.some(r => r.id === note.id) ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => {
-                    reader.current?.querySelector(`mark[data-note-ids~="${note.id}"]`)?.scrollIntoView({ block: "center" });
-                    if (window.matchMedia("(max-width: 767px)").matches) setPanel(null);
-                  }}>Show passage</Button> : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>}
+                  {ranges.some(r => r.id === note.id) ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show passage</Button> : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>}
                 </> : !depth && <p className="text-xs text-muted-foreground">Whole document</p>}
+                {!note.passage && depth > 0 && root?.passage ? (
+                  ranges.some(r => r.id === rootId)
+                    ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show parent passage</Button>
+                    : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>
+                ) : null}
                 {note.kind === "AUDIO" ? <audio controls preload="none" className="w-full" src={`/api/documents/attachments/${note.id}`} /> : <p className="whitespace-pre-wrap break-words">{note.noteText}</p>}
                 {canManage && (replyTo === note.id ? <div className="space-y-2">
                   <Textarea aria-label={`Reply to ${note.authorName}`} placeholder="Write a reply…" maxLength={4000}
@@ -318,7 +406,8 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
                   setReplyTo(note.id);
                   setReplyText("");
                 }}>Reply</Button>)}
-              </article>)}
+              </article>;
+              })}
             </>}
             {panel === "Attachments" && <>
               {canManage && <label className="block space-y-1 text-sm font-semibold">Attach a file

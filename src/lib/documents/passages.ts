@@ -59,9 +59,11 @@ export function locatePassage(text: string, passage: Passage, version: number): 
 export type NoteRange = { id: number; start: number; end: number };
 
 // Split text leaves only. A single mark can open multiple overlapping notes.
-export function highlightPassages(ranges: NoteRange[]) {
+// Active ids (the note the user is looking at) render pink instead of yellow.
+export function highlightPassages(ranges: NoteRange[], activeIds: number[] = []) {
   return (tree: Root) => {
     if (!ranges.length) return;
+    const activeSet = new Set(activeIds);
     const { leaves } = indexPassages(tree);
     const events = ranges.flatMap(({ id, start, end }) => [{ pos: start, id, add: true }, { pos: end, id, add: false }])
       .sort((a, b) => a.pos - b.pos);
@@ -86,6 +88,7 @@ export function highlightPassages(ranges: NoteRange[]) {
           const ids = [...active].join(" ");
           const label = active.size === 1 ? "1 note" : `${active.size} notes`;
           const first = previousIds !== ids;
+          const highlighted = [...active].some((id) => activeSet.has(id));
           pieces.push({
             type: "element", tagName: "mark",
             properties: {
@@ -93,6 +96,7 @@ export function highlightPassages(ranges: NoteRange[]) {
               ...(first && { role: "button", tabIndex: 0, ariaDescription: `Open ${label} on this passage` }),
               ...(active.size > 1 && { dataOverlap: true }),
               ...(first && active.size > 1 && { dataNoteCount: active.size }),
+              ...(highlighted && { dataNoteActive: "true" }),
             },
             children: [part],
           });

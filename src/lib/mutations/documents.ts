@@ -181,6 +181,7 @@ export async function deleteDocumentWithAudit(
       include: {
         project: { select: { id: true, name: true } },
         attachments: { select: { ...attachmentMetadata, createdById: true } },
+        noteReads: { select: { id: true, userId: true, lastSeenAt: true } },
       },
     });
     if (!doc) throw new Error("Document not found in this workspace.");
@@ -192,7 +193,11 @@ export async function deleteDocumentWithAudit(
         entityType: "ProjectDocument",
         entityId: doc.id,
         reason: input.reason.trim(),
-        snapshot: { document: { ...doc, attachments: undefined }, attachments: doc.attachments },
+        snapshot: {
+          document: { ...doc, attachments: undefined, noteReads: undefined },
+          attachments: doc.attachments,
+          noteReads: doc.noteReads,
+        },
       },
     });
     await tx.projectDocument.delete({ where: { id: doc.id } });

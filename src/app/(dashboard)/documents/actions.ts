@@ -22,6 +22,7 @@ import {
   gkUpdateDocument,
 } from "@/lib/mutations/documents";
 import { getDocument } from "@/lib/documents/query";
+import { getDocumentNoteSeenAt, markDocumentNotesSeen, unreadNoteIds } from "@/lib/documents/reads";
 import { assertProjectWrite, getProjectAccess } from "@/lib/projects/access";
 
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
@@ -159,5 +160,27 @@ export async function refreshDocumentAction(documentId: number) {
   if (!doc) return null;
   const access = await getProjectAccess(prisma, company.id, user.id, doc.projectId);
   if (!access) return null;
-  return { ...doc, projectWritable: access === "WRITE" };
+  const notesSeenAt = await getDocumentNoteSeenAt(prisma, documentId, user.id);
+  const notes = doc.attachments.filter((item) => item.kind === "TEXT" || item.kind === "AUDIO");
+  return {
+    ...doc,
+    projectWritable: access === "WRITE",
+    currentUserId: user.id,
+    notesSeenAt,
+    unreadNoteIds: unreadNoteIds(notes, notesSeenAt, user.id),
+  };
+}
+
+/** Mark this user's notes as seen. View state only; not an approval-gated mutation. */
+export async function markDocumentNotesSeenAction(
+  documentId: number
+): Promise<{ success: boolean; seenAt?: string; error?: string }> {
+  const { user, company } = await requireCompany();
+  try {
+    if (!Number.isInteger(documentId) || documentId <= 0) return { success: false, error: "Invalid document." };
+    const seenAt = await markDocumentNotesSeen(prisma, company.id, user.id, documentId);
+    return { success: true, seenAt };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Could not mark notes as seen." };
+  }
 }

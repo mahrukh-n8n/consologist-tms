@@ -106,7 +106,8 @@ Key boundaries:
 
 Every business GUI function has an MCP tool that calls the same shared gatekeeper/service.
 The exceptions are intentionally GUI-only: login/register/password reset, workspace creation,
-and MCP API-key creation/revocation (an agent must not mint its own credentials).
+MCP API-key creation/revocation (an agent must not mint its own credentials), and the per-user
+document notes-seen marker (view state, written by the GUI; `documents.get` reads it).
 
 ## UI themes and task views
 
@@ -134,6 +135,8 @@ No plan tiers, no feature gating, no billing. Every implemented feature is avail
 
 - `ProjectDocument` + `DocumentAttachment`; page `/documents`.
 - Drawer: MDXEditor with Formatted/Markdown toggle, multi-level outline with per-heading and all-level collapse/expand, voice-note recording, attachments.
+- Passage notes render yellow marks; selecting a note (or clicking its mark) turns that note's passage pink and scrolls it into view. Replies highlight their root note's passage.
+- `DocumentNoteRead` stores each user's notes-seen time. Notes by other people created after it show a New badge, a count on the Notes button and a "Jump to first new" action; the marker is written when the drawer closes after Notes was opened. This is GUI-only view state (not approval-gated, no MCP write tool); `documents.get` exposes `notesSeenAt` and `unreadNoteIds`. Backup source: `document-note-reads`.
 - Gatekeeper: `src/lib/mutations/documents.ts`; MCP: `documents.*`.
 - Long description fields use `MarkdownField` / `MarkdownView`.
 

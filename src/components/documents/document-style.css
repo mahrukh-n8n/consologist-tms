@@ -88,3 +88,11 @@
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* Selected note: its passage turns pink so the note and the text match. */
+.portfolio-document-prose mark[data-note-active] {
+  background: #f9a8d4;
+  color: #500724;
+  border-bottom-color: #be185d;
+  box-shadow: 0 0 0 2px #fbcfe8;
+}

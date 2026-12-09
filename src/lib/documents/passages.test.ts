@@ -20,6 +20,19 @@ describe("document passage anchors", () => {
   });
 });
 
+it("marks only the selected note's passage as active", () => {
+  const selected: Root = { type: "root", children: [{ type: "text", value: "Pay Friday." }] };
+  highlightPassages([{ id: 4, start: 0, end: 11 }], [4])(selected);
+  const selectedMarks = selected.children.filter(node => node.type === "element");
+  expect(selectedMarks.length).toBeGreaterThan(0);
+  expect(selectedMarks.every(mark => mark.properties.dataNoteActive === "true")).toBe(true);
+
+  const unselected: Root = { type: "root", children: [{ type: "text", value: "Pay Friday." }] };
+  highlightPassages([{ id: 4, start: 0, end: 11 }], [9])(unselected);
+  const unselectedMarks = unselected.children.filter(node => node.type === "element");
+  expect(unselectedMarks.some(mark => mark.properties.dataNoteActive)).toBe(false);
+});
+
 it("shows the active note count once across formatting and only on the overlapping segment", () => {
   const tree: Root = { type: "root", children: [
     { type: "text", value: "Pay on " },

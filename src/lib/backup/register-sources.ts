@@ -125,6 +125,18 @@ function documentAttachmentsSource(): DataSource {
   return source;
 }
 
+function documentNoteReadsSource(): DataSource {
+  return childSource({
+    key: "document-note-reads", displayName: "Document note read markers", group: BACKUP_GROUP.CONTENT,
+    dependsOn: ["project-documents", "users"], model: db => db.documentNoteRead, parentRelation: "document",
+    companyWhere: companyId => ({ document: { project: { group: { companyId } } } }),
+    remapFks: (row, maps) => {
+      row.documentId = remap(maps, "project-documents", row.documentId);
+      row.userId = remap(maps, "users", row.userId);
+    },
+  });
+}
+
 /** Register all backup sources. Idempotent — safe to call in every worker. */
 export function registerBackupSources(): void {
   if (dataSourceRegistry.isFrozen()) return;
@@ -519,6 +531,7 @@ export function registerBackupSources(): void {
       },
     }),
     documentAttachmentsSource(),
+    documentNoteReadsSource(),
     simpleSource({
       key: "audit-logs", displayName: "Audit Logs", group: BACKUP_GROUP.WORKSPACE,
       dependsOn: ["users"], model: (db: any) => db.auditLog,

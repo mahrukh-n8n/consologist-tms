@@ -65,6 +65,9 @@ export async function removeWorkspaceMember(
     await tx.projectMember.deleteMany({
       where: { userId: input.targetUserId, projectId: { in: projectIds } },
     });
+    await tx.documentNoteRead.deleteMany({
+      where: { userId: input.targetUserId, document: { projectId: { in: projectIds } } },
+    });
     await tx.userPermissionOverride.deleteMany({
       where: { userId: input.targetUserId, companyId: input.companyId },
     });
