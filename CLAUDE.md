@@ -136,7 +136,8 @@ No plan tiers, no feature gating, no billing. Every implemented feature is avail
 - `ProjectDocument` + `DocumentAttachment`; page `/documents`.
 - Drawer: MDXEditor with Formatted/Markdown toggle, multi-level outline with per-heading and all-level collapse/expand, voice-note recording, attachments.
 - Passage notes render yellow marks; selecting a note (or clicking its mark) turns that note's passage pink and scrolls it into view. Replies highlight their root note's passage.
-- `DocumentNoteRead` stores each user's notes-seen time. Notes by other people created after it show a New badge, a count on the Notes button and a "Jump to first new" action; the marker is written when the drawer closes after Notes was opened. This is GUI-only view state (not approval-gated, no MCP write tool); `documents.get` exposes `notesSeenAt` and `unreadNoteIds`. Backup source: `document-note-reads`.
+- The Notes panel has a **Show unanchored (N)** filter listing threads whose root note has no passage (replies inherit the root's anchored state). Notes with no passage are whole-document notes and never highlight.
+- `DocumentNoteRead` stores each user's notes-seen time. Notes by other people created after it show a New badge, a count on the Notes button, a "Jump to first new" action and an explicit **Mark all read** button; nothing is marked read automatically on open or close. This is GUI-only view state (not approval-gated, no MCP write tool); `documents.get` exposes `notesSeenAt` and `unreadNoteIds`. Backup source: `document-note-reads`.
 - Gatekeeper: `src/lib/mutations/documents.ts`; MCP: `documents.*`.
 - Long description fields use `MarkdownField` / `MarkdownView`.
 

@@ -15,7 +15,7 @@ import {
   uploadAttachmentAction,
 } from "@/app/(dashboard)/documents/actions";
 import { DeleteDocumentButton } from "./document-actions";
-import { threadEntries } from "@/lib/documents/threads";
+import { threadEntries, threadRootIds, unanchoredThreadRootIds } from "@/lib/documents/threads";
 import { DocumentReader } from "./document-reader";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -112,8 +112,9 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const [reason, setReason] = useState("");
   const [focused, setFocused] = useState<number[]>([]);
   const [activeIds, setActiveIds] = useState<number[]>([]);
+  const [showUnanchored, setShowUnanchored] = useState(false);
   const [unread, setUnread] = useState<Set<number>>(() => new Set(document.unreadNoteIds));
-  const notesViewed = useRef(false);
+  const [markingRead, setMarkingRead] = useState(false);
   const reader = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [pending, startTransition] = useTransition();
@@ -130,21 +131,11 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
 
   const notesById = useMemo(() => new Map(notes.map(note => [note.id, note])), [notes]);
   /** Replies share their parent's passage, so highlight and scroll the root note. */
+  const rootIds = useMemo(() => threadRootIds(notes), [notes]);
+  const unanchoredRoots = useMemo(() => unanchoredThreadRootIds(notes), [notes]);
   function rootNoteId(noteId: number): number {
-    let current = notesById.get(noteId);
-    const seen = new Set<number>();
-    while (current && current.replyToId != null && !seen.has(current.id)) {
-      seen.add(current.id);
-      const parent = notesById.get(current.replyToId);
-      if (!parent) break;
-      current = parent;
-    }
-    return current?.id ?? noteId;
+    return rootIds.get(noteId) ?? noteId;
   }
-
-  useEffect(() => () => {
-    if (notesViewed.current) void markDocumentNotesSeenAction(document.id);
-  }, [document.id]);
 
   useEffect(() => {
     if (editing || !canManage) return;
@@ -169,8 +160,8 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   function openNotes(ids: number[] = []) {
     setFocused(ids);
     setActiveIds(ids);
+    setShowUnanchored(false);
     setPanel("Notes");
-    notesViewed.current = true;
   }
 
   /** Highlight the selected note's passage in pink and bring it into view. */
@@ -186,10 +177,29 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     const entry = threadEntries(notes, []).find(item => unread.has(item.note.id));
     if (!entry) return;
     setFocused([]);
+    setShowUnanchored(false);
     selectNote(entry.note, true);
     window.setTimeout(() => {
       window.document.querySelector(`[data-note-id="${entry.note.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 50);
+  }
+
+  async function markAllNotesRead() {
+    if (markingRead || unread.size === 0) return;
+    setMarkingRead(true);
+    try {
+      const result = await markDocumentNotesSeenAction(document.id);
+      if (!result.success) {
+        notify.error("Notes not marked read", result.error ?? "Try again.", `doc-notes-read-${document.id}`);
+        return;
+      }
+      setUnread(new Set());
+      notify.success("All notes marked read", undefined, `doc-notes-read-${document.id}`);
+    } catch {
+      notify.error("Notes not marked read", "Check your connection and try again.", `doc-notes-read-${document.id}`);
+    } finally {
+      setMarkingRead(false);
+    }
   }
 
   function clearSelection() {
@@ -200,7 +210,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (panel) { setPanel(null); setActiveIds([]); } else onClose();
+      if (panel) { setPanel(null); setActiveIds([]); setShowUnanchored(false); } else onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -292,12 +302,16 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     });
   }
 
-  const displayedNotes = useMemo(() => threadEntries(notes, focused), [notes, focused]);
+  const displayedNotes = useMemo(() => {
+    const entries = threadEntries(notes, focused);
+    if (!showUnanchored) return entries;
+    return entries.filter(({ note }) => unanchoredRoots.has(rootIds.get(note.id) ?? note.id));
+  }, [notes, focused, showUnanchored, unanchoredRoots, rootIds]);
   function togglePanel(next: "Outline" | "Notes" | "Attachments") {
     setFocused([]);
     setActiveIds([]);
+    setShowUnanchored(false);
     setPanel(panel === next ? null : next);
-    if (next === "Notes" && panel !== "Notes") notesViewed.current = true;
   }
 
   return (
@@ -337,7 +351,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
         {panel && <aside aria-label={panel} className="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-border bg-background md:static md:w-80 md:shrink-0">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <h3 className="font-heading font-bold">{panel}</h3>
-            <Button size="icon-sm" variant="ghost" aria-label={`Close ${panel}`} onClick={() => { setPanel(null); setActiveIds([]); }}><X /></Button>
+            <Button size="icon-sm" variant="ghost" aria-label={`Close ${panel}`} onClick={() => { setPanel(null); setActiveIds([]); setShowUnanchored(false); }}><X /></Button>
           </div>
           <div className="space-y-4 overflow-y-auto p-3">
             {panel === "Outline" && <DocumentOutline headings={headings} collapsed={collapsed} onCollapseChange={setCollapsed}
@@ -358,10 +372,25 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
               </div>}
               {unread.size > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-pink-300 bg-pink-50 p-2 text-sm">
                 <span className="font-bold text-pink-900">{unread.size} new {unread.size === 1 ? "note" : "notes"}</span>
-                <Button size="sm" variant="outline" onClick={jumpToFirstUnread}>Jump to first new</Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={jumpToFirstUnread}>Jump to first new</Button>
+                  <Button size="sm" disabled={markingRead} onClick={markAllNotesRead}>{markingRead ? "Marking…" : "Mark all read"}</Button>
+                </div>
               </div>}
-              {focused.length > 0 && <Button size="sm" variant="outline" onClick={() => { setFocused([]); setActiveIds([]); }}>Show all notes</Button>}
-              {!displayedNotes.length && <p className="text-sm text-muted-foreground">No notes here yet.</p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={showUnanchored ? "default" : "outline"}
+                  aria-pressed={showUnanchored}
+                  disabled={!showUnanchored && unanchoredRoots.size === 0}
+                  title="Notes whose thread has no selected passage. Replies inherit their thread's passage."
+                  onClick={() => { setShowUnanchored(value => !value); setFocused([]); setActiveIds([]); }}
+                >
+                  {showUnanchored ? "Unanchored only" : "Show unanchored"} ({unanchoredRoots.size})
+                </Button>
+                {(showUnanchored || focused.length > 0) && <Button size="sm" variant="outline" onClick={() => { setFocused([]); setActiveIds([]); setShowUnanchored(false); }}>Show all notes</Button>}
+              </div>
+              {!displayedNotes.length && <p className="text-sm text-muted-foreground">{showUnanchored ? "No unanchored notes. Every thread here is linked to a passage." : "No notes here yet."}</p>}
               {displayedNotes.map(({ note, depth, parentAuthor }) => {
                 const rootId = rootNoteId(note.id);
                 const root = notesById.get(rootId);
