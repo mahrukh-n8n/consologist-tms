@@ -37,10 +37,18 @@ describe("task status gatekeeper", () => {
     expect(result).toMatchObject({ status: TaskStatus.CLOSED, progress: 100, completedAt });
   });
 
-  it("can close unfinished work without marking it completed", async () => {
+  it("stamps a completion date when closing unfinished work without completing progress", async () => {
     const { tx } = txFor(TaskStatus.IN_PROGRESS, 30);
-    expect(await gkUpdateTaskStatus(tx, 1, 9, { taskId: 7, status: TaskStatus.CLOSED }))
-      .toMatchObject({ progress: 30, completedAt: null });
+    const result = await gkUpdateTaskStatus(tx, 1, 9, { taskId: 7, status: TaskStatus.CLOSED });
+    expect(result).toMatchObject({ status: TaskStatus.CLOSED, progress: 30 });
+    expect(result.completedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps an existing completion date on a second close", async () => {
+    const completedAt = new Date("2026-11-20T08:00:00Z");
+    const { tx } = txFor(TaskStatus.CLOSED, 30, completedAt);
+    const result = await gkUpdateTaskStatus(tx, 1, 9, { taskId: 7, status: TaskStatus.CLOSED });
+    expect(result.completedAt).toBe(completedAt);
   });
 
   it.each([TaskStatus.NO_PROGRESS, TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED])("reopens closed work as %s", async (status) => {

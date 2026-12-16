@@ -101,11 +101,15 @@ export async function gkCreateTask(
   return task;
 }
 
-/** All built-in states can transition to one another. Closing preserves completion history. */
+/** All built-in states can transition to one another. Closing preserves completion history and stamps it when absent. */
 function taskStatusFields(status: TaskStatus, previous?: Pick<Task, "status" | "progress" | "completedAt">, progress?: number) {
   if (!Object.values(TaskStatus).includes(status)) throw new Error("Invalid task status.");
   if (status === TaskStatus.CLOSED) {
-    return { status, progress: progress ?? previous?.progress ?? 0, completedAt: previous?.completedAt ?? null };
+    return {
+      status,
+      progress: progress ?? previous?.progress ?? 0,
+      completedAt: previous?.completedAt ?? new Date(),
+    };
   }
   const completed = status === TaskStatus.COMPLETED;
   const previousProgress = previous?.status === status ? previous.progress : 0;
