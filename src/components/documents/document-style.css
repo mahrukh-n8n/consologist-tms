@@ -96,3 +96,14 @@
   border-bottom-color: #be185d;
   box-shadow: 0 0 0 2px #fbcfe8;
 }
+
+.document-diagram .react-flow {
+  --xy-node-background-color-default: var(--card);
+  --xy-node-color-default: var(--foreground);
+  --xy-node-border-default: 1px solid var(--border);
+  --xy-controls-button-background-color-default: var(--card);
+  --xy-controls-button-color-default: var(--foreground);
+  --xy-controls-button-border-color-default: var(--border);
+}
+.document-diagram .react-flow__node { white-space: pre-wrap; overflow-wrap: anywhere; }
+.document-diagram .react-flow__node.selected { outline: 2px solid var(--primary); }

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Code2, Eye, ListTree } from "lucide-react";
 import { MarkdownPreview } from "./markdown-preview";
+import { diagramEditorDescriptor, InsertDiagram } from "./diagram-block-editor";
 import {
   MDXEditor,
   BoldItalicUnderlineToggles,
@@ -35,6 +36,7 @@ export interface MarkdownEditorProps {
   placeholder?: string;
   minHeight?: number;
   showSourceToggle?: boolean;
+  enableDiagrams?: boolean;
 }
 
 export default function MarkdownEditor({
@@ -44,6 +46,7 @@ export default function MarkdownEditor({
   placeholder = "Start writing…",
   minHeight = 180,
   showSourceToggle = true,
+  enableDiagrams = false,
 }: MarkdownEditorProps) {
   const [mode, setMode] = useState<"formatted" | "markdown" | "preview">("formatted");
   const toggleId = useId();
@@ -62,7 +65,7 @@ export default function MarkdownEditor({
             </button>
           </div>
         </div>
-        <div style={{ minHeight }}><MarkdownPreview markdown={markdown} /></div>
+        <div style={{ minHeight }}><MarkdownPreview markdown={markdown} enableDiagrams={enableDiagrams} /></div>
       </div>
     );
   }
@@ -122,7 +125,7 @@ export default function MarkdownEditor({
           linkPlugin(),
           linkDialogPlugin(),
           tablePlugin(),
-          codeBlockPlugin({ defaultCodeBlockLanguage: "" }),
+          codeBlockPlugin({ defaultCodeBlockLanguage: "", codeBlockEditorDescriptors: enableDiagrams ? [diagramEditorDescriptor] : [] }),
           codeMirrorPlugin({ codeBlockLanguages: { "": "Text", js: "JavaScript", ts: "TypeScript", json: "JSON", bash: "Bash", python: "Python" } }),
           markdownShortcutPlugin(),
           toolbarPlugin({
@@ -136,6 +139,7 @@ export default function MarkdownEditor({
                 <CreateLink />
                 <InsertTable />
                 <InsertThematicBreak />
+                {enableDiagrams && !readOnly && <InsertDiagram />}
               </>
             ),
           }),

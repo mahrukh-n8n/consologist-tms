@@ -3,6 +3,7 @@
 import { useMemo, type RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { diagramMarkdownComponents } from "./diagram-markdown";
 import { highlightPassages, type NoteRange } from "@/lib/documents/passages";
 import "./document-style.css";
 
@@ -11,7 +12,7 @@ export function DocumentReader({ markdown, ranges, activeIds, host, onHighlight 
   onHighlight: (ids: number[]) => void;
 }) {
   const content = useMemo(() => (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[[highlightPassages, ranges, activeIds]]}>{markdown}</ReactMarkdown>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={diagramMarkdownComponents} rehypePlugins={[[highlightPassages, ranges, activeIds]]}>{markdown}</ReactMarkdown>
   ), [markdown, ranges, activeIds]);
   return (
     <div ref={host} className="portfolio-document-prose tms-prose min-h-full break-words px-4 py-3 leading-relaxed sm:px-8"

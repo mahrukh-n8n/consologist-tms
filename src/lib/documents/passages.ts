@@ -4,6 +4,7 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import type { Passage } from "./schema";
+import { diagramCodeFromPre } from "./diagrams";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype, { allowDangerousHtml: true });
 type Leaf = { parent: Root | Element; node: Text; start: number };
@@ -16,7 +17,9 @@ export function indexPassages(tree: Root) {
   function visit(parent: Root | Element) {
     const table = parent.type === "element" && ["table", "thead", "tbody", "tfoot", "tr"].includes(parent.tagName);
     for (const [i, child] of parent.children.entries()) {
-      if (child.type === "element") visit(child);
+      if (child.type === "element") {
+        if (diagramCodeFromPre(child) === undefined) visit(child);
+      }
       else if (child.type === "text" || child.type === "raw") {
         if (table && !child.value.trim()) continue;
         const node: Text = child.type === "text" ? child : { type: "text", value: child.value };

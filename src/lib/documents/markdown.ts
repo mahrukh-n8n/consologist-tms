@@ -1,6 +1,7 @@
 import type { Root, RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
+import { DIAGRAM_LANGUAGE, MAX_DIAGRAMS, parseDiagram } from "./diagrams";
 
 const parser = unified().use(remarkParse);
 
@@ -17,8 +18,7 @@ export type DocumentMarkupIssue = {
  * HTML comments and angle-bracket autolinks instead of rendering the document.
  * Fenced and inline code are mdast code nodes, so they are not flagged.
  */
-export function findDocumentMarkupIssues(markdown: string): DocumentMarkupIssue[] {
-  const tree = parser.parse(markdown) as Root;
+export function findDocumentMarkupIssues(markdown: string, tree: Root = parser.parse(markdown) as Root): DocumentMarkupIssue[] {
   const issues: DocumentMarkupIssue[] = [];
 
   function visit(node: Root | RootContent) {
@@ -40,8 +40,9 @@ export function findDocumentMarkupIssues(markdown: string): DocumentMarkupIssue[
 }
 
 export function documentMarkupError(markdown: string): string | null {
-  const [first] = findDocumentMarkupIssues(markdown);
-  if (!first) return null;
+  const tree = parser.parse(markdown) as Root;
+  const [first] = findDocumentMarkupIssues(markdown, tree);
+  if (!first) return findDiagramError(tree);
   const snippet = first.raw.length > 60 ? `${first.raw.slice(0, 57)}…` : first.raw;
   return `Document markdown cannot contain raw HTML or angle-bracket links (found ${snippet}). Use plain markdown such as [text](url); repair existing documents from the document viewer.`;
 }
@@ -67,4 +68,23 @@ export function repairDocumentMarkup(markdown: string): { markdown: string; repa
   }
   repaired += markdown.slice(cursor);
   return { markdown: repaired, repairs: issues.length };
+}
+
+/** Validate the document's reserved diagram blocks using Markdown syntax. */
+function findDiagramError(tree: Root): string | null {
+  let count = 0;
+  function visit(node: Root | RootContent): string | null {
+    if (node.type === "code" && node.lang === DIAGRAM_LANGUAGE) {
+      count++;
+      if (count > MAX_DIAGRAMS) return `Documents support up to ${MAX_DIAGRAMS} diagrams.`;
+      const result = parseDiagram(node.value);
+      return result.error ? `Diagram ${count}: ${result.error} Correct the diagram in Markdown mode.` : null;
+    }
+    if ("children" in node) for (const child of node.children) {
+      const error = visit(child);
+      if (error) return error;
+    }
+    return null;
+  }
+  return visit(tree);
 }

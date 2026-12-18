@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { diagramMarkdownComponents } from "./diagram-markdown";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 
 type Node = { id: number; level: number; title: string; body: string; children: Node[] };
@@ -43,7 +44,7 @@ function parseSections(markdown: string) {
   return { intro: intro.join("\n").trim(), roots };
 }
 
-export function MarkdownPreview({ markdown }: { markdown: string }) {
+export function MarkdownPreview({ markdown, enableDiagrams = false }: { markdown: string; enableDiagrams?: boolean }) {
   const { intro, roots } = useMemo(() => parseSections(markdown), [markdown]);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
 
@@ -86,7 +87,7 @@ export function MarkdownPreview({ markdown }: { markdown: string }) {
                 <>
                   {node.body ? (
                     <div className="tms-prose mt-1 text-sm">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{node.body}</ReactMarkdown>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={enableDiagrams ? diagramMarkdownComponents : undefined}>{node.body}</ReactMarkdown>
                     </div>
                   ) : null}
                   {node.children.length > 0 ? <div className="border-l border-border pl-3">{render(node.children, depth + 1)}</div> : null}
@@ -109,7 +110,7 @@ export function MarkdownPreview({ markdown }: { markdown: string }) {
           <ChevronsDownUp className="size-3.5" /> Collapse all
         </button>
       </div>
-      {intro ? <div className="tms-prose text-sm"><ReactMarkdown remarkPlugins={[remarkGfm]}>{intro}</ReactMarkdown></div> : null}
+      {intro ? <div className="tms-prose text-sm"><ReactMarkdown remarkPlugins={[remarkGfm]} components={enableDiagrams ? diagramMarkdownComponents : undefined}>{intro}</ReactMarkdown></div> : null}
       {roots.length === 0 && !intro ? <p className="text-sm text-muted-foreground">Nothing to preview yet.</p> : render(roots)}
     </div>
   );

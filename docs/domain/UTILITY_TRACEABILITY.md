@@ -238,3 +238,7 @@ The document-attachments backup source includes text notes, quote/context metada
 GUI playback and MCP documents.get use readAttachmentFile. An MCP audio request reads one voice note scoped to its document, visible project and workspace, and returns its bytes as native audio content over HTTP or stdio.
 
 My Account → Profile changes the signed-in user’s full name across workspaces. Notes and comments resolve the current name from the original author ID. The form, MCP write tool and approval executor share `updateOwnName`; it trims and validates the name and requires membership in the calling workspace.
+
+### Document diagrams
+
+The document editor inserts `tms-diagram` fenced blocks and changes their versioned JSON through MDXEditor. The reader and preview render those blocks with React Flow. `parseDiagram` owns the schema and relationship validation. `documentMarkupError` parses the Markdown and validates reserved blocks at `gkUpdateDocument`, shared by GUI save, `documents.update` and approved updates. `documents.get` returns the original content. The existing document version, audit, permissions and backup source apply to diagrams. The passage index excludes diagrams and the reader excludes their controls and labels from selection offsets. Invalid diagrams remain visible for source correction.

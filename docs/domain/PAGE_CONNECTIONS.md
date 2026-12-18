@@ -130,3 +130,7 @@ In Tasks → List, selecting rows opens the destination picker. It lists active 
 ### Document notes
 
 Opening a document shows the full-width reader with optional Outline, Notes and Attachments panels. Select text to create an anchored note, or click its highlight to open associated notes. Edit opens the Markdown editor. Save returns to the reader.
+
+### Document diagrams
+
+Documents → Open → Edit → Insert diagram opens an inline canvas. Add, drag, connect, label and remove nodes inside the editor, then Save to publish the entire document. Formatted, Markdown and Preview modes share the same content. The reader permits pan and zoom.

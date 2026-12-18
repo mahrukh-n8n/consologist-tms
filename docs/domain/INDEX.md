@@ -114,3 +114,7 @@ See [task moves](ENTITY_LIFECYCLES.md#task-moves) for project transfers, hierarc
 ### Document notes
 
 See [document notes](ENTITY_LIFECYCLES.md#document-notes) for quote matching, recordings and persistence.
+
+### Document diagrams
+
+See [document diagram lifecycle](ENTITY_LIFECYCLES.md#document-diagrams), [GUI/MCP mapping](API_TO_GUI_MAP.md#document-list-actions) and [diagram utility traceability](UTILITY_TRACEABILITY.md#document-diagrams).

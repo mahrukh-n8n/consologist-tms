@@ -322,3 +322,5 @@ On Tasks, select one or more tasks and a destination project/list. Writers in bo
 ### Document notes
 
 Opening a document starts a full-width reader. Users can open Outline, Notes or Attachments on demand. Writers can attach a text or voice note to the document or a passage of its saved version, and reply to any note in its thread. A numbered highlight opens all threads covering the overlapping text. MCP readers can request the original audio for either kind of voice note through documents.get.
+
+Document writers can insert and edit diagrams within Markdown. The GUI and `documents.update` share the same diagram validation and versioned document write, and `documents.get` exposes the same JSON blocks. Readers can pan and zoom the diagram. See [Document diagrams](docs/domain/UTILITY_TRACEABILITY.md#document-diagrams).

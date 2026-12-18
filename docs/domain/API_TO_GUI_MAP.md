@@ -156,7 +156,7 @@ Saving or forwarding alone is not utility. Secrets, raw MCP keys, session tokens
 | Active / Archived, Next page | `documents.list` with `archived`, optional `projectId` and `afterId` | Workspace/project visibility, latest update first, ID tie-breaker |
 | Archive / Restore | `documents.set_archived` with `documentId`, `archived` | Updates the archive timestamp and audits each transition |
 | Delete → reason → confirm | `documents.delete` | Existing audited deletion gatekeeper removes the document and attachments |
-| Save content | `documents.update` | Rejects raw HTML and angle-bracket links; content must be plain markdown |
+| Save content | `documents.update` | Rejects raw HTML, angle-bracket links and invalid diagram blocks. Content includes versioned `tms-diagram` JSON blocks, edited through Insert diagram and returned unchanged by `documents.get`. |
 | Repair markup | `documents.repair_markup` | Escapes raw HTML and converts angle-bracket autolinks to inline links; available from the document viewer when unsupported markup is detected |
 
 ### Task status and visibility

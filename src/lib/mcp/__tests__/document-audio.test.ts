@@ -19,6 +19,7 @@ it("retrieves a voice note advertised by documents.get without embedding recordi
       projectDocument: { findFirst: async () => ({ id: documentId, projectId: 7, attachments: [note] }) },
       user: { findMany: async () => [{ id: 9, fullName: "Reviewer" }] },
       documentAttachment: { findFirst: readFile },
+      documentNoteRead: { findUnique: async () => null },
     },
   } as unknown as McpToolContext;
   const get = documentTools.find(tool => tool.name === "documents.get")!;

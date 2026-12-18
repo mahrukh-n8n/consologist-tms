@@ -34,6 +34,7 @@
     "@radix-ui/react-slot": "^1.2.3",
     "@streamparser/json": "^0.0.22",
     "@types/bcryptjs": "^2.4.6",
+    "@xyflow/react": "^13.1.0",
     "bcryptjs": "^2.4.3",
     "busboy": "^1.6.0",
     "class-variance-authority": "^0.7.1",

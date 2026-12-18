@@ -264,3 +264,9 @@ An authenticated Edge session saved a trimmed name under My Account → Profile,
 An authenticated Edge session opened two overlapping notes on a line with bold text. Only the shared words carried a count of two. Opening the badge by keyboard showed both conversations, including a nested voice reply. A written reply created in the reader persisted after reopening, and clicking the non-overlapping words showed only their thread. The badge left the selectable document text intact.
 
 A disposable PostgreSQL fixture exercised MCP creation by two authors, project access, invalid parent IDs, deletion of a note with replies, and whole-document deletion with an audit snapshot. A paged attachment backup restored new parent IDs for nested replies and preserved the recording bytes. The overlap regression in `src/lib/documents/passages.test.ts` also covers identical selections and Markdown formatting boundaries.
+
+### Document diagrams (2026-12-18)
+
+- Isolated Chromium component harness using the production MDXEditor, React Flow canvas and document reader: inserted a diagram, added and labeled a node, dragged it, connected nodes, switched Markdown and Formatted modes, opened the read-only reader, reopened the editor and removed a node with its connection and the diagram block. The harness used in-memory document content.
+- Document and MCP unit tests: valid and invalid diagram Markdown, size limits, unique IDs, endpoint references, passage offsets, `documents.update` validation and `documents.get` round-trip through an in-memory database fixture.
+- Authenticated browser-to-Postgres saves and live MCP transport were not exercised for diagrams.

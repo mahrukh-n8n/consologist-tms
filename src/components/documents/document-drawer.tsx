@@ -150,12 +150,20 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
       if (!host || !selected?.rangeCount) return;
       const range = selected.getRangeAt(0);
       if (!host.contains(range.commonAncestorContainer)) return;
+      const diagramFor = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest("[data-document-diagram]");
+      if (diagramFor(range.startContainer) || diagramFor(range.endContainer) || range.cloneContents().querySelector("[data-document-diagram]")) {
+        setSelection(null);
+        return;
+      }
       const quote = range.toString();
       if (!quote.trim()) { setSelection(null); return; }
       const prefix = range.cloneRange();
       prefix.selectNodeContents(host);
       prefix.setEnd(range.startContainer, range.startOffset);
-      const start = prefix.toString().length;
+      // Diagram controls and labels are not part of the passage text index.
+      const preceding = prefix.cloneContents();
+      preceding.querySelectorAll("[data-document-diagram]").forEach(diagram => diagram.remove());
+      const start = preceding.textContent?.length ?? 0;
       setSelection(makePassage(plain, start, start + quote.length, version));
     };
     window.document.addEventListener("selectionchange", capture);
@@ -380,7 +388,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
             </div>
           ) : null}
           <div ref={editorHost} className="min-h-0 flex-1 overflow-auto">
-            {editing ? <MarkdownEditor markdown={markdown} onChange={setMarkdown} minHeight={420} />
+            {editing ? <MarkdownEditor markdown={markdown} onChange={setMarkdown} minHeight={420} enableDiagrams />
               : <DocumentReader host={reader} markdown={saved.markdown} ranges={ranges} activeIds={activeIds} onHighlight={openNotes} />}
           </div>
           {editing && <footer className="flex flex-wrap items-center gap-2 border-t border-border p-3">
