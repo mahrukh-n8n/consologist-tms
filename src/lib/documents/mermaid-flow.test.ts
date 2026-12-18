@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  MERMAID_FLOW_LANGUAGE, alignMermaidNodes, distributeMermaidNodes, mermaidFlowError,
-  parseMermaidFlow, parseMermaidFlowDocument, sourceToMermaidFlow,
+  MERMAID_FLOW_LANGUAGE, alignMermaidNodes, distributeMermaidNodes, mermaidDirection, mermaidFlowError,
+  parseMermaidFlow, parseMermaidFlowDocument, relayoutMermaidFlow, sourceToMermaidFlow, withMermaidDirection,
 } from "./mermaid-flow";
 import { documentMarkupError } from "./markdown";
 
@@ -28,6 +28,31 @@ describe("Mermaid flowchart conversion", () => {
       ["C", "E", "", "dashed", "end"], ["E", "A", "", "solid", "end"],
     ]);
     expect(new Set(parsed.nodes.map(node => `${node.position.x},${node.position.y}`)).size).toBe(parsed.nodes.length);
+  });
+
+  it("parses frontmatter, @{ shape } syntax, classDef and arbitrary hex style colors", () => {
+    const source = `---
+config:
+  layout: dagre
+---
+flowchart LR
+  n19["Communication System"] --> n21["chat messenger"]
+  n21 --> n23["yahoo"] & n24["skype"]
+  n36@{ shape: rect, label: "Sms/Call" }
+  n23 --> n36
+  style n19 fill:#E1BEE7,stroke:#8E24AA,color:#311B92
+  style n21 fill:#FFCDD2
+  classDef accent fill:#C8E6C9,stroke:#43A047,color:#1B5E20
+  class n24 accent`;
+    const parsed = parseMermaidFlow(source);
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.nodes.find(node => node.id === "n19")?.data).toMatchObject({
+      fill: "#E1BEE7", stroke: "#8E24AA", textColor: "#311B92", kind: "process",
+    });
+    expect(parsed.nodes.find(node => node.id === "n21")?.data.fill).toBe("#FFCDD2");
+    expect(parsed.nodes.find(node => node.id === "n36")).toMatchObject({ data: { label: "Sms/Call", kind: "process" } });
+    expect(parsed.nodes.find(node => node.id === "n24")?.data).toMatchObject({ fill: "#C8E6C9", stroke: "#43A047", textColor: "#1B5E20" });
+    expect(parsed.edges.map(edge => `${edge.source}->${edge.target}`)).toEqual(["n19->n21", "n21->n23", "n21->n24", "n23->n36"]);
   });
 
   it("supports graph LR direction, multiple targets and multiline labels", () => {
@@ -66,6 +91,19 @@ describe("Mermaid flowchart conversion", () => {
     const block = `\`\`\`${MERMAID_FLOW_LANGUAGE}\n${code}\n\`\`\``;
     expect(documentMarkupError(`Before\n\n${block}\n\nAfter`)).toBeNull();
     expect(documentMarkupError(`\`\`\`${MERMAID_FLOW_LANGUAGE}\n{"version":1,"nodes":[],"edges":[]}\n\`\`\``)).toContain("source");
+  });
+
+  it("switches diagram direction and re-lays out nodes", () => {
+    const initial = sourceToMermaidFlow("flowchart TD\n A --> B\n A --> C");
+    if (!initial.state) throw new Error(initial.error);
+    expect(mermaidDirection(initial.state.source)).toBe("TB");
+    const changed = relayoutMermaidFlow(initial.state, "LR");
+    expect(changed.source).toContain("flowchart LR");
+    expect(withMermaidDirection("graph TD\n A-->B", "RL")).toContain("graph RL");
+    expect(mermaidDirection(changed.source)).toBe("LR");
+    const positions = Object.fromEntries(changed.nodes.map(node => [node.id, node.position]));
+    expect(positions.B!.x).toBeGreaterThan(positions.A!.x);
+    expect(positions.C!.y).not.toBe(positions.B!.y);
   });
 
   it("aligns and distributes selected nodes without touching unselected nodes", () => {

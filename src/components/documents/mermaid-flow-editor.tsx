@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ReactFlow, Background, Controls,
@@ -8,9 +8,11 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
-  AlignHorizontalDistributeCenter, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart,
-  AlignVerticalDistributeCenter, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, BringToFront,
-  Copy, FileDown, Lock, Maximize2, Minimize2, SendToBack, Trash2, Unlock,
+  Activity, AlignCenter, AlignHorizontalDistributeCenter, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart,
+  AlignLeft, AlignRight, AlignVerticalDistributeCenter, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
+  ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, BookOpen, BringToFront, ChevronDown, Circle, CircleStop, Code2, Copy, Database,
+  Diamond, FileDown, Hexagon, LayoutGrid, Lock, Maximize2, Minimize2, Minus, Play, RectangleEllipsis, RectangleHorizontal, SendToBack,
+  Square, StickyNote, Trash2, Type, Unlock, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,22 +20,42 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notifications/client";
 import {
-  alignMermaidNodes, distributeMermaidNodes, sourceToMermaidFlow,
-  type MermaidFlow, type MermaidFlowNode,
+  MERMAID_THEMES, MERMAID_DIRECTIONS, alignMermaidNodes, distributeMermaidNodes, mermaidDirection, relayoutMermaidFlow,
+  sourceToMermaidFlow, withMermaidDirection,
+  type MermaidDirection, type MermaidFlow, type MermaidFlowNode, type MermaidTheme,
 } from "@/lib/documents/mermaid-flow";
 import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidFlowNode as FlowNode } from "./mermaid-flow-nodes";
 
-const COLORS: { value: NonNullable<MermaidFlowNode["data"]["color"]>; label: string; swatch: string }[] = [
-  { value: "slate", label: "Slate", swatch: "#94a3b8" },
-  { value: "blue", label: "Blue", swatch: "#60a5fa" },
-  { value: "green", label: "Green", swatch: "#4ade80" },
-  { value: "amber", label: "Amber", swatch: "#fbbf24" },
-  { value: "red", label: "Red", swatch: "#f87171" },
-  { value: "purple", label: "Purple", swatch: "#a78bfa" },
-  { value: "pink", label: "Pink", swatch: "#f472b6" },
-  { value: "teal", label: "Teal", swatch: "#2dd4bf" },
-  { value: "orange", label: "Orange", swatch: "#fb923c" },
-  { value: "gray", label: "Gray", swatch: "#9ca3af" },
+const COLORS: { value: NonNullable<MermaidFlowNode["data"]["color"]>; label: string; swatch: string; stroke: string }[] = [
+  { value: "slate", label: "Slate", swatch: "#94a3b8", stroke: "#64748b" },
+  { value: "blue", label: "Blue", swatch: "#60a5fa", stroke: "#2563eb" },
+  { value: "green", label: "Green", swatch: "#4ade80", stroke: "#16a34a" },
+  { value: "amber", label: "Amber", swatch: "#fbbf24", stroke: "#d97706" },
+  { value: "red", label: "Red", swatch: "#f87171", stroke: "#dc2626" },
+  { value: "purple", label: "Purple", swatch: "#a78bfa", stroke: "#7c3aed" },
+  { value: "pink", label: "Pink", swatch: "#f472b6", stroke: "#db2777" },
+  { value: "teal", label: "Teal", swatch: "#2dd4bf", stroke: "#0d9488" },
+  { value: "orange", label: "Orange", swatch: "#fb923c", stroke: "#ea580c" },
+  { value: "gray", label: "Gray", swatch: "#9ca3af", stroke: "#4b5563" },
+];
+const THEME_LABELS: Record<MermaidTheme, string> = {
+  default: "Default", neutral: "Neutral", forest: "Forest", dark: "Dark", redux: "Redux Color",
+};
+const DIRECTION_LABELS: Record<MermaidDirection, string> = {
+  TB: "Top to bottom", LR: "Left to right", BT: "Bottom to top", RL: "Right to left",
+};
+const SHAPES: { value: MermaidFlowNode["data"]["kind"]; label: string; icon: typeof Play }[] = [
+  { value: "start", label: "Start / stadium", icon: Play },
+  { value: "process", label: "Process", icon: Square },
+  { value: "decision", label: "Decision", icon: Diamond },
+  { value: "data", label: "Data", icon: RectangleHorizontal },
+  { value: "database", label: "Database", icon: Database },
+  { value: "circle", label: "Circle", icon: Circle },
+  { value: "hexagon", label: "Hexagon", icon: Hexagon },
+  { value: "subroutine", label: "Subroutine", icon: RectangleEllipsis },
+  { value: "end", label: "End", icon: CircleStop },
+  { value: "note", label: "Note", icon: StickyNote },
+  { value: "text", label: "Text", icon: Type },
 ];
 const ALIGN_OPTIONS = [
   { value: "left", label: "Align nodes left", icon: AlignHorizontalJustifyStart },
@@ -43,6 +65,57 @@ const ALIGN_OPTIONS = [
   { value: "middle", label: "Align nodes middle", icon: AlignVerticalJustifyCenter },
   { value: "bottom", label: "Align nodes bottom", icon: AlignVerticalJustifyEnd },
 ] as const;
+const EDGE_TYPE_OPTIONS = [
+  { value: "default", label: "Curved" }, { value: "straight", label: "Straight" },
+  { value: "step", label: "Step" }, { value: "smoothstep", label: "Smooth" },
+] as const;
+const EDGE_STYLE_OPTIONS = [
+  { value: "solid", label: "Solid" }, { value: "dashed", label: "Dashed" }, { value: "dotted", label: "Dotted" },
+] as const;
+const ARROW_OPTIONS = [
+  { value: "end", label: "Arrow at end", icon: ArrowRight },
+  { value: "start", label: "Arrow at start", icon: ArrowLeft },
+  { value: "both", label: "Arrows on both ends", icon: ArrowLeftRight },
+  { value: "none", label: "No arrows", icon: Minus },
+] as const;
+const SNIPPETS: { label: string; source: string }[] = [
+  { label: "Basic flowchart", source: "flowchart TD\n  A[Start] --> B[Process]\n  B --> C{Decision}\n  C -->|Yes| D[Finish]\n  C -->|No| B" },
+  { label: "Styled colors", source: "flowchart LR\n  A[Input] --> B[Review] --> C[Publish]\n  style A fill:#E1BEE7,stroke:#8E24AA,color:#311B92\n  style B fill:#FFCDD2,stroke:#E53935,color:#B71C1C\n  style C fill:#C8E6C9,stroke:#43A047,color:#1B5E20" },
+  { label: "Decision flow", source: "flowchart TD\n  Start([Start]) --> Check{Approved?}\n  Check -->|Yes| Done([Done])\n  Check -->|No| Revise[Revise]\n  Revise --> Check" },
+  { label: "Database flow", source: "flowchart LR\n  User[User] --> API[API]\n  API --> DB[(Database)]\n  API --> Cache[Cache]" },
+];
+const PALETTE_HEX: Record<string, string> = Object.fromEntries(COLORS.map(color => [color.value, color.swatch]));
+const STROKE_HEX: Record<string, string> = Object.fromEntries(COLORS.map(color => [color.value, color.stroke]));
+
+function defaultKindColor(kind: MermaidFlowNode["data"]["kind"]): NonNullable<MermaidFlowNode["data"]["color"]> {
+  if (kind === "start") return "green";
+  if (kind === "end") return "red";
+  if (kind === "decision") return "blue";
+  if (kind === "note") return "amber";
+  if (kind === "data") return "teal";
+  if (kind === "database") return "purple";
+  if (kind === "hexagon") return "pink";
+  if (kind === "circle") return "orange";
+  if (kind === "subroutine") return "gray";
+  return "slate";
+}
+
+function normalizeHex(value: string | undefined, fallback: string) {
+  if (!value) return fallback;
+  const trimmed = value.trim();
+  const short = /^#([0-9a-fA-F]{3})$/.exec(trimmed);
+  if (short) return `#${short[1]!.split("").map(char => char + char).join("")}`;
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+  const named = PALETTE_HEX[trimmed.toLowerCase()] ?? STROKE_HEX[trimmed.toLowerCase()];
+  return named ?? fallback;
+}
+
+function nodeFillHex(data: MermaidFlowNode["data"]) {
+  return normalizeHex(data.fill, PALETTE_HEX[data.color ?? defaultKindColor(data.kind)] ?? "#94a3b8");
+}
+function nodeStrokeHex(data: MermaidFlowNode["data"]) {
+  return normalizeHex(data.stroke, STROKE_HEX[data.color ?? defaultKindColor(data.kind)] ?? "#64748b");
+}
 
 function nextEdgeId(edges: { id: string }[]) {
   const ids = new Set(edges.map(edge => edge.id));
@@ -58,15 +131,36 @@ function nextNodeId(nodes: { id: string }[]) {
   return `n${index}`;
 }
 
+function Menu({ label, children, ariaLabel }: { label: ReactNode; children: (close: () => void) => ReactNode; ariaLabel?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <Button type="button" size="sm" variant="outline" aria-label={ariaLabel} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        {label}<ChevronDown />
+      </Button>
+      {open && <>
+        <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+        <div className="absolute left-0 top-full z-30 mt-1 min-w-44 rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg">
+          {children(() => setOpen(false))}
+        </div>
+      </>}
+    </div>
+  );
+}
+
 export default function MermaidFlowEditor({ state, onChange }: { state: MermaidFlow; onChange: (state: MermaidFlow) => void }) {
   const flowId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [flow, setFlow] = useState(() => mermaidFlowToReactFlow(state));
   const [expanded, setExpanded] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [autoUpdate, setAutoUpdate] = useState(true);
+  const [draftSource, setDraftSource] = useState(state.source);
+  const [codeCollapsed, setCodeCollapsed] = useState(false);
   const instance = useRef<ReactFlowInstance<FlowNode, Edge> | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
   if (flow.state !== state) setFlow(mermaidFlowToReactFlow(state, flow));
 
   useEffect(() => {
@@ -90,9 +184,20 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
   const selectedEdges = flow.edges.filter(edge => edge.selected);
   const singleNode = selectedNodes.length === 1 && selectedEdges.length === 0 ? selectedNodes[0] : undefined;
   const singleEdge = selectedEdges.length === 1 && selectedNodes.length === 0 ? selectedEdges[0] : undefined;
+  const singleEdgeData = singleEdge ? state.edges.find(edge => edge.id === singleEdge.id) : undefined;
   const selectableSelectedNodes = selectedNodes.filter(node => !node.data.locked);
   const allSelectedLocked = selectedNodes.length > 0 && selectedNodes.every(node => node.data.locked);
-  const singleNodeColor = singleNode ? (singleNode.data.color ?? (singleNode.data.kind === "start" ? "green" : singleNode.data.kind === "end" ? "red" : singleNode.data.kind === "decision" ? "blue" : singleNode.data.kind === "note" ? "amber" : "slate")) : undefined;
+  const singleNodeData = singleNode ? state.nodes.find(node => node.id === singleNode.id)?.data : undefined;
+  const selectedKind = selectableSelectedNodes.length && selectableSelectedNodes.every(node => node.data.kind === selectableSelectedNodes[0]!.data.kind)
+    ? selectableSelectedNodes[0]!.data.kind : undefined;
+  const selectedAlign = selectableSelectedNodes.length && selectableSelectedNodes.every(node => (node.data.align ?? "center") === (selectableSelectedNodes[0]!.data.align ?? "center"))
+    ? selectableSelectedNodes[0]!.data.align ?? "center" : undefined;
+  const selectedFontSize = selectableSelectedNodes.length && selectableSelectedNodes.every(node => (node.data.fontSize ?? "md") === (selectableSelectedNodes[0]!.data.fontSize ?? "md"))
+    ? selectableSelectedNodes[0]!.data.fontSize ?? "md" : undefined;
+  const sourceValue = autoUpdate ? state.source : draftSource;
+  const lineCount = sourceValue.split("\n").length;
+  const theme = state.theme ?? "default";
+  const direction = mermaidDirection(state.source);
 
   function changeNodes(changes: NodeChangeset<FlowNode>) {
     setFlow(current => ({ ...current, nodes: changes.applyTo(current.nodes) }));
@@ -123,6 +228,25 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
     onChange(parsed.state);
   }
 
+  function toggleAutoUpdate() {
+    if (autoUpdate) {
+      setAutoUpdate(false);
+      setDraftSource(state.source);
+    } else {
+      setAutoUpdate(true);
+      if (draftSource !== state.source) changeSource(draftSource);
+    }
+  }
+
+  function applyDraft() {
+    changeSource(draftSource);
+  }
+
+  function applySnippet(source: string) {
+    setDraftSource(source);
+    changeSource(source);
+  }
+
   function rename(label: string) {
     if (singleNode) {
       onChange({ ...state, nodes: state.nodes.map(node => node.id === singleNode.id ? { ...node, data: { ...node.data, label } } : node) });
@@ -131,21 +255,30 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
     }
   }
 
-  function setNodeColor(color: NonNullable<MermaidFlowNode["data"]["color"]>) {
+  function updateSelectedNodes(patch: Partial<MermaidFlowNode["data"]>) {
     const ids = new Set(selectableSelectedNodes.map(node => node.id));
     if (!ids.size) return;
-    onChange({ ...state, nodes: state.nodes.map(node => ids.has(node.id) ? { ...node, data: { ...node.data, color } } : node) });
+    onChange({ ...state, nodes: state.nodes.map(node => ids.has(node.id) ? { ...node, data: { ...node.data, ...patch } } : node) });
+  }
+
+  function setPaletteColor(color: NonNullable<MermaidFlowNode["data"]["color"]>) {
+    const ids = new Set(selectableSelectedNodes.map(node => node.id));
+    if (!ids.size) return;
+    onChange({ ...state, nodes: state.nodes.map(node => ids.has(node.id) ? { ...node, data: { ...node.data, color, fill: undefined } } : node) });
+  }
+
+  function updateSelectedEdge(patch: Partial<Pick<NonNullable<typeof singleEdgeData>, "type" | "style" | "arrow" | "color" | "stroke" | "animated">>) {
+    if (!singleEdge) return;
+    onChange({ ...state, edges: state.edges.map(edge => edge.id === singleEdge.id ? { ...edge, ...patch } : edge) });
   }
 
   function align(mode: Parameters<typeof alignMermaidNodes>[2]) {
-    const ids = selectableSelectedNodes.map(node => node.id);
-    const nodes = alignMermaidNodes(state.nodes, ids, mode);
+    const nodes = alignMermaidNodes(state.nodes, selectableSelectedNodes.map(node => node.id), mode);
     if (nodes !== state.nodes) onChange({ ...state, nodes });
   }
 
   function distribute(axis: "horizontal" | "vertical") {
-    const ids = selectableSelectedNodes.map(node => node.id);
-    const nodes = distributeMermaidNodes(state.nodes, ids, axis);
+    const nodes = distributeMermaidNodes(state.nodes, selectableSelectedNodes.map(node => node.id), axis);
     if (nodes !== state.nodes) onChange({ ...state, nodes });
   }
 
@@ -204,6 +337,24 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
     onChange({ ...state, nodes: toFront ? [...rest, ...picked] : [...picked, ...rest] });
   }
 
+  function setTheme(next: MermaidTheme) {
+    onChange({ ...state, theme: next === "default" ? undefined : next });
+  }
+
+  function setDirection(next: MermaidDirection) {
+    const nextState = relayoutMermaidFlow({ ...state, source: withMermaidDirection(state.source, next) }, next);
+    setDraftSource(nextState.source);
+    setParseError(null);
+    onChange(nextState);
+  }
+
+  function autoLayout() {
+    const nextState = relayoutMermaidFlow(state, direction);
+    setDraftSource(nextState.source);
+    setParseError(null);
+    onChange(nextState);
+  }
+
   async function exportPng() {
     if (!canvasRef.current || exporting) return;
     setExporting(true);
@@ -238,12 +389,36 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
   );
 
   const content = (
-    <div contentEditable={false}
+    <div contentEditable={false} data-theme={theme}
       className={cn("mermaid-flow-editor document-diagram overflow-hidden rounded-lg border border-border bg-card text-foreground",
         expanded ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl" : "my-3")}
       data-document-diagram="true" onKeyDown={handleKeyDown}>
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted p-2">
-        <span className="px-1 text-[11px] font-bold uppercase text-muted-foreground">Mermaid</span>
+        <Button type="button" size="sm" variant={codeCollapsed ? "outline" : "default"} aria-pressed={!codeCollapsed} onClick={() => setCodeCollapsed(value => !value)}>
+          <Code2 /><span>Code</span>
+        </Button>
+        <Menu label={`Theme: ${THEME_LABELS[theme]}`} ariaLabel="Diagram theme">
+          {close => MERMAID_THEMES.map(option => (
+            <button key={option} type="button"
+              className={cn("block w-full rounded px-2 py-1.5 text-left hover:bg-muted", option === theme && "bg-muted font-semibold")}
+              onClick={() => { setTheme(option); close(); }}>{THEME_LABELS[option]}</button>
+          ))}
+        </Menu>
+        <Menu label={`Direction: ${DIRECTION_LABELS[direction]}`} ariaLabel="Diagram direction">
+          {close => MERMAID_DIRECTIONS.map(option => (
+            <button key={option} type="button" className={cn("block w-full rounded px-2 py-1.5 text-left hover:bg-muted", option === direction && "bg-muted font-semibold")}
+              onClick={() => { setDirection(option); close(); }}>{DIRECTION_LABELS[option]}</button>
+          ))}
+        </Menu>
+        <Button type="button" size="sm" variant="outline" onClick={autoLayout} title="Lay out diagram automatically" aria-label="Auto layout"><LayoutGrid />Auto layout</Button>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          <Button type="button" size="sm" variant="outline" onClick={() => { void instance.current?.zoomTo(1); }} title="Zoom 1:1" aria-label="Zoom 1:1">1:1</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => { void instance.current?.fitView({ padding: 0.15, maxZoom: 1 }); }} title="Fit diagram" aria-label="Fit diagram"><ArrowDown className="rotate-45" />Fit</Button>
+          <Button type="button" size="sm" variant="outline" disabled={exporting} onClick={() => void exportPng()}><FileDown />{exporting ? "Exporting…" : "Export PNG"}</Button>
+          {fullScreenButton}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-2 pb-2">
         <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Align nodes">
           {ALIGN_OPTIONS.map(option => {
             const Icon = option.icon;
@@ -257,46 +432,144 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
           <Button type="button" size="icon-sm" variant="outline" aria-label="Distribute vertically" title="Distribute vertically"
             disabled={selectableSelectedNodes.length < 3} onClick={() => distribute("vertical")}><AlignVerticalDistributeCenter /></Button>
         </div>
-        {singleNode && <Textarea ref={labelRef} className="nodrag nowheel min-h-16 min-w-44 flex-1 py-1.5 text-sm" rows={2} aria-label="Node label"
-          value={singleNode.data.label} maxLength={200} onChange={event => rename(event.target.value)} />}
-        {singleEdge && <Input compact className="nodrag nowheel min-w-36 flex-1" aria-label="Connection label"
-          value={String(singleEdge.label ?? "")} maxLength={200}
-          onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} onChange={event => rename(event.target.value)} />}
-        {selectedNodes.length > 0 && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Node background color">
-          {COLORS.map(option => {
-            const selected = singleNode ? singleNodeColor === option.value : selectableSelectedNodes.length > 0 && selectableSelectedNodes.every(node => (node.data.color ?? "slate") === option.value);
-            return <button key={option.value} type="button" aria-label={`Set node background color ${option.label}`} title={option.label} aria-pressed={selected}
-              disabled={!selectableSelectedNodes.length}
-              onClick={() => setNodeColor(option.value)}
-              className={cn("size-5 rounded-full border-2 transition-transform hover:scale-110 disabled:opacity-40", selected ? "border-foreground ring-2 ring-primary ring-offset-1" : "border-border")}
-              style={{ background: option.swatch }} />;
-          })}
-        </div>}
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Selection actions">
           <Button type="button" size="sm" variant="outline" disabled={!selectableSelectedNodes.length} onClick={duplicateSelected} title="Duplicate selected"><Copy />Duplicate</Button>
           <Button type="button" size="sm" variant="outline" disabled={!selectedNodes.length} onClick={toggleLock} aria-pressed={allSelectedLocked} title={allSelectedLocked ? "Unlock selected" : "Lock selected"}>
             {allSelectedLocked ? <Unlock /> : <Lock />}<span>{allSelectedLocked ? "Unlock" : "Lock"}</span>
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={!selectedNodes.length} onClick={() => reorder(true)} title="Bring selected to front"><BringToFront /></Button>
-          <Button type="button" size="sm" variant="outline" disabled={!selectedNodes.length} onClick={() => reorder(false)} title="Send selected to back"><SendToBack /></Button>
+          <Button type="button" size="sm" variant="outline" disabled={!selectedNodes.length} onClick={() => reorder(true)} title="Bring selected to front" aria-label="Bring selected to front"><BringToFront /></Button>
+          <Button type="button" size="sm" variant="outline" disabled={!selectedNodes.length} onClick={() => reorder(false)} title="Send selected to back" aria-label="Send selected to back"><SendToBack /></Button>
           <Button type="button" size="sm" variant="ghost" disabled={!selectedNodes.length && !selectedEdges.length} onClick={deleteSelected}><Trash2 />Delete</Button>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          <Button type="button" size="sm" variant="outline" disabled={exporting} onClick={() => void exportPng()}><FileDown />{exporting ? "Exporting…" : "Export PNG"}</Button>
-          {fullScreenButton}
-        </div>
+        {selectedNodes.length > 0 && <Menu label={`Shape${selectedKind ? `: ${SHAPES.find(shape => shape.value === selectedKind)?.label ?? selectedKind}` : ""}`} ariaLabel="Node shape">
+          {close => <div className="grid grid-cols-2 gap-1">
+            {SHAPES.map(shape => {
+              const Icon = shape.icon;
+              return <button key={shape.value} type="button" disabled={!selectableSelectedNodes.length}
+                className={cn("flex items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-muted disabled:opacity-40", selectedKind === shape.value && "bg-muted font-semibold")}
+                onClick={() => { updateSelectedNodes({ kind: shape.value }); close(); }}><Icon className="size-4" />{shape.label}</button>;
+            })}
+          </div>}
+        </Menu>}
+        {selectedNodes.length > 0 && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Node background color">
+          {COLORS.map(option => {
+            const selected = singleNodeData ? (singleNodeData.fill ?? PALETTE_HEX[singleNodeData.color ?? defaultKindColor(singleNodeData.kind)]) === option.swatch : false;
+            return <button key={option.value} type="button" aria-label={`Set node background color ${option.label}`} title={option.label} aria-pressed={selected}
+              disabled={!selectableSelectedNodes.length}
+              onClick={() => setPaletteColor(option.value)}
+              className={cn("size-5 rounded-full border-2 transition-transform hover:scale-110 disabled:opacity-40", selected ? "border-foreground ring-2 ring-primary ring-offset-1" : "border-border")}
+              style={{ background: option.swatch }} />;
+          })}
+        </div>}
+        {selectedNodes.length > 0 && singleNodeData && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Custom node colors">
+          <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-muted-foreground">Fill
+            <input type="color" aria-label="Custom node fill color" className="size-6 cursor-pointer rounded border border-border bg-transparent p-0"
+              value={nodeFillHex(singleNodeData)} onChange={event => updateSelectedNodes({ fill: event.target.value, color: undefined })} />
+          </label>
+          <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-muted-foreground">Border
+            <input type="color" aria-label="Custom node border color" className="size-6 cursor-pointer rounded border border-border bg-transparent p-0"
+              value={nodeStrokeHex(singleNodeData)} onChange={event => updateSelectedNodes({ stroke: event.target.value })} />
+          </label>
+          <label className="flex items-center gap-1 text-[11px] font-bold uppercase text-muted-foreground">Text
+            <input type="color" aria-label="Custom node text color" className="size-6 cursor-pointer rounded border border-border bg-transparent p-0"
+              value={normalizeHex(singleNodeData.textColor, "#1e293b")} onChange={event => updateSelectedNodes({ textColor: event.target.value })} />
+          </label>
+        </div>}
+        {selectedNodes.length > 0 && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Text style">
+          {[{ value: "left", label: "Align text left", icon: AlignLeft }, { value: "center", label: "Align text center", icon: AlignCenter }, { value: "right", label: "Align text right", icon: AlignRight }].map(option => {
+            const Icon = option.icon;
+            const selected = selectedAlign === option.value;
+            return <Button key={option.value} type="button" size="icon-sm" variant={selected ? "default" : "outline"} aria-label={option.label} title={option.label} aria-pressed={selected}
+              disabled={!selectableSelectedNodes.length} onClick={() => updateSelectedNodes({ align: option.value as "left" | "center" | "right" })}><Icon /></Button>;
+          })}
+          {[{ value: "sm", label: "Small text", short: "S" }, { value: "md", label: "Medium text", short: "M" }, { value: "lg", label: "Large text", short: "L" }].map(option => {
+            const selected = selectedFontSize === option.value;
+            return <Button key={option.value} type="button" size="icon-sm" variant={selected ? "default" : "outline"} aria-label={option.label} title={option.label} aria-pressed={selected}
+              disabled={!selectableSelectedNodes.length} onClick={() => updateSelectedNodes({ fontSize: option.value as "sm" | "md" | "lg" })}>{option.short}</Button>;
+          })}
+        </div>}
+        {singleNode && <Textarea ref={labelRef} className="nodrag nowheel min-h-16 min-w-44 flex-1 py-1.5 text-sm" rows={2} aria-label="Node label"
+          value={singleNode.data.label} maxLength={200} onChange={event => rename(event.target.value)} />}
+        {singleEdge && <Input compact className="nodrag nowheel min-w-36 flex-1" aria-label="Connection label"
+          value={String(singleEdge.label ?? "")} maxLength={200}
+          onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} onChange={event => rename(event.target.value)} />}
+        {singleEdge && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Connection style">
+          {EDGE_TYPE_OPTIONS.map(option => {
+            const selected = (singleEdgeData?.type ?? "smoothstep") === option.value;
+            return <Button key={option.value} type="button" size="sm" variant={selected ? "default" : "outline"} aria-pressed={selected}
+              onClick={() => updateSelectedEdge({ type: option.value })}>{option.label}</Button>;
+          })}
+        </div>}
+        {singleEdge && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Connection line style">
+          {EDGE_STYLE_OPTIONS.map(option => {
+            const selected = (singleEdgeData?.style ?? "solid") === option.value;
+            return <Button key={option.value} type="button" size="sm" variant={selected ? "default" : "outline"} aria-pressed={selected}
+              onClick={() => updateSelectedEdge({ style: option.value })}>{option.label}</Button>;
+          })}
+        </div>}
+        {singleEdge && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Connection arrows">
+          {ARROW_OPTIONS.map(option => {
+            const Icon = option.icon;
+            const selected = (singleEdgeData?.arrow ?? "end") === option.value;
+            return <Button key={option.value} type="button" size="icon-sm" variant={selected ? "default" : "outline"} aria-pressed={selected}
+              aria-label={option.label} title={option.label} onClick={() => updateSelectedEdge({ arrow: option.value })}><Icon /></Button>;
+          })}
+        </div>}
+        {singleEdge && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Connection color">
+          {COLORS.map(option => {
+            const selected = (singleEdgeData?.color ?? "slate") === option.value && !singleEdgeData?.stroke;
+            return <button key={option.value} type="button" aria-label={`Set connection color ${option.label}`} title={option.label} aria-pressed={selected}
+              onClick={() => updateSelectedEdge({ color: option.value, stroke: undefined })}
+              className={cn("size-5 rounded-full border-2 transition-transform hover:scale-110", selected ? "border-foreground ring-2 ring-primary ring-offset-1" : "border-border")}
+              style={{ background: option.stroke }} />;
+          })}
+          <input type="color" aria-label="Custom connection color" className="size-6 cursor-pointer rounded border border-border bg-transparent p-0"
+            value={normalizeHex(singleEdgeData?.stroke, STROKE_HEX[singleEdgeData?.color ?? "slate"] ?? "#64748b")}
+            onChange={event => updateSelectedEdge({ stroke: event.target.value })} />
+        </div>}
+        {singleEdge && <Button type="button" size="sm" variant={singleEdgeData?.animated ? "default" : "outline"} aria-pressed={Boolean(singleEdgeData?.animated)}
+          onClick={() => updateSelectedEdge({ animated: !singleEdgeData?.animated })}><Activity />Animate</Button>}
       </div>
-      <div className={cn("grid min-h-0", expanded ? "flex-1" : "h-[540px]",
-        "grid-cols-1 grid-rows-[200px_minmax(0,1fr)] lg:grid-cols-[minmax(240px,34%)_1fr] lg:grid-rows-1")}>
-        <div className="flex min-h-0 flex-col border-b border-border lg:border-b-0 lg:border-r">
-          <div className="flex items-center justify-between border-b border-border bg-card px-3 py-1.5">
-            <span className="text-[11px] font-bold uppercase text-muted-foreground">Mermaid source</span>
-            <span className="text-[11px] text-muted-foreground">{state.nodes.length} nodes · {state.edges.length} edges</span>
+      <div className={cn("grid min-h-0", expanded ? "flex-1" : "h-[560px]",
+        codeCollapsed ? "grid-cols-1" : "grid-cols-1 grid-rows-[220px_minmax(0,1fr)] lg:grid-cols-[minmax(280px,36%)_1fr] lg:grid-rows-1")}>
+        {!codeCollapsed && <div className="flex min-h-0 flex-col border-b border-border lg:border-b-0 lg:border-r">
+          <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border bg-card px-2 py-1.5">
+            <div className="flex items-center gap-1">
+              <span className="px-1 text-[11px] font-bold uppercase text-muted-foreground">Code</span>
+              <Button type="button" size="sm" variant={autoUpdate ? "default" : "outline"} aria-pressed={autoUpdate} onClick={toggleAutoUpdate} aria-label="Toggle auto-update">
+                {autoUpdate ? "Auto-update on" : "Auto-update off"}
+              </Button>
+              <a href="https://mermaid.js.org/syntax/flowchart.html" target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-lg border-2 border-ink bg-card px-2 text-xs font-extrabold shadow-[3px_3px_0_var(--ink)]">
+                <BookOpen className="size-3.5" />Docs
+              </a>
+              <Menu label="Snippets" ariaLabel="Mermaid snippets">
+                {close => SNIPPETS.map(snippet => (
+                  <button key={snippet.label} type="button" className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted"
+                    onClick={() => { applySnippet(snippet.source); close(); }}>{snippet.label}</button>
+                ))}
+              </Menu>
+            </div>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Close code panel" onClick={() => setCodeCollapsed(true)}><X /></Button>
           </div>
-          <textarea value={state.source} onChange={event => changeSource(event.target.value)} spellCheck={false} aria-label="Mermaid source"
-            className="min-h-0 flex-1 resize-none bg-card p-3 font-mono text-xs leading-5 outline-none" wrap="off" />
-          {parseError && <p role="alert" className="border-t border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{parseError}</p>}
-        </div>
+          <div className="relative flex min-h-0 flex-1 bg-card">
+            <div ref={gutterRef} className="w-9 shrink-0 overflow-hidden border-r border-border bg-muted/40 py-3 pr-2 text-right font-mono text-xs leading-5 text-muted-foreground select-none" aria-hidden="true">
+              {Array.from({ length: lineCount }, (_, index) => <div key={index}>{index + 1}</div>)}
+            </div>
+            <textarea value={sourceValue} spellCheck={false} aria-label="Mermaid source" wrap="off"
+              onChange={event => {
+                const value = event.target.value;
+                setDraftSource(value);
+                if (autoUpdate) changeSource(value);
+              }}
+              onScroll={event => { if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop; }}
+              className="min-h-0 flex-1 resize-none bg-card p-3 pl-2 font-mono text-xs leading-5 outline-none" />
+            {!autoUpdate && <Button type="button" size="sm" variant="default" className="absolute bottom-2 right-3" onClick={applyDraft}>Update diagram</Button>}
+          </div>
+          <div className="flex items-center justify-between border-t border-border px-3 py-1 text-[11px] text-muted-foreground">
+            <span>{state.nodes.length} nodes · {state.edges.length} edges</span>
+            {parseError && <span role="alert" className="truncate pl-2 text-destructive" title={parseError}>{parseError}</span>}
+          </div>
+        </div>}
         <div ref={canvasRef} className="diagram-surface relative min-h-0 w-full" data-background="default" aria-label="Mermaid diagram canvas">
           <ReactFlow<FlowNode, Edge>
             id={flowId} nodes={flow.nodes} edges={flow.edges} nodeTypes={mermaidNodeTypes}

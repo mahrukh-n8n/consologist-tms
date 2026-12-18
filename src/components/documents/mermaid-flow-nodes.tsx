@@ -15,8 +15,15 @@ const EDGE_COLORS: Record<string, string> = {
 export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
   const kind = data.kind ?? "process";
   const color = data.color ?? (kind === "start" ? "green" : kind === "end" ? "red" : kind === "decision" ? "blue" : kind === "note" ? "amber" : "slate");
+  const themed = !data.color && !data.fill;
+  const style: Record<string, string> = {};
+  if (data.fill) style["--diagram-bg"] = data.fill;
+  if (data.stroke) style["--diagram-border"] = data.stroke;
+  if (data.textColor) style["--diagram-fg"] = data.textColor;
   return (
-    <div className="diagram-node" data-kind={kind} data-color={color} data-locked={data.locked ? "true" : undefined}>
+    <div className="diagram-node" data-kind={kind} data-color={color} data-themed={themed ? "true" : undefined}
+      data-align={data.align ?? "center"} data-size={data.fontSize ?? "md"}
+      data-locked={data.locked ? "true" : undefined} style={style}>
       <Handle type="target" position={Position.Top} className="diagram-handle" />
       <div className="diagram-node-shape">
         <span className="diagram-node-label">{data.label || "Untitled"}</span>
@@ -40,7 +47,7 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
     })),
     edges: state.edges.map<MermaidFlowEdge>(edge => {
       const arrow = edge.arrow ?? "end";
-      const color = EDGE_COLORS[edge.color ?? "slate"] ?? EDGE_COLORS.slate!;
+      const color = edge.stroke ?? EDGE_COLORS[edge.color ?? "slate"] ?? EDGE_COLORS.slate!;
       const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 };
       const dash = edge.style === "dashed" ? "8 5" : edge.style === "dotted" ? "2 4" : undefined;
       return {
@@ -48,7 +55,7 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
         selected: oldEdges.get(edge.id)?.selected,
         type: edge.type ?? "smoothstep",
         className: `diagram-edge diagram-edge-${edge.color ?? "slate"}`,
-        style: dash ? { strokeDasharray: dash } : undefined,
+        style: { ...(dash ? { strokeDasharray: dash } : {}), ...(edge.stroke ? { stroke: edge.stroke } : {}) },
         markerStart: arrow === "start" || arrow === "both" ? marker : undefined,
         markerEnd: arrow === "end" || arrow === "both" ? marker : undefined,
       };

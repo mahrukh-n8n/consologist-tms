@@ -1,8 +1,8 @@
 import type { Element } from "hast";
 import { z } from "zod";
 import {
-  DIAGRAM_ARROWS, DIAGRAM_COLORS, DIAGRAM_EDGE_STYLES, DIAGRAM_EDGE_TYPES, DIAGRAM_NODE_KINDS,
-  MAX_DIAGRAM_COORDINATE, MAX_DIAGRAM_EDGES, MAX_DIAGRAM_LABEL, MAX_DIAGRAM_NODES,
+  DIAGRAM_ARROWS, DIAGRAM_COLORS, DIAGRAM_EDGE_STYLES, DIAGRAM_EDGE_TYPES, DIAGRAM_FONT_SIZES, DIAGRAM_NODE_KINDS,
+  DIAGRAM_TEXT_ALIGNS, MAX_DIAGRAM_COORDINATE, MAX_DIAGRAM_EDGES, MAX_DIAGRAM_LABEL, MAX_DIAGRAM_NODES,
   layoutDiagram, type Diagram, type DiagramArrow, type DiagramColor, type DiagramEdgeStyle, type DiagramEdgeType,
   type DiagramNodeKind,
 } from "./diagrams";
@@ -10,14 +10,20 @@ import {
 export const MERMAID_FLOW_LANGUAGE = "tms-mermaid";
 export const RAW_MERMAID_LANGUAGE = "mermaid";
 export const MAX_MERMAID_SOURCE = 50_000;
+export const MERMAID_THEMES = ["default", "neutral", "forest", "dark", "redux"] as const;
+export const MERMAID_DIRECTIONS = ["TB", "LR", "BT", "RL"] as const;
+export type MermaidTheme = (typeof MERMAID_THEMES)[number];
+export type MermaidDirection = (typeof MERMAID_DIRECTIONS)[number];
 
 const idSchema = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/);
 const coordinate = z.number().min(-MAX_DIAGRAM_COORDINATE).max(MAX_DIAGRAM_COORDINATE);
 const label = z.string().max(MAX_DIAGRAM_LABEL);
+const customColor = z.string().min(2).max(32).regex(/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/);
 
 export const mermaidFlowSchema = z.strictObject({
   version: z.literal(1),
   source: z.string().max(MAX_MERMAID_SOURCE),
+  theme: z.enum(MERMAID_THEMES).optional(),
   nodes: z.array(z.strictObject({
     id: idSchema,
     position: z.strictObject({ x: coordinate, y: coordinate }),
@@ -25,6 +31,11 @@ export const mermaidFlowSchema = z.strictObject({
       label,
       kind: z.enum(DIAGRAM_NODE_KINDS),
       color: z.enum(DIAGRAM_COLORS).optional(),
+      fill: customColor.optional(),
+      stroke: customColor.optional(),
+      textColor: customColor.optional(),
+      align: z.enum(DIAGRAM_TEXT_ALIGNS).optional(),
+      fontSize: z.enum(DIAGRAM_FONT_SIZES).optional(),
       locked: z.boolean().optional(),
     }),
   })).max(MAX_DIAGRAM_NODES),
@@ -32,7 +43,7 @@ export const mermaidFlowSchema = z.strictObject({
     id: idSchema, source: idSchema, target: idSchema, label: label.optional(),
     type: z.enum(DIAGRAM_EDGE_TYPES).optional(), style: z.enum(DIAGRAM_EDGE_STYLES).optional(),
     arrow: z.enum(DIAGRAM_ARROWS).optional(), color: z.enum(DIAGRAM_COLORS).optional(),
-    animated: z.boolean().optional(),
+    stroke: customColor.optional(), animated: z.boolean().optional(),
   })).max(MAX_DIAGRAM_EDGES),
 }).superRefine((state, ctx) => {
   const nodeIds = new Set(state.nodes.map(node => node.id));
@@ -66,13 +77,26 @@ const SHAPE_DELIMITERS: { open: string; close: string; kind: DiagramNodeKind }[]
   { open: ">", close: "]", kind: "data" },
 ];
 
+const SHAPE_NAME_TO_KIND: Record<string, DiagramNodeKind> = {
+  rect: "process", rectangle: "process", rounded: "process", round: "process", square: "process", "process": "process",
+  stadium: "start", pill: "start", terminal: "start", "start": "start", "end": "end",
+  diamond: "decision", question: "decision", decision: "decision",
+  circle: "circle", circ: "circle", doublecircle: "circle",
+  hex: "hexagon", hexagon: "hexagon",
+  lean_r: "data", "lean-r": "data", lean_l: "data", "lean-l": "data", parallelogram: "data", trapezoid: "data", data: "data",
+  subroutine: "subroutine", framed: "subroutine", subproc: "subroutine", subroutine_shape: "subroutine",
+  cylinder: "database", database: "database", db: "database",
+  note: "note", sticky: "note",
+  text: "text", plain: "text", "text-block": "text",
+};
+
 const FILL_TO_COLOR: Record<string, DiagramColor> = {
   "#dbeafe": "blue", "#eff6ff": "blue", "#60a5fa": "blue", "blue": "blue", "lightblue": "blue",
   "#dcfce7": "green", "#f0fdf4": "green", "#4ade80": "green", "green": "green", "lightgreen": "green",
-  "#fef3c7": "amber", "#fffbeb": "amber", "#fbbf24": "amber", "yellow": "amber", "amber": "amber", "orange": "orange",
+  "#fef3c7": "amber", "#fffbeb": "amber", "#fbbf24": "amber", "yellow": "amber", "amber": "amber",
   "#fee2e2": "red", "#fef2f2": "red", "#f87171": "red", "red": "red", "pink": "pink", "#fce7f3": "pink",
   "#ede9fe": "purple", "#f5f3ff": "purple", "#a78bfa": "purple", "purple": "purple", "violet": "purple",
-  "#ccfbf1": "teal", "#f0fdfa": "teal", "#2dd4bf": "teal", "teal": "teal", "cyan": "teal",
+  "#ccfbf1": "teal", "#2dd4bf": "teal", "teal": "teal", "cyan": "teal",
   "#ffedd5": "orange", "#fb923c": "orange",
   "#f1f5f9": "slate", "#f8fafc": "slate", "white": "slate", "lightgrey": "slate",
   "#f3f4f6": "gray", "#4b5563": "gray", "gray": "gray", "grey": "gray",
@@ -88,7 +112,7 @@ export function codeBlockFromPre(element: Element, language: string): string | u
 
 export const MERMAID_FLOW_FORMAT_DESCRIPTION =
   `Editable Mermaid flowcharts use a fenced ${MERMAID_FLOW_LANGUAGE} block containing JSON {"version":1,"source":"flowchart TD\\n  A[Start] --> B[Done]","nodes":[...],"edges":[...]}. ` +
-  `The source is Mermaid flowchart/graph text (${RAW_MERMAID_LANGUAGE} code blocks are also rendered read-only). The editor converts source into React Flow nodes/edges; node data includes label, kind (${DIAGRAM_NODE_KINDS.join(", ")}) and optional color/locked. ` +
+  `The source is Mermaid flowchart/graph text (${RAW_MERMAID_LANGUAGE} code blocks are also rendered read-only). Optional theme selects default/neutral/forest/dark/redux styling. The editor converts source into React Flow nodes/edges; node data includes label, kind (${DIAGRAM_NODE_KINDS.join(", ")}), optional color/fill/stroke/textColor, align, fontSize and locked. ` +
   `Edges include id, source, target and optional label, type (${DIAGRAM_EDGE_TYPES.join(", ")}), style (${DIAGRAM_EDGE_STYLES.join(", ")}), arrow (${DIAGRAM_ARROWS.join(", ")}) and color. ` +
   `Limits: ${MAX_DIAGRAM_NODES} nodes, ${MAX_DIAGRAM_EDGES} edges, ${MAX_MERMAID_SOURCE} source characters and ${MAX_DIAGRAM_LABEL}-character labels.`;
 
@@ -135,9 +159,20 @@ function findClosing(text: string, from: number, close: string): number {
   return -1;
 }
 
+function stripFrontmatter(source: string): string {
+  const lines = source.split(/\r?\n/);
+  let index = 0;
+  while (index < lines.length && (!lines[index]!.trim() || lines[index]!.trim().startsWith("%%"))) index++;
+  if (index < lines.length && lines[index]!.trim() === "---") {
+    const end = lines.findIndex((line, position) => position > index && line.trim() === "---");
+    if (end >= 0) return lines.slice(end + 1).join("\n");
+  }
+  return lines.join("\n");
+}
+
 function splitStatements(source: string): string[] {
   const combined: string[] = [];
-  for (const raw of source.split(/\r?\n/)) {
+  for (const raw of stripFrontmatter(source).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("%%")) continue;
     if (/^(?:flowchart|graph)\b/i.test(line)) { combined.push(line); continue; }
@@ -180,22 +215,74 @@ function splitLineStatements(line: string): string[] {
   return parts;
 }
 
-type RawNode = { id: string; rawId: string; label: string; kind: DiagramNodeKind; explicit: boolean; color?: DiagramColor };
-type RawEdge = { source: string; target: string; label?: string; type: DiagramEdgeType; style: DiagramEdgeStyle; arrow: DiagramArrow };
+type StyleData = { fill?: string; stroke?: string; textColor?: string };
+type RawNode = { id: string; rawId: string; label: string; kind: DiagramNodeKind; explicit: boolean; color?: DiagramColor; classes: Set<string> } & StyleData;
+type RawEdge = { source: string; target: string; label?: string; type: DiagramEdgeType; style: DiagramEdgeStyle; arrow: DiagramArrow; stroke?: string };
 
-function parseNodeRef(text: string, start: number): { rawId: string; label?: string; kind?: DiagramNodeKind; next: number } | null {
+function validCustomColor(value: string): string | undefined {
+  const trimmed = value.trim();
+  return /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(trimmed) ? trimmed : undefined;
+}
+
+function parseStyleDeclarations(text: string): StyleData {
+  const style: StyleData = {};
+  for (const part of text.split(/,(?![^(]*\))/)) {
+    const match = /^\s*([a-zA-Z-]+)\s*:\s*(.+?)\s*$/.exec(part);
+    if (!match) continue;
+    const key = match[1]!.toLowerCase();
+    const value = validCustomColor(match[2]!);
+    if (!value) continue;
+    if (key === "fill") style.fill = value;
+    else if (key === "stroke") style.stroke = value;
+    else if (key === "color") style.textColor = value;
+  }
+  return style;
+}
+
+function parseBraceMeta(content: string): { label?: string; kind?: DiagramNodeKind } {
+  const meta: { label?: string; kind?: DiagramNodeKind } = {};
+  const pattern = /([a-zA-Z_-]+)\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^,}]+)/g;
+  for (const match of content.matchAll(pattern)) {
+    const key = match[1]!.toLowerCase();
+    const raw = match[2]!.trim();
+    if (key === "shape") {
+      const kind = SHAPE_NAME_TO_KIND[raw.toLowerCase()];
+      if (kind) meta.kind = kind;
+    } else if (key === "label") {
+      meta.label = decodeMermaidLabel(raw);
+    }
+  }
+  return meta;
+}
+
+function parseNodeRef(text: string, start: number): { rawId: string; label?: string; kind?: DiagramNodeKind; className?: string; next: number } | null {
   let pos = start;
   while (pos < text.length && /\s/.test(text[pos]!)) pos++;
   const idMatch = /^[A-Za-z0-9_][A-Za-z0-9_.-]*/.exec(text.slice(pos));
   if (!idMatch) return null;
   const rawId = idMatch[0];
   pos += rawId.length;
-  const shape = SHAPE_DELIMITERS.find(entry => text.startsWith(entry.open, pos));
-  if (!shape) return { rawId, next: pos };
-  const contentStart = pos + shape.open.length;
-  const close = findClosing(text, contentStart, shape.close);
-  if (close < 0) return null;
-  return { rawId, label: decodeMermaidLabel(text.slice(contentStart, close)), kind: shape.kind, next: close + shape.close.length };
+  let labelText: string | undefined, kind: DiagramNodeKind | undefined, className: string | undefined;
+  if (text.startsWith("@{", pos)) {
+    const close = findClosing(text, pos + 2, "}");
+    if (close < 0) return null;
+    const meta = parseBraceMeta(text.slice(pos + 2, close));
+    labelText = meta.label; kind = meta.kind;
+    pos = close + 1;
+  } else {
+    const shape = SHAPE_DELIMITERS.find(entry => text.startsWith(entry.open, pos));
+    if (shape) {
+      const contentStart = pos + shape.open.length;
+      const close = findClosing(text, contentStart, shape.close);
+      if (close < 0) return null;
+      labelText = decodeMermaidLabel(text.slice(contentStart, close));
+      kind = shape.kind;
+      pos = close + shape.close.length;
+    }
+  }
+  const classMatch = /^:::([A-Za-z0-9_-]+)/.exec(text.slice(pos));
+  if (classMatch) { className = classMatch[1]; pos += classMatch[0].length; }
+  return { rawId, label: labelText, kind, className, next: pos };
 }
 
 function parseLink(text: string, start: number): {
@@ -247,33 +334,46 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
   const usedIds = new Set<string>();
   const nodeMap = new Map<string, RawNode>();
   const edgeList: RawEdge[] = [];
+  const directStyles = new Map<string, StyleData>();
+  const classDefs = new Map<string, StyleData>();
+  const classAssignments = new Map<string, string[]>();
   const statementsAfter = statements.flatMap((line, index) => index === headerIndex ? [] : splitLineStatements(line));
 
-  function ensureNode(ref: { rawId: string; label?: string; kind?: DiagramNodeKind }): RawNode {
+  function ensureNode(ref: { rawId: string; label?: string; kind?: DiagramNodeKind; className?: string }): RawNode {
     const id = safeNodeId(ref.rawId, idMap, usedIds);
     let node = nodeMap.get(id);
     const explicit = ref.label !== undefined || ref.kind !== undefined;
     if (!node) {
-      node = { id, rawId: ref.rawId, label: ref.label ?? ref.rawId, kind: ref.kind ?? "process", explicit };
+      node = { id, rawId: ref.rawId, label: ref.label ?? ref.rawId, kind: ref.kind ?? "process", explicit, classes: new Set() };
       nodeMap.set(id, node);
     } else if (explicit) {
       if (ref.label !== undefined) node.label = ref.label;
       if (ref.kind !== undefined) node.kind = ref.kind;
       node.explicit = node.explicit || explicit;
     }
+    if (ref.className) node.classes.add(ref.className);
     return node;
   }
 
   for (const statement of statementsAfter) {
     const line = statement.trim();
     if (!line) continue;
-    if (/^(?:subgraph|end|direction|classDef|class|linkStyle|click|accTitle|accDescr)\b/i.test(line)) continue;
+    if (/^(?:subgraph|end|direction|linkStyle|click|accTitle|accDescr)\b/i.test(line)) continue;
+    const classDefMatch = /^classDef\s+([A-Za-z0-9_-]+)\s+(.+)$/i.exec(line);
+    if (classDefMatch) {
+      classDefs.set(classDefMatch[1]!, parseStyleDeclarations(classDefMatch[2] ?? ""));
+      continue;
+    }
+    const classMatch = /^class\s+([A-Za-z0-9_.,\s-]+)\s+([A-Za-z0-9_-]+)$/i.exec(line);
+    if (classMatch) {
+      const ids = (classMatch[1] ?? "").split(",").map(item => item.trim()).filter(Boolean);
+      for (const rawId of ids) classAssignments.set(rawId, [...(classAssignments.get(rawId) ?? []), classMatch[2]!]);
+      continue;
+    }
     const styleMatch = /^style\s+([A-Za-z0-9_.-]+)\s+(.+)$/i.exec(line);
     if (styleMatch) {
-      const node = [...nodeMap.values()].find(entry => entry.rawId === styleMatch[1]);
-      const fill = /fill\s*:\s*([^,\s]+)/i.exec(styleMatch[2] ?? "");
-      const color = fill ? FILL_TO_COLOR[fill[1]!.toLowerCase()] : undefined;
-      if (node && color) node.color = color;
+      const current = directStyles.get(styleMatch[1]!) ?? {};
+      directStyles.set(styleMatch[1]!, { ...current, ...parseStyleDeclarations(styleMatch[2] ?? "") });
       continue;
     }
     let pos = 0;
@@ -281,7 +381,7 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
     if (!first) return { error: `Unsupported Mermaid syntax: ${line}` };
     ensureNode(first);
     pos = first.next;
-    let sources: string[] = [safeNodeId(first.rawId, idMap, usedIds)];
+    const sources: string[] = [safeNodeId(first.rawId, idMap, usedIds)];
     let guard = 0;
     while (pos < line.length && guard++ < MAX_DIAGRAM_NODES * 2) {
       while (pos < line.length && /\s/.test(line[pos]!)) pos++;
@@ -313,7 +413,7 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
       for (const sourceId of sources) for (const targetId of targets) {
         edgeList.push({ source: sourceId, target: targetId, label: link.label, type: link.type, style: link.style, arrow: link.arrow });
       }
-      sources = targets;
+      sources.splice(0, sources.length, ...targets);
     }
   }
 
@@ -321,10 +421,32 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
   if (edgeList.length > MAX_DIAGRAM_EDGES) return { error: `Mermaid diagram supports up to ${MAX_DIAGRAM_EDGES} connections.` };
 
   const rawNodes = [...nodeMap.values()];
-  const diagramNodes: Diagram["nodes"] = rawNodes.map(node => ({
-    id: node.id, position: { x: 0, y: 0 },
-    data: { label: node.label, kind: node.kind, ...(node.color ? { color: node.color } : {}) },
-  }));
+  for (const rawId of classAssignments.keys()) {
+    if (!idMap.has(rawId)) continue;
+    const node = nodeMap.get(idMap.get(rawId)!);
+    if (node) for (const name of classAssignments.get(rawId) ?? []) node.classes.add(name);
+  }
+  for (const node of rawNodes) {
+    const merged: StyleData = {};
+    for (const className of node.classes) Object.assign(merged, classDefs.get(className));
+    Object.assign(merged, directStyles.get(node.rawId));
+    if (merged.fill) {
+      const palette = FILL_TO_COLOR[merged.fill.toLowerCase()];
+      if (palette) node.color = palette;
+      else node.fill = merged.fill;
+    }
+    if (merged.stroke) node.stroke = merged.stroke;
+    if (merged.textColor) node.textColor = merged.textColor;
+  }
+
+  const dataFor = (node: RawNode) => ({
+    label: node.label, kind: node.kind,
+    ...(node.color ? { color: node.color } : {}),
+    ...(node.fill ? { fill: node.fill } : {}),
+    ...(node.stroke ? { stroke: node.stroke } : {}),
+    ...(node.textColor ? { textColor: node.textColor } : {}),
+  });
+  const diagramNodes: Diagram["nodes"] = rawNodes.map(node => ({ id: node.id, position: { x: 0, y: 0 }, data: dataFor(node) }));
   const diagramEdges: Diagram["edges"] = edgeList.map((edge, index) => ({
     id: `e${index + 1}`, source: edge.source, target: edge.target,
     ...(edge.label ? { label: edge.label } : {}), type: edge.type, style: edge.style, arrow: edge.arrow,
@@ -333,19 +455,15 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
   const positions = new Map(laidOut.nodes.map(node => [node.id, node.position]));
   const positionedNodes: MermaidFlowNode[] = rawNodes.map(node => {
     const position = positions.get(node.id) ?? { x: 0, y: 0 };
-    const adjusted = {
-      x: direction === "RL" ? -position.x : position.x,
-      y: direction === "BT" ? -position.y : position.y,
-    };
     return {
-      id: node.id, position: adjusted,
-      data: { label: node.label, kind: node.kind, ...(node.color ? { color: node.color } : {}) },
+      id: node.id,
+      position: { x: direction === "RL" ? -position.x : position.x, y: direction === "BT" ? -position.y : position.y },
+      data: dataFor(node),
     };
   });
-  const edges: MermaidFlowEdge[] = diagramEdges.map((edge, index) => ({
+  const edges: MermaidFlowEdge[] = diagramEdges.map(edge => ({
     id: edge.id, source: edge.source, target: edge.target,
     ...(edge.label ? { label: edge.label } : {}), type: edge.type, style: edge.style, arrow: edge.arrow,
-    ...(edgeList[index]?.label === undefined ? {} : {}),
   }));
   return { nodes: positionedNodes, edges, direction };
 }
@@ -362,16 +480,54 @@ export function sourceToMermaidFlow(source: string, previous?: MermaidFlow): { s
       data: {
         ...node.data,
         ...(node.data.color ? {} : prior?.data.color ? { color: prior.data.color } : {}),
+        ...(node.data.fill ? {} : prior?.data.fill ? { fill: prior.data.fill } : {}),
+        ...(node.data.stroke ? {} : prior?.data.stroke ? { stroke: prior.data.stroke } : {}),
+        ...(node.data.textColor ? {} : prior?.data.textColor ? { textColor: prior.data.textColor } : {}),
+        ...(prior?.data.align ? { align: prior.data.align } : {}),
+        ...(prior?.data.fontSize ? { fontSize: prior.data.fontSize } : {}),
         ...(prior?.data.locked ? { locked: true } : {}),
       },
     };
   });
-  return { state: { version: 1, source, nodes, edges: parsed.edges } };
+  return { state: {
+    version: 1, source, nodes, edges: parsed.edges,
+    ...(previous?.theme ? { theme: previous.theme } : {}),
+  } };
 }
 
 export function mermaidFlowError(code: string): string | null {
   const parsed = parseMermaidFlowDocument(code);
   return parsed.error ?? null;
+}
+
+export function mermaidDirection(source: string): MermaidDirection {
+  const match = /(?:flowchart|graph)\s+(TB|TD|BT|RL|LR)\b/i.exec(source);
+  const value = (match?.[1] ?? "TB").toUpperCase();
+  const normalized = value === "TD" ? "TB" : value;
+  return (MERMAID_DIRECTIONS as readonly string[]).includes(normalized) ? normalized as MermaidDirection : "TB";
+}
+
+export function withMermaidDirection(source: string, direction: MermaidDirection): string {
+  const pattern = /(flowchart|graph)(\s+)(TB|TD|BT|RL|LR)\b/i;
+  if (pattern.test(source)) return source.replace(pattern, (_, kind: string, space: string) => `${kind}${space || " "}${direction}`);
+  return source.replace(/(flowchart|graph)\b/i, `$1 ${direction}`);
+}
+
+export function relayoutMermaidFlow(state: MermaidFlow, direction: MermaidDirection = mermaidDirection(state.source)): MermaidFlow {
+  if (!state.nodes.length) return state;
+  const diagramNodes: Diagram["nodes"] = state.nodes.map(node => ({ id: node.id, position: node.position, data: { label: node.data.label, kind: node.data.kind } }));
+  const diagramEdges: Diagram["edges"] = state.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target }));
+  const laidOut = layoutDiagram({ version: 1, nodes: diagramNodes, edges: diagramEdges }, direction === "LR" || direction === "RL" ? "horizontal" : "vertical");
+  const positions = new Map(laidOut.nodes.map(node => [node.id, node.position]));
+  return {
+    ...state,
+    source: withMermaidDirection(state.source, direction),
+    nodes: state.nodes.map(node => {
+      if (node.data.locked) return node;
+      const position = positions.get(node.id) ?? node.position;
+      return { ...node, position: { x: direction === "RL" ? -position.x : position.x, y: direction === "BT" ? -position.y : position.y } };
+    }),
+  };
 }
 
 export function alignMermaidNodes(nodes: MermaidFlowNode[], selectedIds: Iterable<string>, mode: "left" | "center" | "right" | "top" | "middle" | "bottom"): MermaidFlowNode[] {

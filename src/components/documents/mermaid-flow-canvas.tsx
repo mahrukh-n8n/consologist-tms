@@ -33,7 +33,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
   }, [expanded]);
 
   const content = (
-    <div className={cn("document-diagram mermaid-flow-view overflow-hidden rounded-lg border border-border bg-card text-foreground",
+    <div data-theme={flow.theme ?? "default"} className={cn("document-diagram mermaid-flow-view overflow-hidden rounded-lg border border-border bg-card text-foreground",
       expanded ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl" : "my-3")} data-document-diagram="true">
       <div className={cn("diagram-surface relative w-full", expanded ? "min-h-0 flex-1" : "h-[360px]")} data-background="default" aria-label="Mermaid diagram">
         <div className="absolute right-2 top-2 z-10">

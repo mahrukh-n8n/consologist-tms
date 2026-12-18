@@ -262,3 +262,13 @@
 .document-diagram .react-flow__edge.diagram-edge-orange .react-flow__edge-path { stroke: #ea580c; }
 .document-diagram .react-flow__edge.diagram-edge-gray .react-flow__edge-path { stroke: #4b5563; }
 .document-diagram .react-flow__edge.diagram-edge.selected .react-flow__edge-path { stroke: var(--primary); stroke-width: 3px; }
+
+/* Mermaid editor themes */
+.mermaid-flow-editor[data-theme="neutral"] .diagram-surface, .mermaid-flow-view[data-theme="neutral"] .diagram-surface { background: #f5f5f5; }
+.mermaid-flow-editor[data-theme="forest"] .diagram-surface, .mermaid-flow-view[data-theme="forest"] .diagram-surface { background: #f0fdf4; }
+.mermaid-flow-editor[data-theme="dark"] .diagram-surface, .mermaid-flow-view[data-theme="dark"] .diagram-surface { background: #0f172a; }
+.mermaid-flow-editor[data-theme="redux"] .diagram-surface, .mermaid-flow-view[data-theme="redux"] .diagram-surface { background: #f7f5ff; }
+.mermaid-flow-editor[data-theme="neutral"] .diagram-node[data-themed="true"], .mermaid-flow-view[data-theme="neutral"] .diagram-node[data-themed="true"] { --diagram-bg: #eeeeee; --diagram-border: #9e9e9e; --diagram-fg: #212121; }
+.mermaid-flow-editor[data-theme="forest"] .diagram-node[data-themed="true"], .mermaid-flow-view[data-theme="forest"] .diagram-node[data-themed="true"] { --diagram-bg: #dcfce7; --diagram-border: #4ade80; --diagram-fg: #14532d; }
+.mermaid-flow-editor[data-theme="dark"] .diagram-node[data-themed="true"], .mermaid-flow-view[data-theme="dark"] .diagram-node[data-themed="true"] { --diagram-bg: #1e293b; --diagram-border: #64748b; --diagram-fg: #f1f5f9; }
+.mermaid-flow-editor[data-theme="redux"] .diagram-node[data-themed="true"], .mermaid-flow-view[data-theme="redux"] .diagram-node[data-themed="true"] { --diagram-bg: #e8eaf6; --diagram-border: #7c83db; --diagram-fg: #1e1b4b; }
