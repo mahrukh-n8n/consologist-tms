@@ -1,4 +1,5 @@
 import { DIAGRAM_FORMAT_DESCRIPTION } from "@/lib/documents/diagrams";
+import { MERMAID_FLOW_FORMAT_DESCRIPTION } from "@/lib/documents/mermaid-flow";
 import type { McpToolDefinition } from "@/lib/mcp/types";
 import {
   attachmentSchema,
@@ -41,7 +42,7 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.get",
-    description: "Read document Markdown (including editable tms-diagram JSON blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Pass its audioAttachmentId to retrieve the original recording as MCP audio content.",
+    description: "Read document Markdown (including editable tms-diagram and tms-mermaid JSON blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Pass its audioAttachmentId to retrieve the original recording as MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
@@ -85,7 +86,7 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.update",
-    description: "Update a document title/content. Content must be plain markdown (no raw HTML or angle-bracket links). Pass the current version for conflict detection. " + DIAGRAM_FORMAT_DESCRIPTION,
+    description: "Update a document title/content. Content must be plain markdown (no raw HTML or angle-bracket links). Pass the current version for conflict detection. " + DIAGRAM_FORMAT_DESCRIPTION + " " + MERMAID_FLOW_FORMAT_DESCRIPTION,
     inputSchema: updateDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",

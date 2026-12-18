@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Code2, Eye, ListTree } from "lucide-react";
 import { MarkdownPreview } from "./markdown-preview";
 import { diagramEditorDescriptor, InsertDiagram } from "./diagram-block-editor";
+import { mermaidFlowEditorDescriptor, InsertMermaidFlow } from "./mermaid-flow-block-editor";
 import {
   MDXEditor,
   BoldItalicUnderlineToggles,
@@ -125,7 +126,7 @@ export default function MarkdownEditor({
           linkPlugin(),
           linkDialogPlugin(),
           tablePlugin(),
-          codeBlockPlugin({ defaultCodeBlockLanguage: "", codeBlockEditorDescriptors: enableDiagrams ? [diagramEditorDescriptor] : [] }),
+          codeBlockPlugin({ defaultCodeBlockLanguage: "", codeBlockEditorDescriptors: enableDiagrams ? [diagramEditorDescriptor, mermaidFlowEditorDescriptor] : [] }),
           codeMirrorPlugin({ codeBlockLanguages: { "": "Text", js: "JavaScript", ts: "TypeScript", json: "JSON", bash: "Bash", python: "Python" } }),
           markdownShortcutPlugin(),
           toolbarPlugin({
@@ -139,7 +140,7 @@ export default function MarkdownEditor({
                 <CreateLink />
                 <InsertTable />
                 <InsertThematicBreak />
-                {enableDiagrams && !readOnly && <InsertDiagram />}
+                {enableDiagrams && !readOnly && <><InsertDiagram /><InsertMermaidFlow /></>}
               </>
             ),
           }),

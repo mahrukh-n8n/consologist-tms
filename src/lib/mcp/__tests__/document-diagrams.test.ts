@@ -23,6 +23,7 @@ it("validates and round-trips diagram Markdown through the document MCP handlers
   const write = documentTools.find(tool => tool.name === "documents.update")!;
   const read = documentTools.find(tool => tool.name === "documents.get")!;
   expect(write.description).toContain("tms-diagram");
+  expect(write.description).toContain("tms-mermaid");
   const input = { documentId: 17, title: "Workflow", contentMarkdown, version: 1 };
   await expect(write.handler(ctx, { ...input, contentMarkdown: contentMarkdown.replace('"version":1', '"version":9') })).rejects.toThrow("Diagram 1");
   expect(update).not.toHaveBeenCalled();
