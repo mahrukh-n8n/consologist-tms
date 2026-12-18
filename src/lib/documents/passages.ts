@@ -4,7 +4,7 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import type { Passage } from "./schema";
-import { diagramCodeFromPre } from "./diagrams";
+import { MERMAID_FLOW_LANGUAGE, RAW_MERMAID_LANGUAGE, codeBlockFromPre } from "./mermaid-flow";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype, { allowDangerousHtml: true });
 type Leaf = { parent: Root | Element; node: Text; start: number };
@@ -18,7 +18,7 @@ export function indexPassages(tree: Root) {
     const table = parent.type === "element" && ["table", "thead", "tbody", "tfoot", "tr"].includes(parent.tagName);
     for (const [i, child] of parent.children.entries()) {
       if (child.type === "element") {
-        if (diagramCodeFromPre(child) === undefined) visit(child);
+        if (codeBlockFromPre(child, MERMAID_FLOW_LANGUAGE) === undefined && codeBlockFromPre(child, RAW_MERMAID_LANGUAGE) === undefined) visit(child);
       }
       else if (child.type === "text" || child.type === "raw") {
         if (table && !child.value.trim()) continue;

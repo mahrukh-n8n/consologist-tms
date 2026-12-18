@@ -4,6 +4,7 @@ import {
   parseMermaidFlow, parseMermaidFlowDocument, relayoutMermaidFlow, sourceToMermaidFlow, withMermaidDirection,
 } from "./mermaid-flow";
 import { documentMarkupError } from "./markdown";
+import { documentText } from "./passages";
 
 const sample = `flowchart TD
   A[Start] --> B{Ready?}
@@ -91,6 +92,17 @@ flowchart LR
     const block = `\`\`\`${MERMAID_FLOW_LANGUAGE}\n${code}\n\`\`\``;
     expect(documentMarkupError(`Before\n\n${block}\n\nAfter`)).toBeNull();
     expect(documentMarkupError(`\`\`\`${MERMAID_FLOW_LANGUAGE}\n{"version":1,"nodes":[],"edges":[]}\n\`\`\``)).toContain("source");
+  });
+
+  it("validates raw Mermaid blocks and excludes Mermaid code from passage text", () => {
+    const rawBlock = "```mermaid\nflowchart TD\n  A[Start] --> B[Done]\n```";
+    expect(documentMarkupError(`Before\n\n${rawBlock}\n\nAfter`)).toBeNull();
+    expect(documentMarkupError("```mermaid\nsequenceDiagram\n  A->>B: Hi\n```")).toContain("Mermaid diagram 1");
+    const built = sourceToMermaidFlow(sample);
+    if (!built.state) throw new Error(built.error);
+    const storedBlock = "```" + MERMAID_FLOW_LANGUAGE + "\n" + JSON.stringify(built.state) + "\n```";
+    expect(documentText(`Before\n\n${rawBlock}\n\nAfter`)).toBe("Before\n\nAfter");
+    expect(documentText(`Before\n\n${storedBlock}\n\nAfter`)).toBe("Before\n\nAfter");
   });
 
   it("switches diagram direction and re-lays out nodes", () => {

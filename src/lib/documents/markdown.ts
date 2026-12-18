@@ -1,8 +1,8 @@
 import type { Root, RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import { DIAGRAM_LANGUAGE, MAX_DIAGRAMS, parseDiagram } from "./diagrams";
-import { MERMAID_FLOW_LANGUAGE, parseMermaidFlowDocument } from "./mermaid-flow";
+import { MAX_DIAGRAMS } from "./diagrams";
+import { MERMAID_FLOW_LANGUAGE, RAW_MERMAID_LANGUAGE, parseMermaidFlowDocument, sourceToMermaidFlow } from "./mermaid-flow";
 
 const parser = unified().use(remarkParse);
 
@@ -75,15 +75,15 @@ export function repairDocumentMarkup(markdown: string): { markdown: string; repa
 function findDiagramError(tree: Root): string | null {
   let count = 0;
   function visit(node: Root | RootContent): string | null {
-    if (node.type === "code" && (node.lang === DIAGRAM_LANGUAGE || node.lang === MERMAID_FLOW_LANGUAGE)) {
+    if (node.type === "code" && (node.lang === MERMAID_FLOW_LANGUAGE || node.lang === RAW_MERMAID_LANGUAGE)) {
       count++;
       if (count > MAX_DIAGRAMS) return `Documents support up to ${MAX_DIAGRAMS} diagrams.`;
       if (node.lang === MERMAID_FLOW_LANGUAGE) {
         const result = parseMermaidFlowDocument(node.value);
         return result.error ? `Mermaid diagram ${count}: ${result.error} Correct the diagram in Markdown mode.` : null;
       }
-      const result = parseDiagram(node.value);
-      return result.error ? `Diagram ${count}: ${result.error} Correct the diagram in Markdown mode.` : null;
+      const result = sourceToMermaidFlow(node.value);
+      return result.error ? `Mermaid diagram ${count}: ${result.error} Correct the diagram in Markdown mode.` : null;
     }
     if ("children" in node) for (const child of node.children) {
       const error = visit(child);

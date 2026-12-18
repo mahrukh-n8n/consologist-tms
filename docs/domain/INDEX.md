@@ -115,6 +115,6 @@ See [task moves](ENTITY_LIFECYCLES.md#task-moves) for project transfers, hierarc
 
 See [document notes](ENTITY_LIFECYCLES.md#document-notes) for quote matching, recordings and persistence.
 
-### Document diagrams
+### Mermaid diagrams
 
-See [document diagram lifecycle](ENTITY_LIFECYCLES.md#document-diagrams), [GUI/MCP mapping](API_TO_GUI_MAP.md#document-list-actions) and [diagram utility traceability](UTILITY_TRACEABILITY.md#document-diagrams).
+See [Mermaid diagram lifecycle](ENTITY_LIFECYCLES.md#mermaid-diagrams), [GUI/MCP mapping](API_TO_GUI_MAP.md#document-list-actions) and [Mermaid utility traceability](UTILITY_TRACEABILITY.md#mermaid-diagrams).

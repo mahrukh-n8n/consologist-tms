@@ -3,8 +3,16 @@ import { documentTools } from "../tools/documents";
 import type { McpToolContext } from "../types";
 import { toToolCallResult } from "@/modules/mcp/utils/serialize";
 
-it("validates and round-trips diagram Markdown through the document MCP handlers and shared gatekeeper", async () => {
-  const contentMarkdown = 'Before\n\n```tms-diagram\n{"version":1,"nodes":[{"id":"start","position":{"x":0,"y":0},"data":{"label":"Start"}}],"edges":[]}\n```\n\nAfter';
+it("validates and round-trips Mermaid diagram Markdown through the document MCP handlers and shared gatekeeper", async () => {
+  const state = {
+    version: 1, source: "flowchart TD\n  A[Start] --> B[Done]", theme: "redux",
+    nodes: [
+      { id: "A", position: { x: 0, y: 0 }, data: { label: "Start", kind: "start", fill: "#E1BEE7" } },
+      { id: "B", position: { x: 0, y: 160 }, data: { label: "Done", kind: "end" } },
+    ],
+    edges: [{ id: "e1", source: "A", target: "B", type: "smoothstep", style: "solid", arrow: "end" }],
+  };
+  const contentMarkdown = `Before\n\n\`\`\`tms-mermaid\n${JSON.stringify(state)}\n\`\`\`\n\nAfter`;
   let document = { id: 17, projectId: 7, title: "Workflow", contentMarkdown: "", version: 1, attachments: [] };
   const update = vi.fn(async ({ data }: { data: { title: string; contentMarkdown: string } }) => {
     document = { ...document, title: data.title, contentMarkdown: data.contentMarkdown, version: document.version + 1 };
@@ -22,10 +30,11 @@ it("validates and round-trips diagram Markdown through the document MCP handlers
   const ctx = { userId: 9, companyId: 3, db } as unknown as McpToolContext;
   const write = documentTools.find(tool => tool.name === "documents.update")!;
   const read = documentTools.find(tool => tool.name === "documents.get")!;
-  expect(write.description).toContain("tms-diagram");
   expect(write.description).toContain("tms-mermaid");
+  expect(write.description).toContain("theme");
   const input = { documentId: 17, title: "Workflow", contentMarkdown, version: 1 };
-  await expect(write.handler(ctx, { ...input, contentMarkdown: contentMarkdown.replace('"version":1', '"version":9') })).rejects.toThrow("Diagram 1");
+  await expect(write.handler(ctx, { ...input, contentMarkdown: contentMarkdown.replace('"kind":"start"', '"kind":"bogus"') })).rejects.toThrow("Mermaid diagram 1");
+  await expect(write.handler(ctx, { ...input, contentMarkdown: "```mermaid\nsequenceDiagram\nA->>B: Hi\n```" })).rejects.toThrow("Mermaid diagram 1");
   expect(update).not.toHaveBeenCalled();
   await write.handler(ctx, input);
   expect(update).toHaveBeenCalledOnce();
@@ -36,4 +45,11 @@ it("validates and round-trips diagram Markdown through the document MCP handlers
   expect(JSON.parse(response.text).payload).toMatchObject({ contentMarkdown, version: 2 });
   await expect(write.handler(ctx, input)).rejects.toThrow("Reload before saving");
   expect(update).toHaveBeenCalledOnce();
+  const rawMermaid = "Before\n\n```mermaid\nflowchart TD\n  A[Start] --> B[Done]\n```\n\nAfter";
+  await write.handler(ctx, { ...input, version: 2, contentMarkdown: rawMermaid });
+  expect(update).toHaveBeenCalledTimes(2);
+  const rawRead = toToolCallResult(await read.handler(ctx, { documentId: 17 }));
+  const rawResponse = rawRead.content[0];
+  if (rawResponse?.type !== "text") throw new Error("Expected document response.");
+  expect(JSON.parse(rawResponse.text).payload).toMatchObject({ contentMarkdown: rawMermaid, version: 3 });
 });
