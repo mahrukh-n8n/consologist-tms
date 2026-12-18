@@ -7,6 +7,12 @@ export const MAX_DIAGRAM_NODES = 100;
 export const MAX_DIAGRAM_EDGES = 300;
 export const MAX_DIAGRAM_LABEL = 200;
 export const MAX_DIAGRAM_COORDINATE = 1_000_000;
+export const DIAGRAM_NODE_KINDS = ["start", "process", "decision", "end", "note"] as const;
+export const DIAGRAM_COLORS = ["slate", "blue", "green", "amber", "red", "purple"] as const;
+export const DIAGRAM_EDGE_TYPES = ["default", "straight", "step", "smoothstep"] as const;
+export type DiagramNodeKind = (typeof DIAGRAM_NODE_KINDS)[number];
+export type DiagramColor = (typeof DIAGRAM_COLORS)[number];
+export type DiagramEdgeType = (typeof DIAGRAM_EDGE_TYPES)[number];
 
 const id = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/);
 const coordinate = z.number().min(-MAX_DIAGRAM_COORDINATE).max(MAX_DIAGRAM_COORDINATE);
@@ -17,9 +23,17 @@ export const diagramSchema = z.strictObject({
   nodes: z.array(z.strictObject({
     id,
     position: z.strictObject({ x: coordinate, y: coordinate }),
-    data: z.strictObject({ label }),
+    data: z.strictObject({
+      label,
+      kind: z.enum(DIAGRAM_NODE_KINDS).optional(),
+      color: z.enum(DIAGRAM_COLORS).optional(),
+    }),
   })).max(MAX_DIAGRAM_NODES),
-  edges: z.array(z.strictObject({ id, source: id, target: id, label: label.optional() })).max(MAX_DIAGRAM_EDGES),
+  edges: z.array(z.strictObject({
+    id, source: id, target: id, label: label.optional(),
+    type: z.enum(DIAGRAM_EDGE_TYPES).optional(),
+    animated: z.boolean().optional(),
+  })).max(MAX_DIAGRAM_EDGES),
 }).superRefine((diagram, ctx) => {
   const nodeIds = new Set(diagram.nodes.map(node => node.id));
   if (nodeIds.size !== diagram.nodes.length) {
@@ -57,6 +71,52 @@ export function diagramCodeFromPre(element: Element): string | undefined {
 }
 
 export const DIAGRAM_FORMAT_DESCRIPTION =
-  `Embed editable diagrams using a fenced ${DIAGRAM_LANGUAGE} block containing JSON {"version":1,"nodes":[{"id":"a","position":{"x":0,"y":0},"data":{"label":"Start"}}],"edges":[]}. ` +
-  `Each edge has id, source, target and optional label. Use unique IDs (letters, numbers, underscore or hyphen, max 100 characters) and existing node IDs for endpoints. ` +
+  `Embed editable diagrams using a fenced ${DIAGRAM_LANGUAGE} block containing JSON {"version":1,"nodes":[{"id":"a","position":{"x":0,"y":0},"data":{"label":"Start","kind":"start","color":"green"}}],"edges":[]}. ` +
+  `Node data supports optional kind (${DIAGRAM_NODE_KINDS.join(", ")}) and color (${DIAGRAM_COLORS.join(", ")}). ` +
+  `Each edge has id, source, target and optional label, type (${DIAGRAM_EDGE_TYPES.join(", ")}) and animated boolean. Use unique IDs (letters, numbers, underscore or hyphen, max 100 characters) and existing node IDs for endpoints. ` +
   `Limits: ${MAX_DIAGRAMS} diagrams per document, ${MAX_DIAGRAM_NODES} nodes and ${MAX_DIAGRAM_EDGES} edges per diagram, ${MAX_DIAGRAM_LABEL} characters per label, coordinates within ±${MAX_DIAGRAM_COORDINATE}.`;
+
+/** Arrange nodes into simple layers following edge direction. Cyclic nodes are placed last. */
+export function layoutDiagram(diagram: Diagram, direction: "vertical" | "horizontal" = "vertical"): Diagram {
+  const order = new Map(diagram.nodes.map((node, index) => [node.id, index]));
+  const outgoing = new Map(diagram.nodes.map(node => [node.id, [] as string[]]));
+  const incoming = new Map(diagram.nodes.map(node => [node.id, 0]));
+  for (const edge of diagram.edges) {
+    if (edge.source === edge.target) continue;
+    outgoing.get(edge.source)?.push(edge.target);
+    incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
+  }
+  const layers = new Map(diagram.nodes.map(node => [node.id, 0]));
+  const queue = diagram.nodes.filter(node => incoming.get(node.id) === 0).map(node => node.id)
+    .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+  const processed = new Set<string>();
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (processed.has(current)) continue;
+    processed.add(current);
+    for (const target of outgoing.get(current) ?? []) {
+      layers.set(target, Math.max(layers.get(target) ?? 0, (layers.get(current) ?? 0) + 1));
+      incoming.set(target, (incoming.get(target) ?? 1) - 1);
+      if (incoming.get(target) === 0) queue.push(target);
+    }
+  }
+  const lastLayer = Math.max(0, ...layers.values());
+  for (const node of diagram.nodes) if (!processed.has(node.id)) layers.set(node.id, lastLayer + 1);
+  const groups = new Map<number, typeof diagram.nodes>();
+  for (const node of diagram.nodes) {
+    const layer = layers.get(node.id) ?? 0;
+    groups.set(layer, [...(groups.get(layer) ?? []), node]);
+  }
+  const positions = new Map<string, { x: number; y: number }>();
+  const layersSorted = [...groups.keys()].sort((a, b) => a - b);
+  layersSorted.forEach((layer, layerIndex) => {
+    const nodes = [...(groups.get(layer) ?? [])].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    nodes.forEach((node, index) => {
+      const cross = index - (nodes.length - 1) / 2;
+      positions.set(node.id, direction === "vertical"
+        ? { x: Math.round(cross * 220), y: Math.round(layerIndex * 160) }
+        : { x: Math.round(layerIndex * 260), y: Math.round(cross * 140) });
+    });
+  });
+  return { ...diagram, nodes: diagram.nodes.map(node => ({ ...node, position: positions.get(node.id) ?? node.position })) };
+}

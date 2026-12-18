@@ -34,6 +34,6 @@ export function InsertDiagram() {
   const insertCodeBlock = usePublisher(insertCodeBlock$);
   return <Button type="button" size="sm" variant="ghost" onClick={() => insertCodeBlock({
     language: DIAGRAM_LANGUAGE,
-    code: JSON.stringify({ version: 1, nodes: [{ id: "start", position: { x: 0, y: 0 }, data: { label: "Start" } }], edges: [] }),
+    code: JSON.stringify({ version: 1, nodes: [{ id: "start", position: { x: 0, y: 0 }, data: { label: "Start", kind: "start" } }], edges: [] }),
   })}><Network /> Insert diagram</Button>;
 }

@@ -133,4 +133,4 @@ Opening a document shows the full-width reader with optional Outline, Notes and 
 
 ### Document diagrams
 
-Documents → Open → Edit → Insert diagram opens an inline canvas. Add, drag, connect, label and remove nodes inside the editor, then Save to publish the entire document. Formatted, Markdown and Preview modes share the same content. The reader permits pan and zoom.
+Documents → Open → Edit → Insert diagram opens an inline canvas. The toolbar adds start/step/decision/end/note nodes, edits node type/color and connection label/line style/animation, duplicates/removes selections, tidies layers, toggles the minimap and opens full screen (Escape exits). Dragging connects nodes; Save publishes the entire document. Formatted, Markdown and Preview modes share the same content. The reader permits pan/zoom and full screen.

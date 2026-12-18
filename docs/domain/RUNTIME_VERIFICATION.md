@@ -269,4 +269,5 @@ A disposable PostgreSQL fixture exercised MCP creation by two authors, project a
 
 - Isolated Chromium component harness using the production MDXEditor, React Flow canvas and document reader: inserted a diagram, added and labeled a node, dragged it, connected nodes, switched Markdown and Formatted modes, opened the read-only reader, reopened the editor and removed a node with its connection and the diagram block. The harness used in-memory document content.
 - Document and MCP unit tests: valid and invalid diagram Markdown, size limits, unique IDs, endpoint references, passage offsets, `documents.update` validation and `documents.get` round-trip through an in-memory database fixture.
-- Authenticated browser-to-Postgres saves and live MCP transport were not exercised for diagrams.
+- Later Chromium check against the dev server with Postgres: read-only full screen opened and closed with Escape; the editor exposed all add node buttons plus Tidy, Minimap and full screen; selecting a node and adding a step created a connected node; type, color, duplicate and remove updated the canvas; full screen entered a full-viewport portal and exited via its button; saving persisted the styled JSON to Postgres.
+- Live MCP transport was not exercised for diagrams.
