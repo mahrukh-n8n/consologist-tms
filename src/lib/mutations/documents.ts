@@ -1,5 +1,6 @@
 import { attachmentAuthorNames, attachmentMetadata, presentAttachment, requireDocumentReplyTarget } from "@/lib/documents/attachment";
 import { documentText, makePassage } from "@/lib/documents/passages";
+import { documentMarkupError, repairDocumentMarkup } from "@/lib/documents/markdown";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
 import { assertProjectWrite } from "@/lib/projects/access";
@@ -8,6 +9,7 @@ import {
   attachmentSchema,
   textNoteSchema,
   createDocumentSchema,
+  repairDocumentSchema,
   setDocumentArchivedSchema,
   updateDocumentSchema,
 } from "@/lib/documents/schema";
@@ -48,6 +50,8 @@ export async function gkUpdateDocument(
     if (doc.version !== input.version) {
       throw new Error("This document changed in another window. Reload before saving.");
     }
+    const markupError = documentMarkupError(input.contentMarkdown);
+    if (markupError) throw new Error(markupError);
     const updated = await tx.projectDocument.update({
       where: { id: doc.id, version: input.version },
       data: {
@@ -70,6 +74,45 @@ export async function gkUpdateDocument(
       },
     });
     return updated;
+  });
+}
+
+export async function gkRepairDocumentMarkdown(db: Db, companyId: number, userId: number, rawInput: unknown) {
+  const input = repairDocumentSchema.parse(rawInput);
+  return db.$transaction(async (tx: Tx) => {
+    const doc = await tx.projectDocument.findFirst({
+      where: { id: input.documentId, project: { group: { companyId } } },
+      select: { id: true, version: true, title: true, contentMarkdown: true, projectId: true },
+    });
+    if (!doc) throw new Error("Document not found in this workspace.");
+    await assertProjectWrite(tx, companyId, userId, doc.projectId);
+    if (doc.version !== input.version) {
+      throw new Error("This document changed in another window. Reload before saving.");
+    }
+    const repaired = repairDocumentMarkup(doc.contentMarkdown);
+    if (!repaired.repairs) throw new Error("This document has no raw HTML or angle-bracket links to repair.");
+    const updated = await tx.projectDocument.update({
+      where: { id: doc.id, version: input.version },
+      data: {
+        contentMarkdown: repaired.markdown,
+        updatedById: userId,
+        version: { increment: 1 },
+      },
+      select: { id: true, version: true, title: true, contentMarkdown: true },
+    });
+    await tx.auditLog.create({
+      data: {
+        companyId,
+        userId,
+        tableName: "project_documents",
+        recordId: doc.id,
+        action: "UPDATE",
+        oldValues: { title: doc.title, contentLength: doc.contentMarkdown.length, version: doc.version },
+        newValues: { title: updated.title, contentLength: updated.contentMarkdown.length, version: updated.version, repairedMarkup: repaired.repairs },
+        changedFields: ["contentMarkdown"],
+      },
+    });
+    return { ...updated, repairs: repaired.repairs };
   });
 }
 

@@ -4,6 +4,7 @@ import { canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access
 import { MAX_ATTACHMENT_BYTES, type listDocumentsSchema } from "./schema";
 
 import { attachmentAuthorNames, attachmentMetadata, presentAttachment } from "./attachment";
+import { findDocumentMarkupIssues } from "./markdown";
 
 type DocumentFilters = z.infer<typeof listDocumentsSchema>;
 
@@ -61,7 +62,11 @@ export async function getDocument(db: PrismaClient, companyId: number, documentI
   });
   if (!row) return null;
   const authorName = await attachmentAuthorNames(db, row.attachments);
-  return { ...row, attachments: row.attachments.map(item => presentAttachment(item, authorName(item.createdById))) };
+  return {
+    ...row,
+    hasUnsupportedMarkup: findDocumentMarkupIssues(row.contentMarkdown).length > 0,
+    attachments: row.attachments.map(item => presentAttachment(item, authorName(item.createdById))),
+  };
 }
 
 export async function readAttachmentFile(

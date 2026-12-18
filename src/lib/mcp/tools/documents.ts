@@ -7,6 +7,7 @@ import {
   deleteDocumentSchema,
   readDocumentSchema,
   listDocumentsSchema,
+  repairDocumentSchema,
   setDocumentArchivedSchema,
   updateDocumentSchema,
 } from "@/lib/documents/schema";
@@ -17,6 +18,7 @@ import {
   gkAddDocumentAttachment,
   gkCreateDocument,
   gkDeleteDocumentAttachment,
+  gkRepairDocumentMarkdown,
   gkUpdateDocument,
   gkSetDocumentArchived,
 } from "@/lib/mutations/documents";
@@ -82,12 +84,23 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.update",
-    description: "Update a document title/content. Pass the current version for conflict detection.",
+    description: "Update a document title/content. Content must be plain markdown (no raw HTML or angle-bracket links). Pass the current version for conflict detection.",
     inputSchema: updateDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
       const doc = await gkUpdateDocument(ctx.db, ctx.companyId, ctx.userId, input as never);
+      return commitResult(doc);
+    },
+  },
+  {
+    name: "documents.repair_markup",
+    description: "Repair a document that contains raw HTML or angle-bracket links by converting them to plain markdown. Pass the current version.",
+    inputSchema: repairDocumentSchema,
+    requiredPageKey: "documents",
+    accessLevel: "WRITE",
+    async handler(ctx, input) {
+      const doc = await gkRepairDocumentMarkdown(ctx.db, ctx.companyId, ctx.userId, input);
       return commitResult(doc);
     },
   },

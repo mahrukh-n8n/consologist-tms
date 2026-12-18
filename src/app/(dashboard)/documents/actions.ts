@@ -11,6 +11,7 @@ import {
   createDocumentSchema,
   deleteAttachmentSchema,
   deleteDocumentSchema,
+  repairDocumentSchema,
   updateDocumentSchema,
 } from "@/lib/documents/schema";
 import {
@@ -18,6 +19,7 @@ import {
   gkAddDocumentAttachment,
   gkCreateDocument,
   gkDeleteDocumentAttachment,
+  gkRepairDocumentMarkdown,
   gkSetDocumentArchived,
   gkUpdateDocument,
 } from "@/lib/mutations/documents";
@@ -27,7 +29,7 @@ import { assertProjectWrite, getProjectAccess } from "@/lib/projects/access";
 
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 
-export type DocumentState = { success: boolean; error?: string; version?: number };
+export type DocumentState = { success: boolean; error?: string; version?: number; contentMarkdown?: string; repairs?: number };
 export type AttachmentState = {
   success: boolean;
   error?: string;
@@ -68,6 +70,21 @@ export async function updateDocumentAction(_prev: DocumentState, formData: FormD
     revalidatePath("/documents");
     return { success: true, version: updated.version };
   } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Save failed." }; }
+}
+
+export async function repairDocumentAction(_prev: DocumentState, formData: FormData): Promise<DocumentState> {
+  const { user, company } = await requireCompany();
+  try {
+    await requirePageWrite(user.id, company.id, "documents");
+    const parsed = repairDocumentSchema.safeParse({
+      documentId: formData.get("documentId"),
+      version: formData.get("version"),
+    });
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid document." };
+    const updated = await gkRepairDocumentMarkdown(prisma, company.id, user.id, parsed.data);
+    revalidatePath("/documents");
+    return { success: true, version: updated.version, contentMarkdown: updated.contentMarkdown, repairs: updated.repairs };
+  } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Repair failed." }; }
 }
 
 export async function setDocumentArchivedAction(documentId: number, archived: boolean): Promise<DocumentState> {

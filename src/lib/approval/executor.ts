@@ -26,7 +26,7 @@ import { assignTemplate } from "@/modules/auth-rbac/services/assignment-service"
 import { uploadWorkspaceFile } from "@/lib/files/service";
 import { markAllAsRead } from "@/lib/notifications/service";
 import { gkUpdateTaskDetails } from "@/lib/mutations/tasks";
-import { deleteDocumentWithAudit, gkAddDocumentAttachment, gkCreateDocument, gkDeleteDocumentAttachment, gkSetDocumentArchived, gkUpdateDocument } from "@/lib/mutations/documents";
+import { deleteDocumentWithAudit, gkAddDocumentAttachment, gkCreateDocument, gkDeleteDocumentAttachment, gkRepairDocumentMarkdown, gkSetDocumentArchived, gkUpdateDocument } from "@/lib/mutations/documents";
 import { archiveTaskList, deleteTaskListWithAudit, gkCreateTaskList, renameTaskList } from "@/lib/tasks/lists";
 
 type Db = PrismaClient;
@@ -203,6 +203,10 @@ async function executeDocumentUpdate(db: Db, payload: Record<string, unknown>, s
   const doc = await gkUpdateDocument(db, companyId, submitterId, payload as never);
   return { entityId: doc.id, result: doc };
 }
+async function executeDocumentRepair(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
+  const doc = await gkRepairDocumentMarkdown(db, companyId, submitterId, payload);
+  return { entityId: doc.id, result: doc };
+}
 async function executeDocumentDelete(db: Db, payload: Record<string, unknown>, submitterId: number, companyId: number) {
   const audit = await deleteDocumentWithAudit(db, { companyId, actorId: submitterId, documentId: Number(payload["documentId"]), reason: String(payload["reason"] ?? "") });
   return { entityId: null, result: { deletionAuditId: audit.id } };
@@ -359,6 +363,7 @@ const HANDLERS: Record<string, Handler> = {
   ProjectDocument: executeDocumentCreate,
   "documents.create": executeDocumentCreate,
   "documents.update": executeDocumentUpdate,
+  "documents.repair_markup": executeDocumentRepair,
   "documents.set_archived": async (db, payload, submitterId, companyId) => {
     const doc = await gkSetDocumentArchived(db, companyId, submitterId, payload);
     return { entityId: doc.id, result: doc };

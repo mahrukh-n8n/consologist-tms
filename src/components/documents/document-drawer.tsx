@@ -11,6 +11,7 @@ import {
   deleteAttachmentAction,
   markDocumentNotesSeenAction,
   refreshDocumentAction,
+  repairDocumentAction,
   updateDocumentAction,
   uploadAttachmentAction,
 } from "@/app/(dashboard)/documents/actions";
@@ -36,6 +37,7 @@ export type DocumentData = {
   projectWritable: boolean;
   title: string;
   contentMarkdown: string;
+  hasUnsupportedMarkup: boolean;
   version: number;
   attachments: DocumentAttachmentMeta[];
   currentUserId: number;
@@ -64,6 +66,7 @@ export function DocumentButton({ id, title, canManage, asTitle = false }: { id: 
         if (!doc) throw new Error("Document not found.");
         setDocument({
           id: doc.id, title: doc.title, projectName: doc.project.name, contentMarkdown: doc.contentMarkdown, version: doc.version,
+          hasUnsupportedMarkup: doc.hasUnsupportedMarkup,
           attachments: doc.attachments, projectWritable: doc.projectWritable,
           currentUserId: doc.currentUserId, notesSeenAt: doc.notesSeenAt, unreadNoteIds: doc.unreadNoteIds,
         });
@@ -100,6 +103,8 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const [title, setTitle] = useState(document.title);
   const [markdown, setMarkdown] = useState(document.contentMarkdown);
   const [version, setVersion] = useState(document.version);
+  const [markupIssues, setMarkupIssues] = useState(document.hasUnsupportedMarkup);
+  const [repairing, setRepairing] = useState(false);
   const [attachments, setAttachments] = useState(document.attachments);
   const [panel, setPanel] = useState<"Outline" | "Notes" | "Attachments" | null>(null);
   const [editing, setEditing] = useState(false);
@@ -228,9 +233,40 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
       }
       if (result.version) setVersion(result.version);
       setSaved({ title, markdown });
+      setMarkupIssues(false);
       setEditing(false);
       notify.success("Document saved", `Version ${result.version ?? version + 1}`, `doc-save-${document.id}`);
       router.refresh();
+    });
+  }
+
+  function repairMarkup() {
+    if (!canManage || repairing) return;
+    setRepairing(true);
+    const data = new FormData();
+    data.set("documentId", String(document.id));
+    data.set("version", String(version));
+    startTransition(async () => {
+      try {
+        const result = await repairDocumentAction({ success: false }, data);
+        if (!result.success) {
+          notify.error("Document not repaired", result.error ?? "Try again.", `doc-repair-${document.id}`);
+          return;
+        }
+        if (result.contentMarkdown !== undefined) {
+          setMarkdown(result.contentMarkdown);
+          setSaved(previous => ({ ...previous, markdown: result.contentMarkdown! }));
+        }
+        setVersion(result.version ?? version + 1);
+        setMarkupIssues(false);
+        setEditing(false);
+        notify.success("Document repaired", result.version ? `Version ${result.version}` : undefined, `doc-repair-${document.id}`);
+        router.refresh();
+      } catch {
+        notify.error("Document not repaired", "Check your connection and try again.", `doc-repair-${document.id}`);
+      } finally {
+        setRepairing(false);
+      }
     });
   }
 
@@ -331,6 +367,18 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
 
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
+          {markupIssues ? (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+              <span>This document contains raw HTML or angle-bracket links that the formatted editor cannot display.</span>
+              {canManage && !editing ? (
+                <Button size="sm" variant="outline" disabled={repairing || pending} onClick={repairMarkup}>
+                  {repairing ? "Repairing…" : "Repair markup"}
+                </Button>
+              ) : canManage && editing ? (
+                <span className="text-xs">Cancel edits to repair this document.</span>
+              ) : null}
+            </div>
+          ) : null}
           <div ref={editorHost} className="min-h-0 flex-1 overflow-auto">
             {editing ? <MarkdownEditor markdown={markdown} onChange={setMarkdown} minHeight={420} />
               : <DocumentReader host={reader} markdown={saved.markdown} ranges={ranges} activeIds={activeIds} onHighlight={openNotes} />}

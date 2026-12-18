@@ -31,6 +31,11 @@ export const updateDocumentSchema = z.object({
   version: z.coerce.number().int().positive(),
 });
 
+export const repairDocumentSchema = z.object({
+  documentId: z.coerce.number().int().positive(),
+  version: z.coerce.number().int().positive(),
+});
+
 export const deleteDocumentSchema = z.object({
   documentId: z.coerce.number().int().positive(),
   reason: z.string().trim().min(1).max(500),
