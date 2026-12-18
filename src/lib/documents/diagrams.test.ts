@@ -40,14 +40,17 @@ describe("document diagrams", () => {
   it("accepts node kinds/colors and edge styles while rejecting unknown style values", () => {
     const styled = {
       ...graph,
+      title: "Review flow",
+      background: "slate" as const,
       nodes: [
-        { ...graph.nodes[0]!, data: { ...graph.nodes[0]!.data, kind: "start", color: "green" } },
-        { ...graph.nodes[1]!, data: { ...graph.nodes[1]!.data, kind: "decision", color: "blue" } },
+        { ...graph.nodes[0]!, data: { ...graph.nodes[0]!.data, label: "Start\nline two", kind: "start", color: "green", align: "left", fontSize: "lg" } },
+        { ...graph.nodes[1]!, data: { ...graph.nodes[1]!.data, kind: "decision", color: "blue", align: "center", fontSize: "sm" } },
       ],
-      edges: [{ ...graph.edges[0]!, type: "smoothstep", animated: true }],
+      edges: [{ ...graph.edges[0]!, type: "smoothstep", style: "dashed", arrow: "both", color: "purple", animated: true }],
     };
     expect(parseDiagram(JSON.stringify(styled)).diagram).toEqual(styled);
     expect(parseDiagram(JSON.stringify({ ...styled, nodes: [{ ...styled.nodes[0]!, data: { ...styled.nodes[0]!.data, kind: "custom" } }], edges: [] })).error).toContain("kind");
+    expect(parseDiagram(JSON.stringify({ ...styled, background: "pattern" })).error).toContain("background");
     expect(parseDiagram(JSON.stringify({ ...styled, nodes: [styled.nodes[0]], edges: [{ ...styled.edges[0]!, type: "zigzag", target: "node" }] })).error).toBeTruthy();
   });
 

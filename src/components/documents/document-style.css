@@ -110,6 +110,19 @@
   --xy-edge-label-background-color-default: var(--card);
   --xy-connectionline-stroke-default: var(--primary);
 }
+.document-diagram .react-flow { background: transparent; }
+.document-diagram .diagram-surface { background: var(--card); transition: background-color .15s ease; }
+.document-diagram .diagram-surface[data-background="slate"] { background: #f8fafc; }
+.document-diagram .diagram-surface[data-background="blue"] { background: #eff6ff; }
+.document-diagram .diagram-surface[data-background="green"] { background: #f0fdf4; }
+.document-diagram .diagram-surface[data-background="amber"] { background: #fffbeb; }
+.document-diagram .diagram-surface[data-background="red"] { background: #fef2f2; }
+.document-diagram .diagram-surface[data-background="purple"] { background: #f5f3ff; }
+.document-diagram .diagram-surface[data-background="pink"] { background: #fdf2f8; }
+.document-diagram .diagram-surface[data-background="teal"] { background: #f0fdfa; }
+.document-diagram .diagram-surface[data-background="orange"] { background: #fff7ed; }
+.document-diagram .diagram-surface[data-background="gray"] { background: #f3f4f6; }
+.document-diagram .diagram-title { white-space: pre-wrap; overflow-wrap: anywhere; }
 .document-diagram .react-flow__node { white-space: pre-wrap; overflow-wrap: anywhere; }
 .document-diagram .react-flow__node.selected { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 10px; }
 .document-diagram .diagram-node {
@@ -121,6 +134,7 @@
   max-width: 240px;
   font-family: var(--font-body), sans-serif;
 }
+.document-diagram .diagram-node-label { white-space: pre-wrap; }
 .document-diagram .diagram-node-shape {
   width: 100%;
   padding: 10px 16px;
@@ -156,6 +170,58 @@
 .document-diagram .diagram-node[data-color="amber"] { --diagram-bg: #fef3c7; --diagram-border: #fbbf24; --diagram-fg: #78350f; }
 .document-diagram .diagram-node[data-color="red"] { --diagram-bg: #fee2e2; --diagram-border: #f87171; --diagram-fg: #7f1d1d; }
 .document-diagram .diagram-node[data-color="purple"] { --diagram-bg: #ede9fe; --diagram-border: #a78bfa; --diagram-fg: #4c1d95; }
+.document-diagram .diagram-node[data-color="pink"] { --diagram-bg: #fce7f3; --diagram-border: #f472b6; --diagram-fg: #831843; }
+.document-diagram .diagram-node[data-color="teal"] { --diagram-bg: #ccfbf1; --diagram-border: #2dd4bf; --diagram-fg: #134e4a; }
+.document-diagram .diagram-node[data-color="orange"] { --diagram-bg: #ffedd5; --diagram-border: #fb923c; --diagram-fg: #7c2d12; }
+.document-diagram .diagram-node[data-color="gray"] { --diagram-bg: #f3f4f6; --diagram-border: #9ca3af; --diagram-fg: #111827; }
+.document-diagram .diagram-node[data-align="left"] .diagram-node-shape { text-align: left; }
+.document-diagram .diagram-node[data-align="right"] .diagram-node-shape { text-align: right; }
+.document-diagram .diagram-node[data-size="sm"] .diagram-node-shape { font-size: 11px; }
+.document-diagram .diagram-node[data-size="lg"] .diagram-node-shape { font-size: 16px; padding: 12px 18px; }
+.document-diagram .diagram-node[data-kind="data"] .diagram-node-shape {
+  padding: 12px 28px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
+  box-shadow: inset 0 0 0 2px var(--diagram-border);
+}
+.document-diagram .diagram-node[data-kind="database"] .diagram-node-shape {
+  border-radius: 50% / 18%;
+  padding: 18px 22px;
+}
+.document-diagram .diagram-node[data-kind="circle"] { min-width: 120px; max-width: 160px; }
+.document-diagram .diagram-node[data-kind="circle"] .diagram-node-shape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-radius: 50%;
+  padding: 20px;
+}
+.document-diagram .diagram-node[data-kind="hexagon"] { min-width: 180px; }
+.document-diagram .diagram-node[data-kind="hexagon"] .diagram-node-shape {
+  padding: 12px 30px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  box-shadow: inset 0 0 0 2px var(--diagram-border);
+}
+.document-diagram .diagram-node[data-kind="subroutine"] .diagram-node-shape {
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-left-style: double;
+  border-right-style: double;
+  padding: 10px 22px;
+}
+.document-diagram .diagram-node[data-kind="text"] { min-width: 60px; max-width: 260px; }
+.document-diagram .diagram-node[data-kind="text"] .diagram-node-shape {
+  padding: 4px 8px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--foreground);
+}
+.document-diagram .diagram-node[data-kind="text"] .diagram-node-label { white-space: pre-wrap; }
 .document-diagram .diagram-handle {
   width: 10px !important;
   height: 10px !important;
@@ -167,3 +233,17 @@
 .document-diagram .diagram-node:hover .diagram-handle { opacity: 1; }
 .document-diagram .react-flow__controls { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(15, 23, 42, .15); }
 .document-diagram .react-flow__minimap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+
+/* Diagram connection colors and selected edge emphasis */
+.document-diagram .react-flow__edge.diagram-edge .react-flow__edge-path { stroke-width: 2; }
+.document-diagram .react-flow__edge.diagram-edge-slate .react-flow__edge-path { stroke: #64748b; }
+.document-diagram .react-flow__edge.diagram-edge-blue .react-flow__edge-path { stroke: #2563eb; }
+.document-diagram .react-flow__edge.diagram-edge-green .react-flow__edge-path { stroke: #16a34a; }
+.document-diagram .react-flow__edge.diagram-edge-amber .react-flow__edge-path { stroke: #d97706; }
+.document-diagram .react-flow__edge.diagram-edge-red .react-flow__edge-path { stroke: #dc2626; }
+.document-diagram .react-flow__edge.diagram-edge-purple .react-flow__edge-path { stroke: #7c3aed; }
+.document-diagram .react-flow__edge.diagram-edge-pink .react-flow__edge-path { stroke: #db2777; }
+.document-diagram .react-flow__edge.diagram-edge-teal .react-flow__edge-path { stroke: #0d9488; }
+.document-diagram .react-flow__edge.diagram-edge-orange .react-flow__edge-path { stroke: #ea580c; }
+.document-diagram .react-flow__edge.diagram-edge-gray .react-flow__edge-path { stroke: #4b5563; }
+.document-diagram .react-flow__edge.diagram-edge.selected .react-flow__edge-path { stroke: var(--primary); stroke-width: 3px; }
