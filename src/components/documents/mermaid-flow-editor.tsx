@@ -360,7 +360,13 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
     setExporting(true);
     try {
       const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(canvasRef.current, { cacheBust: true, pixelRatio: 2, backgroundColor: "#ffffff" });
+      const dataUrl = await toPng(canvasRef.current, {
+        cacheBust: true, pixelRatio: 2, backgroundColor: "#ffffff",
+        filter: node => !(node instanceof Element) || !(
+          node.classList.contains("react-flow__controls") || node.classList.contains("react-flow__minimap") ||
+          node.classList.contains("react-flow__attribution") || node.classList.contains("react-flow__panel")
+        ),
+      });
       const link = document.createElement("a");
       link.download = "mermaid-diagram.png";
       link.href = dataUrl;

@@ -261,7 +261,7 @@
 .document-diagram .react-flow__edge.diagram-edge-teal .react-flow__edge-path { stroke: #0d9488; }
 .document-diagram .react-flow__edge.diagram-edge-orange .react-flow__edge-path { stroke: #ea580c; }
 .document-diagram .react-flow__edge.diagram-edge-gray .react-flow__edge-path { stroke: #4b5563; }
-.document-diagram .react-flow__edge.diagram-edge.selected .react-flow__edge-path { stroke: var(--primary); stroke-width: 3px; }
+.document-diagram .react-flow__edge.diagram-edge.selected .react-flow__edge-path { stroke: var(--primary) !important; stroke-width: 3px !important; }
 
 /* Mermaid editor themes */
 .mermaid-flow-editor[data-theme="neutral"] .diagram-surface, .mermaid-flow-view[data-theme="neutral"] .diagram-surface { background: #f5f5f5; }

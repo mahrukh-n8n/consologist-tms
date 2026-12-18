@@ -50,12 +50,19 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
       const color = edge.stroke ?? EDGE_COLORS[edge.color ?? "slate"] ?? EDGE_COLORS.slate!;
       const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 };
       const dash = edge.style === "dashed" ? "8 5" : edge.style === "dotted" ? "2 4" : undefined;
+      const dark = state.theme === "dark";
       return {
         ...edge,
         selected: oldEdges.get(edge.id)?.selected,
         type: edge.type ?? "smoothstep",
         className: `diagram-edge diagram-edge-${edge.color ?? "slate"}`,
-        style: { ...(dash ? { strokeDasharray: dash } : {}), ...(edge.stroke ? { stroke: edge.stroke } : {}) },
+        // Inline stroke/fill keep exported PNG edges visible: html-to-image does not
+        // reliably resolve SVG path paint supplied through CSS custom properties.
+        style: { stroke: color, strokeWidth: 2, fill: "none", ...(dash ? { strokeDasharray: dash } : {}) },
+        labelStyle: { fill: dark ? "#f1f5f9" : "#0f172a", fontSize: "11px", fontWeight: 700 },
+        labelBgStyle: { fill: dark ? "#1e293b" : "#ffffff", fillOpacity: 0.92 },
+        labelBgPadding: [4, 2] as [number, number],
+        labelBgBorderRadius: 4,
         markerStart: arrow === "start" || arrow === "both" ? marker : undefined,
         markerEnd: arrow === "end" || arrow === "both" ? marker : undefined,
       };
