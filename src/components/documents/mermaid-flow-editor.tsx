@@ -65,6 +65,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import MermaidPreview from "./mermaid-preview";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -76,6 +77,7 @@ import {
   distributeMermaidNodes,
   mermaidDirection,
   relayoutMermaidFlow,
+  prefersMermaidSource,
   sourceToMermaidFlow,
   withMermaidDirection,
   type MermaidDirection,
@@ -314,6 +316,7 @@ export default function MermaidFlowEditor({
   const flowId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [flow, setFlow] = useState(() => mermaidFlowToReactFlow(state));
   const [expanded, setExpanded] = useState(false);
+  const [preview, setPreview] = useState(() => prefersMermaidSource(state));
   const [parseError, setParseError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
@@ -731,7 +734,8 @@ export default function MermaidFlowEditor({
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     event.stopPropagation();
-    if (event.key !== "Delete" && event.key !== "Backspace") return;
+    if (preview || (event.key !== "Delete" && event.key !== "Backspace"))
+      return;
     if (
       (event.target as HTMLElement).closest(
         "input, textarea, [contenteditable='true']",
@@ -780,6 +784,14 @@ export default function MermaidFlowEditor({
           <Code2 />
           <span>Code</span>
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setPreview(!preview)}
+        >
+          {preview ? "Edit canvas" : "Mermaid preview"}
+        </Button>
         <Menu label={`Theme: ${THEME_LABELS[theme]}`} ariaLabel="Diagram theme">
           {(close) =>
             MERMAID_THEMES.map((option) => (
@@ -823,57 +835,66 @@ export default function MermaidFlowEditor({
             ))
           }
         </Menu>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={autoLayout}
-          title="Lay out diagram automatically"
-          aria-label="Auto layout"
-        >
-          <LayoutGrid />
-          Auto layout
-        </Button>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              void instance.current?.zoomTo(1);
-            }}
-            title="Zoom 1:1"
-            aria-label="Zoom 1:1"
-          >
-            1:1
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
-            }}
-            title="Fit diagram"
-            aria-label="Fit diagram"
-          >
-            <ArrowDown className="rotate-45" />
-            Fit
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={exporting}
-            onClick={() => void exportPng()}
-          >
-            <FileDown />
-            {exporting ? "Exporting…" : "Export PNG"}
-          </Button>
-          {fullScreenButton}
-        </div>
+        {preview ? (
+          <div className="ml-auto">{fullScreenButton}</div>
+        ) : (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={autoLayout}
+              title="Lay out diagram automatically"
+              aria-label="Auto layout"
+            >
+              <LayoutGrid />
+              Auto layout
+            </Button>
+            <div className="ml-auto flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void instance.current?.zoomTo(1);
+                }}
+                title="Zoom 1:1"
+                aria-label="Zoom 1:1"
+              >
+                1:1
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
+                }}
+                title="Fit diagram"
+                aria-label="Fit diagram"
+              >
+                <ArrowDown className="rotate-45" />
+                Fit
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={exporting}
+                onClick={() => void exportPng()}
+              >
+                <FileDown />
+                {exporting ? "Exporting…" : "Export PNG"}
+              </Button>
+              {fullScreenButton}
+            </div>
+          </>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-2 pb-2">
+      <div
+        hidden={preview}
+        className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-2 pb-2"
+      >
         <div
           className="flex flex-wrap items-center gap-0.5"
           role="group"
@@ -1450,51 +1471,55 @@ export default function MermaidFlowEditor({
           data-background="default"
           aria-label="Mermaid diagram canvas"
         >
-          <ReactFlow<MermaidCanvasNode, Edge>
-            id={flowId}
-            nodes={flow.nodes}
-            edges={flow.edges}
-            nodeTypes={mermaidNodeTypes}
-            edgeTypes={mermaidEdgeTypes}
-            onInit={(value) => {
-              instance.current = value;
-            }}
-            onNodesChange={changeNodes}
-            onEdgesChange={changeEdges}
-            onConnect={connect}
-            onNodeDoubleClick={(_, node) => {
-              setFlow((current) => ({
-                ...current,
-                nodes: current.nodes.map((item) => ({
-                  ...item,
-                  selected: item.id === node.id,
-                })),
-                edges: current.edges.map((item) => ({
-                  ...item,
-                  selected: false,
-                })),
-              }));
-              requestAnimationFrame(() => labelRef.current?.focus());
-            }}
-            nodesDraggable
-            nodesConnectable
-            elementsSelectable
-            nodeExtent={[
-              [-1000000, -1000000],
-              [1000000, 1000000],
-            ]}
-            deleteKeyCode={null}
-            fitView
-            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-            panOnScroll={false}
-            zoomOnScroll={false}
-            minZoom={0.1}
-            maxZoom={4}
-          >
-            <Background />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-          {!state.nodes.length && (
+          {preview ? (
+            <MermaidPreview flow={state} />
+          ) : (
+            <ReactFlow<MermaidCanvasNode, Edge>
+              id={flowId}
+              nodes={flow.nodes}
+              edges={flow.edges}
+              nodeTypes={mermaidNodeTypes}
+              edgeTypes={mermaidEdgeTypes}
+              onInit={(value) => {
+                instance.current = value;
+              }}
+              onNodesChange={changeNodes}
+              onEdgesChange={changeEdges}
+              onConnect={connect}
+              onNodeDoubleClick={(_, node) => {
+                setFlow((current) => ({
+                  ...current,
+                  nodes: current.nodes.map((item) => ({
+                    ...item,
+                    selected: item.id === node.id,
+                  })),
+                  edges: current.edges.map((item) => ({
+                    ...item,
+                    selected: false,
+                  })),
+                }));
+                requestAnimationFrame(() => labelRef.current?.focus());
+              }}
+              nodesDraggable
+              nodesConnectable
+              elementsSelectable
+              nodeExtent={[
+                [-1000000, -1000000],
+                [1000000, 1000000],
+              ]}
+              deleteKeyCode={null}
+              fitView
+              fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+              panOnScroll={false}
+              zoomOnScroll={false}
+              minZoom={0.1}
+              maxZoom={4}
+            >
+              <Background />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          )}
+          {!preview && !state.nodes.length && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
               Paste Mermaid flowchart code to render the canvas.
             </div>

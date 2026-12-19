@@ -12,9 +12,11 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import MermaidPreview from "./mermaid-preview";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
+  prefersMermaidSource,
   mermaidDiagramKey,
   type MermaidFlow,
 } from "@/lib/documents/mermaid-flow";
@@ -283,6 +285,9 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
     notesContext?.selectedAnchor?.diagramKey === diagramKey
       ? notesContext.selectedAnchor
       : null;
+  const [sourceMode, setSourceMode] = useState(
+    () => prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
+  );
   const view = useMemo(() => {
     const base = mermaidFlowToReactFlow(flow);
     if (!diagramNotes.length && !selectedAnchor) return base;
@@ -385,92 +390,111 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
       )}
       data-document-diagram="true"
     >
-      <div
-        className={cn(
-          "diagram-surface relative w-full",
-          expanded ? "min-h-0 flex-1" : "h-[360px]",
-        )}
-        data-background="default"
-        aria-label="Mermaid diagram"
-      >
-        <div className="absolute right-2 top-2 z-30 flex gap-2">
-          {expanded && notesContext && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setNotesVisible((value) => !value)}
-              aria-pressed={notesVisible}
-              aria-label={
-                notesVisible ? "Hide diagram notes" : "Show diagram notes"
-              }
-            >
-              <MessageSquare />
-              <span>{notesVisible ? "Hide notes" : "Show notes"}</span>
-            </Button>
-          )}
+      <div className="flex flex-wrap justify-end gap-2 border-b border-border p-2">
+        {flow.source.trim() && (
           <Button
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setExpanded((value) => !value)}
-            aria-label={expanded ? "Exit full screen" : "Full screen diagram"}
+            onClick={() => setSourceMode(!sourceMode)}
           >
-            {expanded ? <Minimize2 /> : <Maximize2 />}
-            <span>{expanded ? "Exit full screen" : "Full screen"}</span>
+            {sourceMode
+              ? notesContext
+                ? "Notes & canvas"
+                : "Canvas"
+              : "Mermaid preview"}
           </Button>
-        </div>
-        <ReactFlow<MermaidCanvasNode, Edge>
-          nodes={view.nodes}
-          edges={view.edges}
-          nodeTypes={mermaidNodeTypes}
-          edgeTypes={mermaidEdgeTypes}
-          onInit={(value) => {
-            instance.current = value;
-          }}
-          onNodeClick={(_, node) => {
-            if (!notesContext) return;
-            const label = String(
-              (node.data as { label?: string }).label ?? node.id,
-            );
-            selectEntity(
-              node.type === "diagramGroup" ? "group" : "node",
-              node.id,
-              label,
-            );
-          }}
-          onEdgeClick={(_, edge) =>
-            selectEntity(
-              "edge",
-              edge.id,
-              edge.label
-                ? String(edge.label)
-                : `${edge.source} → ${edge.target}`,
-            )
-          }
-          nodesDraggable={false}
-          nodesConnectable={false}
-          nodesFocusable={false}
-          edgesFocusable={false}
-          elementsSelectable={false}
-          onNodesChange={() => {}}
-          onEdgesChange={() => {}}
-          fitView
-          fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-          panOnScroll={false}
-          zoomOnScroll={false}
-          minZoom={0.1}
-          maxZoom={4}
+        )}
+        {!sourceMode && expanded && notesContext && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setNotesVisible((value) => !value)}
+            aria-pressed={notesVisible}
+            aria-label={
+              notesVisible ? "Hide diagram notes" : "Show diagram notes"
+            }
+          >
+            <MessageSquare />
+            <span>{notesVisible ? "Hide notes" : "Show notes"}</span>
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setExpanded((value) => !value)}
+          aria-label={expanded ? "Exit full screen" : "Full screen diagram"}
         >
-          <Background />
-          <Controls showInteractive={false} />
-        </ReactFlow>
-        {!flow.nodes.length && (
+          {expanded ? <Minimize2 /> : <Maximize2 />}
+          <span>{expanded ? "Exit full screen" : "Full screen"}</span>
+        </Button>
+      </div>
+      <div
+        className={cn(
+          "diagram-surface relative w-full",
+          expanded ? "min-h-0 flex-1" : "h-[clamp(320px,55dvh,620px)]",
+        )}
+        data-background="default"
+        aria-label="Mermaid diagram"
+      >
+        {sourceMode ? (
+          <MermaidPreview flow={flow} />
+        ) : (
+          <ReactFlow<MermaidCanvasNode, Edge>
+            nodes={view.nodes}
+            edges={view.edges}
+            nodeTypes={mermaidNodeTypes}
+            edgeTypes={mermaidEdgeTypes}
+            onInit={(value) => {
+              instance.current = value;
+            }}
+            onNodeClick={(_, node) => {
+              if (!notesContext) return;
+              const label = String(
+                (node.data as { label?: string }).label ?? node.id,
+              );
+              selectEntity(
+                node.type === "diagramGroup" ? "group" : "node",
+                node.id,
+                label,
+              );
+            }}
+            onEdgeClick={(_, edge) =>
+              selectEntity(
+                "edge",
+                edge.id,
+                edge.label
+                  ? String(edge.label)
+                  : `${edge.source} → ${edge.target}`,
+              )
+            }
+            nodesDraggable={false}
+            nodesConnectable={false}
+            nodesFocusable={false}
+            edgesFocusable={false}
+            elementsSelectable={false}
+            onNodesChange={() => {}}
+            onEdgesChange={() => {}}
+            fitView
+            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+            panOnScroll={false}
+            zoomOnScroll={false}
+            minZoom={0.1}
+            maxZoom={4}
+          >
+            <Background />
+            <Controls showInteractive={false} />
+          </ReactFlow>
+        )}
+        {!sourceMode && !flow.nodes.length && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
             Empty diagram
           </div>
         )}
-        {expanded &&
+        {!sourceMode &&
+          expanded &&
           notesVisible &&
           notesContext &&
           (diagramNotes.length > 0 || selectedAnchor) && (

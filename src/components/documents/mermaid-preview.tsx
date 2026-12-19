@@ -1,0 +1,141 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  Controls,
+  ReactFlow,
+  useReactFlow,
+  useViewportStore,
+} from "@xyflow/react";
+import {
+  MAX_MERMAID_SOURCE,
+  type MermaidFlow,
+} from "@/lib/documents/mermaid-flow";
+
+// Mermaid configuration is global. Keep initialization and rendering together
+// even when one document contains diagrams with different themes.
+let queue = Promise.resolve();
+let sequence = 0;
+const fit = { padding: 0.12, maxZoom: 1 };
+
+function FitOnResize() {
+  const { fitView } = useReactFlow();
+  const width = useViewportStore((s) => s.width);
+  const height = useViewportStore((s) => s.height);
+  useEffect(() => {
+    if (width && height) void fitView(fit);
+  }, [width, height, fitView]);
+  return null;
+}
+
+type Diagram = { url: string; width: number; height: number };
+const nodeTypes = {
+  chart: ({ data }: { data: Diagram }) => (
+    // Isolate SVG styles and IDs from document prose and other diagrams.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      draggable={false}
+      src={data.url}
+      width={data.width}
+      height={data.height}
+      alt="Mermaid flowchart"
+    />
+  ),
+};
+
+export default function MermaidPreview({ flow }: { flow: MermaidFlow }) {
+  const { source, theme = "default" } = flow;
+  const [result, setResult] = useState<Diagram | string>();
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      queue = queue
+        .then(async () => {
+          if (cancelled) return;
+          const { default: mermaid } = await import("mermaid");
+          if (cancelled) return;
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            suppressErrorRendering: true,
+            theme,
+            maxTextSize: MAX_MERMAID_SOURCE,
+          });
+          const host = document.createElement("div");
+          host.style.cssText =
+            "position:fixed;inset:0;visibility:hidden;pointer-events:none";
+          document.body.append(host);
+          try {
+            const { svg } = await mermaid.render(
+              `tmsMermaid${++sequence}`,
+              source,
+              host,
+            );
+            // Mermaid returns HTML-compatible SVG (e.g. <br> in multiline labels).
+            // Serialize it as XML before handing it to the SVG image decoder.
+            const root = new DOMParser()
+              .parseFromString(svg, "text/html")
+              .querySelector("svg");
+            if (!(root instanceof SVGSVGElement))
+              throw new Error("Invalid SVG");
+            const { width, height } = root.viewBox.baseVal;
+            if (!(width > 0 && height > 0))
+              throw new Error("Missing diagram bounds");
+            if (!cancelled)
+              setResult({
+                width,
+                height,
+                url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(root))}`,
+              });
+          } finally {
+            host.remove();
+          }
+        })
+        .catch(() => {
+          if (!cancelled)
+            setResult(
+              "Mermaid could not render this source. Check the syntax or switch to the canvas.",
+            );
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [source, theme]);
+  if (!result || typeof result === "string")
+    return (
+      <div className="p-4 text-sm" role={result ? "alert" : "status"}>
+        {result || "Rendering Mermaid…"}
+      </div>
+    );
+  return (
+    <ReactFlow
+      key={result.url}
+      style={{ background: theme === "dark" ? "#1f2020" : "white" }}
+      nodes={[
+        {
+          id: "preview",
+          type: "chart",
+          position: { x: 0, y: 0 },
+          width: result.width,
+          height: result.height,
+          data: result,
+        },
+      ]}
+      nodeTypes={nodeTypes}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      nodesFocusable={false}
+      elementsSelectable={false}
+      zoomOnScroll={false}
+      minZoom={0.001}
+      maxZoom={4}
+      fitView
+      fitViewOptions={fit}
+    >
+      <FitOnResize />
+      <Controls showInteractive={false} fitViewOptions={fit} />
+    </ReactFlow>
+  );
+}

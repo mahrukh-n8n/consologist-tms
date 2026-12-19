@@ -4,6 +4,7 @@ import {
   alignMermaidNodes,
   distributeMermaidNodes,
   mermaidDirection,
+  prefersMermaidSource,
   mermaidFlowError,
   parseMermaidFlow,
   parseMermaidFlowDocument,
@@ -24,6 +25,16 @@ const sample = `flowchart TD
   style A fill:#dcfce7`;
 
 describe("Mermaid flowchart conversion", () => {
+  it("previews source unless stored canvas edits would disappear", () => {
+    const flow = sourceToMermaidFlow(sample).state!;
+    const stored = parseMermaidFlowDocument(JSON.stringify(flow)).state!;
+    expect(prefersMermaidSource({ ...stored, theme: "dark" })).toBe(true);
+    expect(prefersMermaidSource({ ...stored, edges: [] })).toBe(false);
+    stored.nodes[0]!.position.x += 25;
+    expect(prefersMermaidSource(stored)).toBe(false);
+    expect(prefersMermaidSource({ ...flow, source: "" })).toBe(false);
+  });
+
   it("uses orthogonal Mermaid arrows and upgrades legacy edge defaults", () => {
     const built = sourceToMermaidFlow("flowchart TD\n  A[Start] --> B[Done]");
     if (!built.state) throw new Error(built.error);

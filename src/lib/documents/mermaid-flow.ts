@@ -1789,6 +1789,25 @@ export function parseMermaidFlow(source: string):
   return { nodes: positionedNodes, edges, groups: [], direction };
 }
 
+// Canvas edits are stored separately and may not exist in the source.
+export function prefersMermaidSource(flow: MermaidFlow): boolean {
+  if (!flow.source.trim()) return false;
+  const generated = sourceToMermaidFlow(flow.source).state;
+  if (!generated) return false;
+  // Normalize property order and omitted optional values through the storage schema.
+  const canonical = mermaidFlowSchema.safeParse(generated);
+  const stored = mermaidFlowSchema.safeParse(flow);
+  return (
+    canonical.success &&
+    stored.success &&
+    (["nodes", "edges", "groups"] as const).every(
+      (field) =>
+        JSON.stringify(canonical.data[field]) ===
+        JSON.stringify(stored.data[field]),
+    )
+  );
+}
+
 export function sourceToMermaidFlow(
   source: string,
   previous?: MermaidFlow,
