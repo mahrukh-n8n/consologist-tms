@@ -147,6 +147,11 @@ export const MERMAID_FLOW_FORMAT_DESCRIPTION =
   `Edges include id, source, target and optional label, type (${DIAGRAM_EDGE_TYPES.join(", ")}), style (${DIAGRAM_EDGE_STYLES.join(", ")}), arrow (${DIAGRAM_ARROWS.join(", ")}) and color. ` +
   `Limits: ${MAX_DIAGRAM_NODES} nodes, ${MAX_DIAGRAM_EDGES} edges, ${MAX_MERMAID_SOURCE} source characters and ${MAX_DIAGRAM_LABEL}-character labels.`;
 
+function normalizeLegacyEdgeTypes(state: MermaidFlow): MermaidFlow {
+  if (!state.edges.length || !state.edges.every(edge => edge.type === "smoothstep")) return state;
+  return { ...state, edges: state.edges.map(edge => ({ ...edge, type: "default" })) };
+}
+
 export function parseMermaidFlowDocument(code: string): { state: MermaidFlow; error?: never } | { state?: never; error: string } {
   let value: unknown;
   try { value = JSON.parse(code); }
@@ -156,9 +161,9 @@ export function parseMermaidFlowDocument(code: string): { state: MermaidFlow; er
     const state = parsed.data;
     if (!state.groups?.length && /^\s*subgraph\b/mi.test(state.source)) {
       const upgraded = sourceToMermaidFlow(state.source, state);
-      if (upgraded.state) return { state: upgraded.state };
+      if (upgraded.state) return { state: normalizeLegacyEdgeTypes(upgraded.state) };
     }
-    return { state };
+    return { state: normalizeLegacyEdgeTypes(state) };
   }
   const issue = parsed.error.issues[0]!;
   return { error: `${issue.path.join(".") || "Diagram"}: ${issue.message}` };
@@ -345,7 +350,7 @@ function parseLink(text: string, start: number): {
   const arrow: DiagramArrow = startArrow && endToken ? "both" : startArrow ? "start" : endToken ? "end" : "none";
   return {
     label: labelText !== undefined ? decodeMermaidLabel(labelText) : undefined,
-    type: "smoothstep", style, arrow, next: pos + length,
+    type: "default", style, arrow, next: pos + length,
   };
 }
 

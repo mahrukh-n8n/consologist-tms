@@ -33,12 +33,14 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
     <div className="diagram-node" data-kind={kind} data-color={color} data-themed={themed ? "true" : undefined}
       data-align={data.align ?? "center"} data-size={data.fontSize ?? "md"}
       data-locked={data.locked ? "true" : undefined} style={style}>
-      <Handle type="target" position={Position.Top} className="diagram-handle" />
+      <Handle id="top" type="target" position={Position.Top} className="diagram-handle" />
+      <Handle id="left" type="target" position={Position.Left} className="diagram-handle" />
       <div className="diagram-node-shape">
         <span className="diagram-node-label">{data.label || "Untitled"}</span>
       </div>
       {data.locked ? <span className="diagram-node-lock" aria-label="Locked"><Lock /></span> : null}
-      <Handle type="source" position={Position.Bottom} className="diagram-handle" />
+      <Handle id="bottom" type="source" position={Position.Bottom} className="diagram-handle" />
+      <Handle id="right" type="source" position={Position.Right} className="diagram-handle" />
     </div>
   );
 }
@@ -62,13 +64,13 @@ export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
 
 export const mermaidNodeTypes = { diagram: MermaidNode, diagramGroup: MermaidGroupNode };
 
-function groupSourceHandle(direction: MermaidDirection) {
+function sourceHandle(direction: MermaidDirection) {
   if (direction === "LR") return "right";
   if (direction === "RL") return "left";
   if (direction === "BT") return "top";
   return "bottom";
 }
-function groupTargetHandle(direction: MermaidDirection) {
+function targetHandle(direction: MermaidDirection) {
   if (direction === "LR") return "left";
   if (direction === "RL") return "right";
   if (direction === "BT") return "bottom";
@@ -80,7 +82,10 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
   const oldEdges = new Map(previous?.edges.map(edge => [edge.id, edge]));
   const direction = mermaidDirection(state.source);
   const groups = state.groups ?? [];
-  const groupIds = new Set(groups.map(group => group.id));
+  const groupById = new Map(groups.map(group => [group.id, group]));
+  const nodeGroup = new Map<string, string>();
+  for (const group of groups) for (const id of group.nodeIds) if (!nodeGroup.has(id)) nodeGroup.set(id, group.id);
+  const scopeOf = (id: string) => groupById.has(id) ? (groupById.get(id)!.parentId ?? null) : (nodeGroup.get(id) ?? null);
   const groupNodes: MermaidGroupNode[] = groups.map(group => ({
     id: group.id,
     type: "diagramGroup",
@@ -114,15 +119,15 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
     edges: state.edges.map<MermaidFlowEdge>(edge => {
       const arrow = edge.arrow ?? "end";
       const color = edge.stroke ?? EDGE_COLORS[edge.color ?? "slate"] ?? EDGE_COLORS.slate!;
-      const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 };
+      const marker = { type: MarkerType.ArrowClosed, color, width: 12, height: 12 };
       const dash = edge.style === "dashed" ? "8 5" : edge.style === "dotted" ? "2 4" : undefined;
       const dark = state.theme === "dark";
-      const sourceIsGroup = groupIds.has(edge.source);
-      const targetIsGroup = groupIds.has(edge.target);
+      const sourceScope = scopeOf(edge.source);
+      const edgeDirection = (sourceScope === scopeOf(edge.target) && sourceScope ? groupById.get(sourceScope)?.direction : undefined) ?? direction;
       return {
         ...edge,
         selected: oldEdges.get(edge.id)?.selected,
-        type: edge.type ?? "smoothstep",
+        type: edge.type ?? "default",
         className: `diagram-edge diagram-edge-${edge.color ?? "slate"}`,
         // Inline stroke/fill keep exported PNG edges visible: html-to-image does not
         // reliably resolve SVG path paint supplied through CSS custom properties.
@@ -131,8 +136,8 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
         labelBgStyle: { fill: dark ? "#1e293b" : "#ffffff", fillOpacity: 0.92 },
         labelBgPadding: [4, 2] as [number, number],
         labelBgBorderRadius: 4,
-        ...(sourceIsGroup ? { sourceHandle: groupSourceHandle(direction) } : {}),
-        ...(targetIsGroup ? { targetHandle: groupTargetHandle(direction) } : {}),
+        sourceHandle: sourceHandle(edgeDirection),
+        targetHandle: targetHandle(edgeDirection),
         markerStart: arrow === "start" || arrow === "both" ? marker : undefined,
         markerEnd: arrow === "end" || arrow === "both" ? marker : undefined,
       };

@@ -273,10 +273,11 @@
   height: 10px !important;
   background: var(--primary) !important;
   border: 2px solid var(--card) !important;
-  opacity: .65;
+  opacity: 0;
 }
 .document-diagram .react-flow__node.selected .diagram-handle,
 .document-diagram .diagram-node:hover .diagram-handle { opacity: 1; }
+.document-diagram.mermaid-flow-view .diagram-handle { opacity: 0 !important; }
 .document-diagram .react-flow__controls { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(15, 23, 42, .15); }
 .document-diagram .react-flow__minimap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 

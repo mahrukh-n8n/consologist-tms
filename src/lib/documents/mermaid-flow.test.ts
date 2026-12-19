@@ -15,6 +15,16 @@ const sample = `flowchart TD
   style A fill:#dcfce7`;
 
 describe("Mermaid flowchart conversion", () => {
+  it("uses curved Mermaid arrows and upgrades legacy smooth-step defaults", () => {
+    const built = sourceToMermaidFlow("flowchart TD\n  A[Start] --> B[Done]");
+    if (!built.state) throw new Error(built.error);
+    expect(built.state.edges[0]?.type).toBe("default");
+    const legacy = { ...built.state, edges: built.state.edges.map(edge => ({ ...edge, type: "smoothstep" as const })) };
+    expect(parseMermaidFlowDocument(JSON.stringify(legacy)).state?.edges[0]?.type).toBe("default");
+    const custom = { ...built.state, edges: [{ ...built.state.edges[0]!, type: "straight" as const }] };
+    expect(parseMermaidFlowDocument(JSON.stringify(custom)).state?.edges[0]?.type).toBe("straight");
+  });
+
   it("parses common nodes, shapes, chained edges, labels and edge styles into positioned React Flow data", () => {
     const parsed = parseMermaidFlow(sample);
     if ("error" in parsed) throw new Error(parsed.error);

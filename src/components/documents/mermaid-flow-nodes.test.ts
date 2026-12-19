@@ -19,6 +19,7 @@ describe("mermaidFlowToReactFlow", () => {
     K1["Used"] --- K2["Backup"]
   end
   subgraph P1["01 · Setup"]
+    direction LR
     A1["Brief"] --> A2["Check"]
   end
   KEY --- P1`);
@@ -30,6 +31,8 @@ describe("mermaidFlowToReactFlow", () => {
     expect(view.nodes.filter(node => node.type === "diagram")).toHaveLength(4);
     const groupEdge = view.edges.find(edge => edge.source === "KEY" && edge.target === "P1");
     expect(groupEdge).toMatchObject({ sourceHandle: "bottom", targetHandle: "top" });
+    const nodeEdge = view.edges.find(edge => edge.source === "A1" && edge.target === "A2");
+    expect(nodeEdge).toMatchObject({ type: "default", sourceHandle: "right", targetHandle: "left" });
   });
 
   it("uses explicit edge colors and dashed paths", () => {
@@ -38,5 +41,6 @@ describe("mermaidFlowToReactFlow", () => {
     parsed.state.edges[0] = { ...parsed.state.edges[0]!, color: "blue", style: "dashed", stroke: "#123456" };
     const edge = mermaidFlowToReactFlow(parsed.state).edges[0]!;
     expect(edge.style).toMatchObject({ stroke: "#123456", strokeDasharray: "8 5" });
+    expect(edge).toMatchObject({ type: "default", sourceHandle: "right", targetHandle: "left" });
   });
 });
