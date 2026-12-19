@@ -83,17 +83,14 @@ function DiagramNotesRail({
   );
   const rootIds = useMemo(() => threadRootIds(threadNotes), [threadNotes]);
   const entries = useMemo(
-    () =>
-      threadEntries(
-        threadNotes,
-        notes.map((note) => note.id),
-      ),
-    [notes, threadNotes],
+    // Empty focus means all document threads, not an empty diagram.
+    () => (roots.size ? threadEntries(threadNotes, [...roots.keys()]) : []),
+    [roots, threadNotes],
   );
   return (
     <section
       aria-label="Diagram notes"
-      className="absolute right-3 top-14 z-20 flex max-h-[70%] w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-border bg-background/95 text-sm shadow-xl backdrop-blur"
+      className="flex max-h-[min(22rem,45dvh)] w-full flex-col overflow-hidden rounded-lg border border-border bg-background/95 text-sm shadow-xl backdrop-blur"
     >
       <div className="border-b border-border px-3 py-2">
         <p className="font-heading font-bold">Diagram notes ({notes.length})</p>
@@ -103,7 +100,7 @@ function DiagramNotesRail({
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Select a node, group or edge to link a note.
+            In Canvas, select a node, group or edge to link a note.
           </p>
         )}
       </div>
@@ -264,7 +261,7 @@ function DiagramNotesRail({
 
 export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
   const [expanded, setExpanded] = useState(false);
-  const [notesVisible, setNotesVisible] = useState(true);
+  const [notesOpen, setNotesOpen] = useState<boolean | null>(null);
   const notesContext = useDiagramNotes();
   const diagramKey = useMemo(
     () => mermaidDiagramKey(flow.source),
@@ -285,12 +282,14 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
     notesContext?.selectedAnchor?.diagramKey === diagramKey
       ? notesContext.selectedAnchor
       : null;
+  const notesVisible =
+    notesOpen ?? (diagramNotes.length > 0 || !!selectedAnchor);
   const [sourceMode, setSourceMode] = useState(
     () => prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
   );
   const view = useMemo(() => {
     const base = mermaidFlowToReactFlow(flow);
-    if (!diagramNotes.length && !selectedAnchor) return base;
+    if (!notesVisible || (!diagramNotes.length && !selectedAnchor)) return base;
     const counts = new Map<string, number>();
     const active = new Set(activeNoteIds);
     const activeEntities = new Set<string>();
@@ -334,7 +333,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
         };
       }),
     };
-  }, [activeNoteIds, diagramNotes, flow, selectedAnchor]);
+  }, [activeNoteIds, diagramNotes, flow, notesVisible, selectedAnchor]);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -369,6 +368,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
     label: string,
   ) {
     if (!notesContext) return;
+    setNotesOpen(true);
     notesContext.onSelectEntity({
       diagramKey,
       entityType,
@@ -398,20 +398,16 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
             variant="outline"
             onClick={() => setSourceMode(!sourceMode)}
           >
-            {sourceMode
-              ? notesContext
-                ? "Notes & canvas"
-                : "Canvas"
-              : "Mermaid preview"}
+            {sourceMode ? "Canvas" : "Mermaid preview"}
           </Button>
         )}
-        {!sourceMode && expanded && notesContext && (
+        {notesContext && (
           <Button
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setNotesVisible((value) => !value)}
-            aria-pressed={notesVisible}
+            onClick={() => setNotesOpen(!notesVisible)}
+            aria-expanded={notesVisible}
             aria-label={
               notesVisible ? "Hide diagram notes" : "Show diagram notes"
             }
@@ -493,26 +489,31 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
             Empty diagram
           </div>
         )}
-        {!sourceMode &&
-          expanded &&
-          notesVisible &&
-          notesContext &&
-          (diagramNotes.length > 0 || selectedAnchor) && (
-            <DiagramNotesRail
-              notes={diagramNotes}
-              threadNotes={notesContext.threadNotes}
-              activeNoteIds={activeNoteIds}
-              unreadNoteIds={notesContext.unreadNoteIds}
-              selectedAnchor={selectedAnchor}
-              canAddNote={notesContext.canAddNote}
-              pending={notesContext.pending}
-              onViewNote={notesContext.onViewNote}
-              onAddNote={notesContext.onAddNote}
-              onReply={notesContext.onReply}
-              onReplyVoice={notesContext.onReplyVoice}
-            />
-          )}
       </div>
+      {notesContext && (
+        <div
+          hidden={!notesVisible}
+          className={
+            expanded
+              ? "absolute bottom-3 right-3 z-20 w-[min(20rem,calc(100vw-1.5rem))]"
+              : undefined
+          }
+        >
+          <DiagramNotesRail
+            notes={diagramNotes}
+            threadNotes={notesContext.threadNotes}
+            activeNoteIds={activeNoteIds}
+            unreadNoteIds={notesContext.unreadNoteIds}
+            selectedAnchor={selectedAnchor}
+            canAddNote={notesContext.canAddNote}
+            pending={notesContext.pending}
+            onViewNote={notesContext.onViewNote}
+            onAddNote={notesContext.onAddNote}
+            onReply={notesContext.onReply}
+            onReplyVoice={notesContext.onReplyVoice}
+          />
+        </div>
+      )}
     </div>
   );
   return expanded ? createPortal(content, document.body) : content;
