@@ -128,7 +128,7 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
   return result;
 }
 
-function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|undefined;items?:ItemControls;onPaneClick?:()=>void}) {
+export function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|undefined;items?:ItemControls;onPaneClick?:()=>void}) {
   if (!result || typeof result === "string")
     return (
       <div className="p-4 text-sm" role={result ? "alert" : "status"}>

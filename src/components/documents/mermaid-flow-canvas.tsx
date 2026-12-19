@@ -13,7 +13,7 @@ import "@xyflow/react/dist/style.css";
 import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Layout, Offset } from "@/lib/documents/mermaid-layout";
-import MermaidPreview from "./mermaid-preview";
+import MermaidPreview, { PreviewImage } from "./mermaid-preview";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -398,7 +398,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
   const [sourceMode, setSourceMode] = useState(
     () => !!flow && prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
   );
-  const surface=useFlowSurface(flow,view?.nodes??[],view?.edges??[]);
+  const surface=useFlowSurface(flow,view?.nodes??[],view?.edges??[],sourceMode,!sourceMode || notesVisible);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -481,8 +481,8 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
       >
         {layout ? (
           <MermaidPreview flow={layout} onPaneClick={clearEntity} items={{nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:notesVisible?selectedAnchor?.entityId:undefined}}/>
-        ) : surface.loading ? (
-          <>{surface.frame}<span role="status">Rendering Mermaid…</span></>
+        ) : surface.imageOnly ? (
+          <>{surface.frame}<PreviewImage result={surface.image} onPaneClick={clearEntity} /></>
         ) : (
           <ReactFlow<MermaidCanvasNode, Edge>
             proOptions={{ hideAttribution: true }}

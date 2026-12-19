@@ -67,6 +67,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useChartNotes } from "./mermaid-flow-canvas";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
+import { PreviewImage } from "./mermaid-preview";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -331,7 +332,7 @@ export default function MermaidFlowEditor({
   const gutterRef = useRef<HTMLDivElement>(null);
   if (flow.state !== state) setFlow(mermaidFlowToReactFlow(state, flow));
   const notes = useChartNotes(state.source, expanded, state, flow);
-  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges);
+  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges, preview, !preview || notes.notesVisible);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -444,12 +445,15 @@ export default function MermaidFlowEditor({
       onChange(boxes ? {
         ...state,
         nodes: nodes.map(node => {
-          if (positions.has(node.id)) return node;
-          const {x,y} = boxes.get(node.id)!;
+          const box = boxes.get(node.id);
+          if (positions.has(node.id) || !box) return node;
+          const {x,y} = box;
           return {...node, position:{x,y}};
         }),
         groups: state.groups?.map(group => {
-          const {x,y,width,height} = boxes.get(group.id)!;
+          const box = boxes.get(group.id);
+          if (!box) return group;
+          const {x,y,width,height} = box;
           return {...group, position:{x,y},width,height};
         }),
       } : { ...state, nodes });
@@ -1495,8 +1499,8 @@ export default function MermaidFlowEditor({
           data-background="default"
           aria-label="Mermaid diagram canvas"
         >
-          {surface.loading ? (
-            <>{surface.frame}<span role="status">Rendering Mermaid…</span></>
+          {surface.imageOnly ? (
+            <>{surface.frame}<PreviewImage result={surface.image} onPaneClick={notes.clearEntity} /></>
           ) : (
             <ReactFlow<MermaidCanvasNode, Edge>
               proOptions={{ hideAttribution: true }}
