@@ -12,6 +12,7 @@ import {
   attachmentSchema,
   MAX_ATTACHMENT_BYTES,
   textNoteSchema,
+  reanchorNoteSchema,
   createDocumentSchema,
   deleteAttachmentSchema,
   deleteDocumentSchema,
@@ -21,6 +22,7 @@ import {
 import {
   deleteDocumentWithAudit,
   gkAddDocumentAttachment,
+  gkReanchorDocumentNote,
   gkCreateDocument,
   gkDeleteDocumentAttachment,
   gkRepairDocumentMarkdown,
@@ -292,6 +294,23 @@ export async function uploadAttachmentAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : "Could not add item.",
+    };
+  }
+}
+
+export async function reanchorDocumentNoteAction(rawInput: unknown): Promise<AttachmentState> {
+  const { user, company } = await requireCompany();
+  try {
+    await requirePageWrite(user.id, company.id, "documents");
+    const parsed = reanchorNoteSchema.safeParse(rawInput);
+    if (!parsed.success) return { success: false, error: "Invalid note or passage." };
+    const attachment = await gkReanchorDocumentNote(prisma, company.id, user.id, parsed.data);
+    revalidatePath("/documents");
+    return { success: true, attachment };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Could not re-anchor note.",
     };
   }
 }

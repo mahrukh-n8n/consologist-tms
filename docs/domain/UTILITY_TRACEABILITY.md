@@ -239,6 +239,19 @@ GUI playback and MCP documents.get use readAttachmentFile. An MCP audio request 
 
 My Account → Profile changes the signed-in user’s full name across workspaces. Notes and comments resolve the current name from the original author ID. The form, MCP write tool and approval executor share `updateOwnName`; it trims and validates the name and requires membership in the calling workspace.
 
+#### Re-anchor a thread
+
+DOC-RA · Required outcomes, not runtime evidence. [Reader](PAGE_CONNECTIONS.md#re-anchor-a-thread) and [MCP](API_TO_GUI_MAP.md#re-anchor-a-thread) → [root-only update](ENTITY_LIFECYCLES.md#re-anchor-a-thread) → readers find the original discussion at the corrected location. Trace a highlight or rail entry back through the root ID and stored passage to the saved text or chart entity. Compare with `documents.get` before and after reload.
+
+| Action / interaction | Outcome / edge condition | Handler, guard and terminal disposition | Status | Evidence / test to run |
+| --- | --- | --- | --- | --- |
+| DOC-RA Confirm | Attached, orphaned or general thread | Move root only; replies follow | MAPPED | Test text → chart and audio → text across both surfaces and MCP. Compare IDs, authors, times, playback, links, version and audit. |
+| DOC-RA Cancel | No selection or abandoned preview | No submission or move | MAPPED | Cancel from both entry points; reload and compare. |
+| DOC-RA Double execution | Duplicate confirmation or concurrent moves | Once the anchor changes, the old expectation fails | MAPPED | Race two moves from null; verify one winner and one successful move audit. |
+| DOC-RA Data changed since load | Revised document, stale anchor or missing target | Reject, refresh and reselect | MAPPED | Change version and old anchor independently; try an invalid quote and removed edge. Verify no overwrite. |
+| DOC-RA Access and identity | Reader, disabled MCP write, foreign root, reply or non-note | Deny without changes | MAPPED | Exercise direct requests as well as hidden controls. |
+| DOC-RA Approval | Pending, rejected or stale on approval | No move until approved and revalidated | MAPPED | Inspect audit and read back before and after approval; race a second writer during review. |
+
 ### Mermaid diagrams
 
 **Intended [diagram-only updates](API_TO_GUI_MAP.md#diagram-only-updates) — acceptance checks, not runtime evidence.** Trace the [reader result](PAGE_CONNECTIONS.md#mermaid-diagrams) back to the saved entity ID and diagram key in `documents.get`, then to the [versioned document write](ENTITY_LIFECYCLES.md#mermaid-diagrams).

@@ -7,6 +7,7 @@ import {
   deleteAttachmentSchema,
   deleteDocumentSchema,
   readDocumentSchema,
+  reanchorNoteSchema,
   listDocumentsSchema,
   repairDocumentSchema,
   setDocumentArchivedSchema,
@@ -17,13 +18,14 @@ import {
   listDocuments,
   readAttachmentFile,
 } from "@/lib/documents/query";
-import { documentDiagrams, makeDiagramPassage } from "@/lib/documents/passages";
+import { documentDiagrams, documentText, makeDiagramPassage } from "@/lib/documents/passages";
 import { getDocumentNoteSeenAt, unreadNoteIds } from "@/lib/documents/reads";
 import {
   deleteDocumentWithAudit,
   gkAddDocumentAttachment,
   gkCreateDocument,
   gkDeleteDocumentAttachment,
+  gkReanchorDocumentNote,
   gkRepairDocumentMarkdown,
   gkUpdateDocument,
   gkSetDocumentArchived,
@@ -55,7 +57,7 @@ export const documentTools: McpToolDefinition[] = [
   {
     name: "documents.get",
     description:
-      "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Set includeDiagramAnchors=true to list stable diagram keys and node/group/edge IDs, labels, positions or native offsets for documents.update diagramMoves, and ready-to-use passage anchors for entity notes. Pass audioAttachmentId to retrieve a voice recording as MCP audio content.",
+      "Read saved Markdown and notes. For documents.reanchor_note use a root attachment's id and stored passage (null for general notes). Replies have replyToId. Set includeDiagramAnchors=true for renderedText, stable diagram keys, node/group/edge anchors, IDs, labels and positions or native offsets for documents.update diagramMoves. Voice notes include a download call; pass audioAttachmentId for MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
@@ -120,6 +122,7 @@ export const documentTools: McpToolDefinition[] = [
         ),
         ...(includeDiagramAnchors
           ? {
+              renderedText: documentText(doc.contentMarkdown),
               diagrams: documentDiagrams(doc.contentMarkdown).map(
                 (diagram, index) => {
                   const anchor = (
@@ -278,6 +281,19 @@ export const documentTools: McpToolDefinition[] = [
         input as never,
       );
       return commitResult(attachment);
+    },
+  },
+  {
+    name: "documents.reanchor_note",
+    description:
+      "Move a root TEXT or AUDIO note, including a general or orphaned note, without changing IDs, authorship or replies. Read documents.get with includeDiagramAnchors=true. Pass documentId, attachmentId and the exact stored passage as expectedPassage (null if general). For passage use a node/group/edge anchor or {version, start, quote} with the current version and zero-based UTF-16 offset in renderedText. Returns updated attachment metadata. Re-read on conflict.",
+    inputSchema: reanchorNoteSchema,
+    requiredPageKey: "documents",
+    accessLevel: "WRITE",
+    async handler(ctx, input) {
+      return commitResult(
+        await gkReanchorDocumentNote(ctx.db, ctx.companyId, ctx.userId, input),
+      );
     },
   },
   {

@@ -181,3 +181,15 @@ Follow the [document save and identity rules](ENTITY_LIFECYCLES.md#mermaid-diagr
 Documents → Notes and MCP documents.add_text_note use the attachment gatekeeper. Recording and documents.add_attachment accept the same optional passage. A passage can target text or a Mermaid entity; diagram anchors carry diagramKey, entityType, entityId, label and document version, and the gatekeeper validates them against the saved diagram. GUI Show on chart and the full-screen diagram note rail use the same note threads. The reader’s Reply control and both MCP creation tools accept a parent note ID. documents.get returns note text, passage metadata and replyToId for reconstructing threads. GUI playback and MCP audio retrieval both require document-page access and project visibility. Each voice note in documents.get includes the arguments to retrieve its recording. Attachment deletion records the metadata and original note in the deletion audit. documents.get also returns the caller's notesSeenAt and unreadNoteIds; includeDiagramAnchors adds each Mermaid diagram key plus node, group and edge IDs/labels and ready-to-use passage anchors for creating the same entity notes as the GUI; the GUI writes the marker only when the user clicks Mark all read. That marker is GUI-only view state, and its backup source is document-note-reads.
 
 The Notes panel and document MCP results identify the creator of each text and voice note using its stored creator ID. Task comments also identify their author in the task views and MCP creation result.
+
+#### Re-anchor a thread
+
+DOC-RA (required) · **Re-anchor → Confirm** and MCP `documents.reanchor_note {documentId, attachmentId, expectedPassage: Passage | null, passage: Passage}` share [gkReanchorDocumentNote](ENTITY_LIFECYCLES.md#re-anchor-a-thread). All four fields are required.
+
+| Input | Source and use |
+| --- | --- |
+| `documentId`, `attachmentId` | Read `documents.get` with `includeDiagramAnchors: true`. Use the saved document ID and the existing `attachments[]` root ID (`TEXT` or `AUDIO`, `replyToId: null`). |
+| `expectedPassage` | Copy that root’s returned `passage` unchanged, even if orphaned or from an older version. Explicit `null` means a general note, not “skip comparison”. |
+| `passage` | New target at the current saved `version`. For text use rendered UTF-16 `start`, exact `quote` and surrounding `prefix`/`suffix`. For charts copy the returned node, group or edge `anchor` including `diagram` (`diagramKey`, `entityType`, `entityId`, `label`). Never pass `null` to detach. |
+
+Apply normal document write authorization and MCP write enablement. Route approval-required writes through the existing approval flow; return pending status, not a moved thread. Audit dispatch outcomes and record the successful move with actor, root and before/after anchors. Read back with `documents.get` to verify the same attachment ID and new `passage`; on conflict fetch fresh state before retrying.

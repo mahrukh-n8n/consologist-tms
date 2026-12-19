@@ -26,7 +26,7 @@ import type { DiagramAnchor } from "@/lib/documents/schema";
 import { threadEntries, threadRootIds } from "@/lib/documents/threads";
 import {
   useDiagramNotes,
-  type DiagramNoteEntry,
+  type DiagramNotesContextValue,
 } from "./diagram-notes-context";
 import { VoiceNoteRecorder } from "./voice-note-recorder";
 import {
@@ -50,7 +50,16 @@ function noteAge(iso: string): string {
   return days < 7 ? `${days}d ago` : new Date(iso).toLocaleDateString();
 }
 
+// Fullscreen portals remount the rail. Keep drafts on the chart instead.
+function useRailDrafts() {
+  const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [replyText, setReplyText] = useState("");
+  return { text, setText, replyTo, setReplyTo, replyText, setReplyText };
+}
+
 function DiagramNotesRail({
+  drafts, onReanchor, reanchorControls,
   expanded, onClose, visible, onClear, saved,
   notes,
   threadNotes,
@@ -63,26 +72,14 @@ function DiagramNotesRail({
   onAddNote,
   onReply,
   onReplyVoice,
-}: {
+}: DiagramNotesContextValue & {
+  drafts: ReturnType<typeof useRailDrafts>;
   expanded:boolean; onClose:()=>void;
   visible: boolean;
   saved: boolean;
   onClear: () => void;
-  notes: DiagramNoteEntry[];
-  threadNotes: Parameters<typeof threadEntries>[0];
-  activeNoteIds: number[];
-  unreadNoteIds: number[];
-  selectedAnchor: DiagramAnchor | null;
-  canAddNote: boolean;
-  pending: boolean;
-  onViewNote: (noteId: number) => void;
-  onAddNote: (text: string, anchor: DiagramAnchor) => void;
-  onReply: (parentId: number, text: string) => void;
-  onReplyVoice: (parentId: number, file: File) => void;
 }) {
-  const [text, setText] = useState("");
-  const [replyTo, setReplyTo] = useState<number | null>(null);
-  const [replyText, setReplyText] = useState("");
+  const { text, setText, replyTo, setReplyTo, replyText, setReplyText } = drafts;
   const unread = new Set(unreadNoteIds);
   const roots = useMemo(
     () => new Map(notes.map((note) => [note.id, note.anchor])),
@@ -119,7 +116,7 @@ function DiagramNotesRail({
     >
       <div className="border-b border-border px-3 py-2">
         <div className="flex items-center justify-between"><p className="font-heading font-bold">Diagram notes ({notes.length})</p>{expanded && <Button type="button" variant="ghost" size="sm" onClick={onClose}>Close notes</Button>}</div>
-        {selectedAnchor ? (
+        {reanchorControls && (expanded || selectedAnchor) ? reanchorControls : (selectedAnchor ? (
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-xs text-muted-foreground">
               Selected {selectedAnchor.entityType}: {selectedAnchor.label}
@@ -130,7 +127,7 @@ function DiagramNotesRail({
           <p className="text-xs text-muted-foreground">
             Select a diagram item to link a note.
           </p>
-        )}
+        ))}
       </div>
       <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
         {!entries.length && (
@@ -197,6 +194,10 @@ function DiagramNotesRail({
                   {entry.note.noteText}
                 </p>
               )}
+              {canAddNote && onReanchor && !reanchorControls && entry.note.replyToId == null && (
+                <Button type="button" size="sm" variant="ghost" disabled={pending}
+                  onClick={() => onReanchor(entry.note)}>Re-anchor</Button>
+              )}
               {canAddNote &&
                 (replyTo === entry.note.id ? (
                   <div className="space-y-2">
@@ -262,8 +263,8 @@ function DiagramNotesRail({
           );
         })}
       </div>
-      {selectedAnchor && canAddNote && !saved && <p className="p-3 text-xs">Save this diagram before adding a note to this item.</p>}
-      {selectedAnchor && canAddNote && saved && (
+      {!reanchorControls && selectedAnchor && canAddNote && !saved && <p className="p-3 text-xs">Save this diagram before adding a note to this item.</p>}
+      {!reanchorControls && selectedAnchor && canAddNote && saved && (
         <div className="space-y-2 border-t border-border p-3">
           <Textarea
             aria-label={`Note on ${selectedAnchor.label}`}
@@ -295,6 +296,7 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
   const [fullscreenOpen, setFullscreenOpen] = useState(true);
   const setNotesOpen = expanded ? setFullscreenOpen : setInlineOpen;
   const notesContext = useDiagramNotes();
+  const drafts = useRailDrafts();
   const diagramKey = useMemo(
     () => flow?.diagramKey ?? mermaidDiagramKey(source),
     [flow?.diagramKey, source],
@@ -315,11 +317,13 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
       ? notesContext.selectedAnchor
       : null;
   const notesVisible = expanded ? fullscreenOpen : inlineOpen;
+  // A restored draft can still point at the old entity. Keep the moved
+  // thread visible until the next selection, without retargeting the draft.
   const railNotes = useMemo(() => selectedAnchor
-    ? diagramNotes.filter(({ anchor }) =>
-        anchor.entityType === selectedAnchor.entityType &&
-        anchor.entityId === selectedAnchor.entityId)
-    : diagramNotes, [diagramNotes, selectedAnchor]);
+    ? diagramNotes.filter(({ anchor, id }) =>
+        activeNoteIds.includes(id) || (anchor.entityType === selectedAnchor.entityType &&
+        anchor.entityId === selectedAnchor.entityId))
+    : diagramNotes, [diagramNotes, selectedAnchor, activeNoteIds]);
   function clearEntity() {
     if (selectedAnchor) notesContext?.onSelectEntity(null);
   }
@@ -386,8 +390,8 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
   );
   const rail = notesContext && (
     <div hidden={!notesVisible} className={expanded ? "absolute inset-y-0 right-0 z-40 w-[min(20rem,100vw)]" : undefined}>
-      <DiagramNotesRail {...notesContext} expanded={expanded} onClose={()=>setNotesOpen(false)}
-        visible={notesVisible} onClear={clearEntity} notes={railNotes} selectedAnchor={selectedAnchor}
+      <DiagramNotesRail {...notesContext} drafts={drafts} expanded={expanded} onClose={()=>setNotesOpen(false)}
+        visible={notesVisible} onClear={clearEntity} notes={notesContext.reanchorControls ? diagramNotes : railNotes} selectedAnchor={selectedAnchor}
         saved={!selectedAnchor || (notesContext.canAnchor?.(selectedAnchor) ?? true)} />
     </div>
   );

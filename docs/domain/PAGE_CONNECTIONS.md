@@ -131,6 +131,14 @@ In Tasks → List, selecting rows opens the destination picker. It lists active 
 
 Opening a document shows the full-width reader with optional Outline, Notes and Attachments panels. Select text to create an anchored note, or click its highlight to open associated notes. Clicking a Mermaid node, group or edge links the note composer to that entity; entity note badges, Show on chart and full-screen note rails highlight and display the same threads, including nested replies, New badges, reply controls and a Hide notes/Show notes toggle. Edit opens the Markdown editor. Save returns to the reader.
 
+#### Re-anchor a thread
+
+DOC-RA (required) · `/documents` → open the saved document → **Notes** panel or full-screen chart rail. A writer chooses **Re-anchor** on a text or audio root, not a reply. Use Notes for general notes and threads whose old target no longer resolves. Readers without write access can follow threads but cannot move them.
+
+1. Keep the original thread visible. Select rendered text in the saved document or a Mermaid node, group or edge. Selection previews a destination; it does not create a note or edit the chart.
+2. **Cancel** clears the selection without a write. **Confirm** requires a valid target and submits the [root and both anchors](API_TO_GUI_MAP.md#re-anchor-a-thread).
+3. On success refresh Notes and the rail. The same thread now opens at the new highlight or via **Show on chart**, not at the old location. Pending approval is not success. On conflict reload the thread and saved content, then select and confirm again.
+
 ### Mermaid diagrams
 
 Flowchart styling, label edits and automatic Canvas/Preview switches retain zoom and pan. The last chart stays visible until the replacement image and its interaction targets are ready. Use Fit diagram to recenter.

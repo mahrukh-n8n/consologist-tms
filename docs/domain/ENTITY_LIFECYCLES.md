@@ -271,6 +271,14 @@ A list move within a project keeps parent links. A cross-project move carries th
 
 Text and audio notes use DocumentAttachment. A note with no parent or anchor belongs to the whole document, including legacy recordings. A reply links to an existing text or audio note in the same document and inherits its thread’s passage. Individual notes with replies can be removed once their replies have been deleted. Document deletion snapshots the complete thread. A passage records its rendered UTF-16 offset, exact quote, prefix, suffix and saved version. Saving verifies the position server-side. After a revision, a unique best contextual match restores the highlight. A Mermaid entity anchor records the diagram source key, entity type, entity ID, label and saved version; saving verifies the key and entity against the saved diagram. Missing diagram keys, entities or ambiguous text matches retain the original label or quotation in Notes. Notes do not change the document version. DocumentNoteRead is per-user view state: it stores the last time that user chose Mark all read, so notes and replies by other people created after it carry a New badge. Opening or closing the drawer does not change it. It cascades with the document and the user, and it never affects note authorship, threads or the document version.
 
+#### Re-anchor a thread
+
+DOC-RA (required) · General, orphaned or attached root → confirmed saved text or chart target. Both adapters use `gkReanchorDocumentNote`. At execution, including after approval, enforce workspace, document and project write access. Require an existing `TEXT` or `AUDIO` root in that document. Reject replies, files, images and foreign or deleted roots.
+
+Validate `passage.version` against the saved document and verify the selected text at its offset or resolve the diagram key, type and entity ID against saved content. In the same transaction require the stored anchor to still match `expectedPassage` (including null) and condition the update on that state. A document version alone cannot detect another move. A failed guard leaves the current thread untouched.
+
+Only the root’s `DocumentAttachment.anchorJson` changes. Descendants inherit the new location via existing `replyToId` links. Preserve IDs, authorship, timestamps, text, audio bytes, replies, read markers, document content and version. No delete/recreate or reply rewrites. See [acceptance cases](UTILITY_TRACEABILITY.md#re-anchor-a-thread).
+
 ### Mermaid diagrams
 
 **Intended diagram-only save:** The document gatekeeper checks workspace scope, project write permission and current version. Apply the batch to saved content, then validate the result against the 1500-node and 4500-edge ceilings and the existing source and document budgets. Commit once with a version increment and audit record. A failed check leaves the document unchanged.

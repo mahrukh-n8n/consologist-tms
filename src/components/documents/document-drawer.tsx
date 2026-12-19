@@ -26,6 +26,7 @@ import { notify } from "@/lib/notifications/client";
 import {
   deleteAttachmentAction,
   markDocumentNotesSeenAction,
+  reanchorDocumentNoteAction,
   refreshDocumentAction,
   repairDocumentAction,
   updateDocumentAction,
@@ -193,7 +194,12 @@ function DocumentDrawer({
     title: document.title,
     markdown: document.contentMarkdown,
   });
-  const [selection, setSelection] = useState<Passage | null>(null);
+  const [draftSelection, setDraftSelection] = useState<Passage | null>(null);
+  const [moving, setMoving] = useState<DocumentAttachmentMeta | null>(null);
+  const [destination, setDestination] = useState<Passage | null>(null);
+  const [moveError, setMoveError] = useState("");
+  const selection = moving ? destination : draftSelection;
+  const setSelection = moving ? setDestination : setDraftSelection;
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -313,7 +319,7 @@ function DocumentDrawer({
     window.document.addEventListener("selectionchange", capture);
     return () =>
       window.document.removeEventListener("selectionchange", capture);
-  }, [canManage, editing, plain, version]);
+  }, [canManage, editing, plain, version, setSelection]);
 
   function openNotes(ids: number[] = []) {
     setFocused(ids);
@@ -578,13 +584,81 @@ function DocumentDrawer({
     });
   }
 
+  function beginReanchor(root: DocumentAttachmentMeta) {
+    if (!canManage || pending || moving || root.replyToId != null) return;
+    window.getSelection()?.removeAllRanges();
+    setDestination(null);
+    setMoveError("");
+    setMoving(root);
+    if (window.matchMedia("(max-width: 767px)").matches) setPanel(null);
+  }
+
+  const destinationProblem = !destination
+    ? editing ? "Select a saved diagram item." : "Select saved text or a diagram item."
+    : destination.quote.length > 8000
+      ? "Select at most 8,000 characters."
+      : destination.diagram && (!diagramAnchorAvailable(destination.diagram) || markdown !== saved.markdown)
+        ? "Save diagram changes before re-anchoring."
+        : null;
+
+  function confirmReanchor() {
+    if (!canManage || !moving || !destination || destinationProblem || pending) return;
+    setMoveError("");
+    startTransition(async () => {
+      try {
+        const result = await reanchorDocumentNoteAction({
+          documentId: document.id,
+          attachmentId: moving.id,
+          expectedPassage: moving.passage ?? null,
+          passage: destination,
+        });
+        const updated = result.attachment;
+        if (!result.success || !updated || updated.id !== moving.id) {
+          setMoveError(result.error || "Could not re-anchor note.");
+          return;
+        }
+        setAttachments((items) => items.map((item) => item.id === updated.id ? updated : item));
+        setFocused([]);
+        setShowUnanchored(false);
+        setActiveIds([updated.id]);
+        setMoving(null);
+        window.getSelection()?.removeAllRanges();
+        notify.success("Thread re-anchored", undefined, `doc-anchor-${updated.id}`);
+      } catch (error) {
+        setMoveError(error instanceof Error ? error.message : "Could not re-anchor note.");
+      }
+    });
+  }
+
+  const reanchorControls = moving && (
+    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted p-2 text-xs">
+      <div className="min-w-0 flex-auto" aria-live="polite">
+        <p className="truncate font-semibold">Re-anchor #{moving.id} · {moving.noteText || "Voice note"}</p>
+        <p className="line-clamp-2 break-words">
+          {destinationProblem ?? (destination?.diagram
+            ? `${destination.diagram.entityType}: ${destination.diagram.label}`
+            : destination?.quote)}
+        </p>
+        {moveError && <p role="alert" className="text-destructive">{moveError}</p>}
+      </div>
+      <Button type="button" size="sm" disabled={pending || !!destinationProblem} onClick={confirmReanchor}>
+        Confirm re-anchor
+      </Button>
+      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => {
+        window.getSelection()?.removeAllRanges();
+        setMoving(null);
+      }}>Cancel re-anchor</Button>
+    </div>
+  );
+
   const displayedNotes = useMemo(() => {
+    if (moving) return threadEntries(notes, [moving.id]);
     const entries = threadEntries(notes, focused);
     if (!showUnanchored) return entries;
     return entries.filter(({ note }) =>
       unanchoredRoots.has(rootIds.get(note.id) ?? note.id),
     );
-  }, [notes, focused, showUnanchored, unanchoredRoots, rootIds]);
+  }, [notes, focused, showUnanchored, unanchoredRoots, rootIds, moving]);
   function togglePanel(next: "Outline" | "Notes" | "Attachments") {
     setFocused([]);
     setActiveIds([]);
@@ -599,9 +673,15 @@ function DocumentDrawer({
     unreadNoteIds: [...unread],
     selectedAnchor: selection?.diagram ?? null,
     canAddNote: canManage,
+    onReanchor: canManage ? beginReanchor : undefined,
+    reanchorControls,
     canAnchor: diagramAnchorAvailable,
     pending,
     onSelectEntity: (anchor) => {
+      if (moving) {
+        if (!pending) setDestination(anchor ? makeDiagramPassage(anchor, version) : null);
+        return;
+      }
       if (!anchor) {
         clearSelection();
         setFocused([]);
@@ -652,7 +732,7 @@ function DocumentDrawer({
             {saved.title}
           </h2>
         )}
-        {canManage && !editing && (
+        {canManage && !editing && !moving && (
           <Button
             size="sm"
             variant="outline"
@@ -694,7 +774,7 @@ function DocumentDrawer({
           <Paperclip />
           Attachments ({files.length})
         </Button>
-        {canManage && selection && !editing && panel !== "Notes" && (
+        {canManage && !moving && selection && !editing && panel !== "Notes" && (
           <Button size="sm" onClick={() => openNotes()}>
             Add note to selection
           </Button>
@@ -708,6 +788,7 @@ function DocumentDrawer({
           <X />
         </Button>
       </header>
+      {reanchorControls}
 
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
@@ -830,7 +911,7 @@ function DocumentDrawer({
               {panel === "Notes" && (
                 <>
                   {canManage && (
-                    <div className="space-y-2">
+                    <div hidden={!!moving} className="space-y-2">
                       {selection && !editing ? (
                         <div className="space-y-1">
                           <p className="text-xs font-semibold">
@@ -1004,7 +1085,7 @@ function DocumentDrawer({
                             <Button
                               size="icon-sm"
                               variant="ghost"
-                              disabled={pending}
+                              disabled={pending || moving?.id === note.id}
                               aria-label={`Delete note ${note.id}`}
                               onClick={() => {
                                 setRemoval({ id: note.id, name: "Note" });
@@ -1107,6 +1188,10 @@ function DocumentDrawer({
                           <p className="whitespace-pre-wrap break-words">
                             {note.noteText}
                           </p>
+                        )}
+                        {canManage && !moving && note.replyToId == null && (
+                          <Button type="button" size="sm" variant="ghost" disabled={pending}
+                            onClick={() => beginReanchor(note)}>Re-anchor</Button>
                         )}
                         {canManage &&
                           (replyTo === note.id ? (

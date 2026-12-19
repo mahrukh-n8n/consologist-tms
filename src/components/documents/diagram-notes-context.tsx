@@ -17,6 +17,8 @@ export type DiagramNotesContextValue = {
   unreadNoteIds: number[];
   selectedAnchor: DiagramAnchor | null;
   canAddNote: boolean;
+  onReanchor?: (root: DocumentAttachmentMeta) => void;
+  reanchorControls?: React.ReactNode;
   canAnchor?: (anchor: DiagramAnchor) => boolean;
   pending: boolean;
   onSelectEntity: (anchor: DiagramAnchor | null) => void;

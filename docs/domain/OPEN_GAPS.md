@@ -61,4 +61,10 @@ Resolved the same-project restriction on the task list toolbar and drag-and-drop
 
 ### Document notes
 
+#### Re-anchor a thread
+
+DOC-RA is required design, not runtime verified. Documents maintainers and QA must verify the shared write path, browser and MCP readback, concurrent moves and approval replay against the [acceptance cases](UTILITY_TRACEABILITY.md#re-anchor-a-thread) before closing this gap.
+
+#### Existing note verification
+
 Passage tracking retains the quoted text when an edit makes its location missing or ambiguous. These notes remain accessible in the Notes panel.

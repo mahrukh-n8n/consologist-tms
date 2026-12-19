@@ -321,6 +321,8 @@ On Tasks, select one or more tasks and a destination project/list. Writers in bo
 
 ### Document notes
 
+**DOC-RA — Re-anchor a thread (required design).** A writer can move an existing discussion to the right passage or chart item without reposting it. This also restores navigation for orphaned notes and gives general notes a specific location. See the [reader flow, write contract and checks](docs/domain/INDEX.md#re-anchor-a-thread).
+
 Opening a document starts a full-width reader. Users can open Outline, Notes or Attachments on demand. Writers can attach a text or voice note to the document or a passage of its saved version, and reply to any note in its thread. A numbered highlight opens all threads covering the overlapping text. MCP readers can request the original audio for either kind of voice note through documents.get.
 
 Document writers choose any built-in Mermaid family through Insert Mermaid. All families expose draggable items and versioned note anchors to the GUI and MCP. Native diagrams keep fenced `mermaid` source; editable flowcharts also support stored `tms-mermaid` JSON. The GUI and `documents.update` share the same Mermaid validation and versioned document write, and `documents.get` exposes the same blocks. Readers render Mermaid blocks read-only with pan, zoom and full screen. See [Mermaid diagrams](docs/domain/UTILITY_TRACEABILITY.md#mermaid-diagrams).

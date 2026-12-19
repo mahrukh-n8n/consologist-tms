@@ -21,6 +21,9 @@ import { assertProjectWrite } from "@/lib/projects/access";
 import {
   MAX_ATTACHMENT_BYTES,
   attachmentSchema,
+  passageSchema,
+  reanchorNoteSchema,
+  type Passage,
   textNoteSchema,
   createDocumentSchema,
   repairDocumentSchema,
@@ -184,6 +187,96 @@ export async function gkRepairDocumentMarkdown(
   });
 }
 
+function savedAnchorJson(
+  doc: { version: number; contentMarkdown: string },
+  passage: Passage,
+) {
+  if (passage.version !== doc.version)
+    throw new Error(
+      "The document changed. Reopen it and select the passage or diagram entity again.",
+    );
+  const anchor = passage.diagram;
+  if (!anchor) {
+    const text = documentText(doc.contentMarkdown);
+    const { start, quote } = passage;
+    if (!quote.trim() || !text.startsWith(quote, start))
+      throw new Error("Select a passage from the saved document.");
+    return JSON.stringify(makePassage(text, start, start + quote.length, doc.version));
+  }
+
+  const diagrams = documentDiagrams(doc.contentMarkdown).filter(
+    (item) => item.key === anchor.diagramKey,
+  );
+  const [diagram] = diagrams;
+  if (!diagram) throw new Error("Select an entity from the saved diagram.");
+  if (diagrams.length !== 1) throw new Error("That diagram key is ambiguous.");
+  const entities = anchor.entityType === "node" ? diagram.nodes
+    : anchor.entityType === "group" ? diagram.groups : diagram.edges;
+  const matches = entities.filter((entity) => entity.id === anchor.entityId);
+  if (!matches.length) throw new Error("That diagram entity no longer exists.");
+  if (matches.length !== 1) throw new Error("That diagram entity is ambiguous.");
+  return JSON.stringify(makeDiagramPassage(anchor, doc.version));
+}
+
+export async function gkReanchorDocumentNote(
+  db: Db,
+  companyId: number,
+  userId: number,
+  rawInput: unknown,
+) {
+  const { documentId, attachmentId, expectedPassage, passage } =
+    reanchorNoteSchema.parse(rawInput);
+  return db.$transaction(async (tx) => {
+    const project = { group: { companyId } };
+    const doc = await tx.projectDocument.findFirst({
+      where: { id: documentId, project },
+      select: { projectId: true, version: true, contentMarkdown: true },
+    });
+    if (!doc) throw new Error("Document not found in this workspace.");
+    await assertProjectWrite(tx, companyId, userId, doc.projectId);
+    const where = { id: attachmentId, documentId };
+    const row = await tx.documentAttachment.findFirst({
+      where: { ...where, document: { project } },
+      select: attachmentMetadata,
+    });
+    if (!row) throw new Error("Note not found on this document.");
+    if (row.replyToId !== null || (row.kind !== "TEXT" && row.kind !== "AUDIO"))
+      throw new Error("Only root text or voice notes can be reanchored.");
+
+    // Compare normalized passages, but guard the write with the exact stored JSON.
+    const current = row.anchorJson === null ? null : passageSchema.parse(JSON.parse(row.anchorJson));
+    const conflict = "The note or document changed. Reload before reanchoring.";
+    if (JSON.stringify(current) !== JSON.stringify(expectedPassage))
+      throw new Error(conflict);
+    const anchorJson = savedAnchorJson(doc, passage);
+    const changed = await tx.documentAttachment.updateMany({
+      where: {
+        ...where,
+        replyToId: null,
+        kind: row.kind,
+        anchorJson: row.anchorJson,
+        document: { project, projectId: doc.projectId, version: doc.version },
+      },
+      data: { anchorJson },
+    });
+    if (changed.count !== 1) throw new Error(conflict);
+    await tx.auditLog.create({
+      data: {
+        companyId,
+        userId,
+        tableName: "document_attachments",
+        recordId: row.id,
+        action: "UPDATE",
+        oldValues: { anchorJson: row.anchorJson },
+        newValues: { anchorJson },
+        changedFields: ["anchorJson"],
+      },
+    });
+    const authorName = await attachmentAuthorNames(tx, [row]);
+    return presentAttachment({ ...row, anchorJson }, authorName(row.createdById));
+  });
+}
+
 export async function gkAddDocumentAttachment(
   db: Db,
   companyId: number,
@@ -228,42 +321,7 @@ export async function gkAddDocumentAttachment(
         throw new Error(
           "Select a passage or diagram entity for a text or voice note.",
         );
-      if (passage.version !== doc.version)
-        throw new Error(
-          "The document changed. Reopen it and select the passage or diagram entity again.",
-        );
-      if (passage.diagram) {
-        const anchor = passage.diagram;
-        const diagram = documentDiagrams(doc.contentMarkdown).find(
-          (item) => item.key === anchor.diagramKey,
-        );
-        if (!diagram)
-          throw new Error("Select an entity from the saved diagram.");
-        const exists =
-          anchor.entityType === "node"
-            ? diagram.nodes.some((node) => node.id === anchor.entityId)
-            : anchor.entityType === "group"
-              ? diagram.groups.some((group) => group.id === anchor.entityId)
-              : diagram.edges.some((edge) => edge.id === anchor.entityId);
-        if (!exists) throw new Error("That diagram entity no longer exists.");
-        anchorJson = JSON.stringify(makeDiagramPassage(anchor, doc.version));
-      } else {
-        const text = documentText(doc.contentMarkdown);
-        if (
-          !passage.quote.trim() ||
-          !text.startsWith(passage.quote, passage.start)
-        ) {
-          throw new Error("Select a passage from the saved document.");
-        }
-        anchorJson = JSON.stringify(
-          makePassage(
-            text,
-            passage.start,
-            passage.start + passage.quote.length,
-            doc.version,
-          ),
-        );
-      }
+      anchorJson = savedAnchorJson(doc, passage);
     }
     const row = await tx.documentAttachment.create({
       data: {

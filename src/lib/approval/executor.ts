@@ -57,6 +57,7 @@ import {
   gkAddDocumentAttachment,
   gkCreateDocument,
   gkDeleteDocumentAttachment,
+  gkReanchorDocumentNote,
   gkRepairDocumentMarkdown,
   gkSetDocumentArchived,
   gkUpdateDocument,
@@ -800,6 +801,15 @@ const HANDLERS: Record<string, Handler> = {
   "documents.delete": executeDocumentDelete,
   "documents.add_text_note": executeDocumentAttachment,
   "documents.add_attachment": executeDocumentAttachment,
+  "documents.reanchor_note": async (db, payload, submitterId, companyId) => {
+    const attachment = await gkReanchorDocumentNote(
+      db,
+      companyId,
+      submitterId,
+      payload,
+    );
+    return { entityId: attachment.id, result: attachment };
+  },
   "documents.delete_attachment": executeDocumentAttachmentDelete,
   "tasks.delete_comment": executeCommentDelete,
   "tasks.attach_file": executeTaskFileUpload,

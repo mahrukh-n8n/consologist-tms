@@ -111,6 +111,13 @@ export const passageSchema = z.object({
 });
 export type Passage = z.infer<typeof passageSchema>;
 
+export const reanchorNoteSchema = z.strictObject({
+  documentId: z.number().int().positive().max(2147483647),
+  attachmentId: z.number().int().positive().max(2147483647),
+  expectedPassage: passageSchema.nullable(),
+  passage: passageSchema,
+});
+
 const replyTarget = z.coerce
   .number()
   .int()

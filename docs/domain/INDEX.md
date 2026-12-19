@@ -115,6 +115,10 @@ See [task moves](ENTITY_LIFECYCLES.md#task-moves) for project transfers, hierarc
 
 See [document notes](ENTITY_LIFECYCLES.md#document-notes) for quote matching, recordings and persistence.
 
+#### Re-anchor a thread
+
+DOC-RA (required): [purpose](../../DOMAIN_FLOW.md#document-notes) → [reader controls](PAGE_CONNECTIONS.md#re-anchor-a-thread) → [GUI/MCP contract](API_TO_GUI_MAP.md#re-anchor-a-thread) → [root update](ENTITY_LIFECYCLES.md#re-anchor-a-thread) → [acceptance cases](UTILITY_TRACEABILITY.md#re-anchor-a-thread) · [verification gap](OPEN_GAPS.md#re-anchor-a-thread).
+
 ### Mermaid diagrams
 
 Native item identity and movement: `src/lib/documents/mermaid-layout.ts`. Intended [diagram-only updates](API_TO_GUI_MAP.md#diagram-only-updates): `documents.get` with `includeDiagramAnchors` → `documents.update` with `diagramEdits` or `diagramMoves` → [reader and note targets](PAGE_CONNECTIONS.md#mermaid-diagrams).
