@@ -4,6 +4,7 @@ import {
   alignMermaidNodes,
   distributeMermaidNodes,
   mermaidDirection,
+  mermaidRenderSource,
   prefersMermaidSource,
   mermaidFlowError,
   parseMermaidFlow,
@@ -26,6 +27,21 @@ const sample = `flowchart TD
   style A fill:#dcfce7`;
 
 describe("Mermaid flowchart conversion", () => {
+  it("renders stored node edits in both modes without changing the source key", () => {
+    const flow = sourceToMermaidFlow(sample).state!;
+    const node = flow.nodes.find(n => n.id === "A")!;
+    node.data = { ...node.data, label: 'Check "this"', color: "blue", fill: undefined };
+    const stored = parseMermaidFlowDocument(JSON.stringify(flow)).state!;
+    const canvas = mermaidRenderSource(stored, false);
+    expect(canvas).toContain('A["Check #34;this#34;"]');
+    expect(canvas).toContain("style A fill:#60a5fa");
+    expect(mermaidRenderSource(stored, true)).toBe(canvas);
+    expect(stored.source).toBe(sample);
+    stored.nodes[0]!.position.x += 30;
+    expect(mermaidRenderSource(stored, false)).toBeUndefined();
+    expect(mermaidRenderSource(stored, true)).toBe(canvas);
+  });
+
   it("previews source unless stored canvas edits would disappear", () => {
     const flow = sourceToMermaidFlow(sample).state!;
     const stored = parseMermaidFlowDocument(JSON.stringify(flow)).state!;

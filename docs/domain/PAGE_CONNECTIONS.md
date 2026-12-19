@@ -133,7 +133,7 @@ Opening a document shows the full-width reader with optional Outline, Notes and 
 
 ### Mermaid diagrams
 
-Documents → Edit → Show notes → select a saved diagram item to comment or reply. Save new items or changed source before attaching a note. Mermaid preview always shows the source drawing. Canvas uses that drawing unless the document has a custom layout, which remains editable without overriding preview.
+Documents → Edit → Show notes → select a saved diagram item to comment or reply. Save new items or changed source before attaching a note. Code starts collapsed for all Mermaid families. Preview and automatic Canvas apply saved node labels, shapes and colours to the native Mermaid drawing. Manual positions remain Canvas-only.
 
 Diagram notes start hidden inline and open on each full-screen entry. Selecting an item shows its threads and replies; click the background or All notes to see the whole diagram's threads again. Closing full screen restores the inline visibility setting.
 

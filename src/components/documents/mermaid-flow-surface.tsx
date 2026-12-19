@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BaseEdge, ViewportPortal, type Edge, type EdgeProps } from "@xyflow/react";
-import { prefersMermaidSource, type MermaidFlow } from "@/lib/documents/mermaid-flow";
+import { mermaidRenderSource, type MermaidFlow } from "@/lib/documents/mermaid-flow";
 import { inertFrame } from "./mermaid-items";
 import { useMermaidImage } from "./mermaid-preview";
 import { mermaidEdgeTypes, type MermaidCanvasNode } from "./mermaid-flow-nodes";
@@ -48,10 +48,9 @@ function RouteHit({data,selected}: EdgeProps) {
 export const surfaceEdges = {...mermaidEdgeTypes, nativeRoute: RouteHit};
 
 export function useFlowSurface(state: MermaidFlow | undefined, nodes: MermaidCanvasNode[], edges: Edge[], preview: boolean, interactive: boolean) {
-  // Explicit preview always renders the source, even for a saved manual layout.
-  // Only Canvas may choose the stored editable drawing instead.
-  const native = useMemo(() => state && (preview || prefersMermaidSource(state)), [preview,state]);
-  const image = useMermaidImage(native ? state : undefined);
+  const source = useMemo(() => state && mermaidRenderSource(state, preview), [preview,state]);
+  const native = !!source;
+  const image = useMermaidImage(source ? {source, theme:state?.theme} : undefined);
   const [geometry,setGeometry] = useState<Geometry>();
   const picture = native && typeof image === 'object' ? image : undefined;
   const current = picture && geometry?.url === picture.url ? geometry : undefined;

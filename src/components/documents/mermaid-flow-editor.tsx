@@ -74,6 +74,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notifications/client";
 import {
   MERMAID_THEMES,
+  MERMAID_COLORS as COLORS,
   MERMAID_DIRECTIONS,
   alignMermaidNodes,
   distributeMermaidNodes,
@@ -95,23 +96,7 @@ import {
   type MermaidFlowNode as FlowNode,
 } from "./mermaid-flow-nodes";
 
-const COLORS: {
-  value: NonNullable<MermaidFlowNode["data"]["color"]>;
-  label: string;
-  swatch: string;
-  stroke: string;
-}[] = [
-  { value: "slate", label: "Slate", swatch: "#94a3b8", stroke: "#64748b" },
-  { value: "blue", label: "Blue", swatch: "#60a5fa", stroke: "#2563eb" },
-  { value: "green", label: "Green", swatch: "#4ade80", stroke: "#16a34a" },
-  { value: "amber", label: "Amber", swatch: "#fbbf24", stroke: "#d97706" },
-  { value: "red", label: "Red", swatch: "#f87171", stroke: "#dc2626" },
-  { value: "purple", label: "Purple", swatch: "#a78bfa", stroke: "#7c3aed" },
-  { value: "pink", label: "Pink", swatch: "#f472b6", stroke: "#db2777" },
-  { value: "teal", label: "Teal", swatch: "#2dd4bf", stroke: "#0d9488" },
-  { value: "orange", label: "Orange", swatch: "#fb923c", stroke: "#ea580c" },
-  { value: "gray", label: "Gray", swatch: "#9ca3af", stroke: "#4b5563" },
-];
+
 const THEME_LABELS: Record<MermaidTheme, string> = {
   default: "Default",
   neutral: "Neutral",
@@ -323,7 +308,7 @@ export default function MermaidFlowEditor({
   const [exporting, setExporting] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [draftSource, setDraftSource] = useState(state.source);
-  const [codeCollapsed, setCodeCollapsed] = useState(false);
+  const [codeCollapsed, setCodeCollapsed] = useState(true);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );

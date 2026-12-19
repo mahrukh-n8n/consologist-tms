@@ -15,6 +15,9 @@ export default function MermaidSourceBlock({source,onChange}:{source:string;onCh
   }
   return <div data-document-diagram="true">
     {layout.error ? <p role="alert">{layout.error}</p> : <MermaidFlowCanvas layout={layout} onMove={onChange?move:undefined}/>}
-    {onChange && <Textarea aria-label="Mermaid source" className="min-h-40 font-mono text-sm" spellCheck={false} maxLength={MAX_MERMAID_SOURCE} value={layout.error?source:layout.source} onChange={(event)=>onChange(event.target.value)} />}
+    {onChange && <details>
+      <summary className="cursor-pointer py-2 text-sm font-medium">Code</summary>
+      <Textarea aria-label="Mermaid source" className="min-h-40 font-mono text-sm" spellCheck={false} maxLength={MAX_MERMAID_SOURCE} value={layout.error?source:layout.source} onChange={(event)=>onChange(event.target.value)} />
+    </details>}
   </div>;
 }

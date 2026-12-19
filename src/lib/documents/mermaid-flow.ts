@@ -25,6 +25,18 @@ import {
 export const MERMAID_FLOW_LANGUAGE = "tms-mermaid";
 export const RAW_MERMAID_LANGUAGE = "mermaid";
 export const MAX_MERMAID_SOURCE = 50_000;
+export const MERMAID_COLORS = [
+  { value: "slate", label: "Slate", swatch: "#94a3b8", stroke: "#64748b" },
+  { value: "blue", label: "Blue", swatch: "#60a5fa", stroke: "#2563eb" },
+  { value: "green", label: "Green", swatch: "#4ade80", stroke: "#16a34a" },
+  { value: "amber", label: "Amber", swatch: "#fbbf24", stroke: "#d97706" },
+  { value: "red", label: "Red", swatch: "#f87171", stroke: "#dc2626" },
+  { value: "purple", label: "Purple", swatch: "#a78bfa", stroke: "#7c3aed" },
+  { value: "pink", label: "Pink", swatch: "#f472b6", stroke: "#db2777" },
+  { value: "teal", label: "Teal", swatch: "#2dd4bf", stroke: "#0d9488" },
+  { value: "orange", label: "Orange", swatch: "#fb923c", stroke: "#ea580c" },
+  { value: "gray", label: "Gray", swatch: "#9ca3af", stroke: "#4b5563" },
+] as const;
 
 /** Stable key for linking notes to entities in one Mermaid source block. */
 export function mermaidDiagramKey(source: string): string {
@@ -1822,6 +1834,48 @@ export function parseMermaidFlow(source: string):
     };
   });
   return { nodes: positionedNodes, edges, groups: [], direction };
+}
+
+// Render-only overrides: keep the authored source (and its note key) intact.
+export function mermaidRenderSource(flow: MermaidFlow, preview: boolean) {
+  const generated = sourceToMermaidFlow(flow.source).state;
+  if (!generated) return preview ? flow.source : undefined;
+  const canonical = mermaidFlowSchema.safeParse(generated);
+  const stored = mermaidFlowSchema.safeParse(flow);
+  if (!canonical.success || !stored.success) return preview ? flow.source : undefined;
+  const base = normalizeLegacyEdgeTypes(canonical.data);
+  const saved = normalizeLegacyEdgeTypes(stored.data);
+  const originals = new Map(base.nodes.map(node => [node.id, node]));
+  if (!preview && (flow.nodes.length !== base.nodes.length ||
+    flow.nodes.some(({id, position}) => {
+      const prior = originals.get(id)?.position;
+      return prior?.x !== position.x || prior.y !== position.y;
+    }) || JSON.stringify(saved.groups) !== JSON.stringify(base.groups) ||
+    JSON.stringify(saved.edges) !== JSON.stringify(base.edges))) return undefined;
+
+  const lines = [flow.source];
+  for (const {id, data} of flow.nodes) {
+    const original = originals.get(id)?.data;
+    if (!original) continue;
+    if (data.label !== original.label || data.kind !== original.kind) {
+      const shape = SHAPE_DELIMITERS.find(s => s.kind === data.kind && s.open !== "(((")
+        ?? (data.kind === "end" ? {open:"([", close:"])"} : {open:"[", close:"]"});
+      const text = data.label.replace(/[&#"<>`]/g, c => `#${c.charCodeAt(0)};`)
+        .replace(/\r\n?|\n/g, "<br/>");
+      lines.push(`${id}${shape.open}"${text || " "}"${shape.close}`);
+    }
+    const styles: string[] = [];
+    if (data.fill !== original.fill || data.color !== original.color) {
+      const fill = data.fill ?? MERMAID_COLORS.find(c => c.value === data.color)?.swatch;
+      if (fill) styles.push(`fill:${fill}`);
+    }
+    if (data.stroke && data.stroke !== original.stroke) styles.push(`stroke:${data.stroke}`);
+    if (data.textColor && data.textColor !== original.textColor) styles.push(`color:${data.textColor}`);
+    if (data.fontSize) styles.push(`font-size:${{sm:12,md:16,lg:20}[data.fontSize]}px`);
+    if (data.align) styles.push(`text-align:${data.align}`);
+    if (styles.length) lines.push(`style ${id} ${styles.join(",")}`);
+  }
+  return lines.join("\n");
 }
 
 // Canvas edits are stored separately and may not exist in the source.

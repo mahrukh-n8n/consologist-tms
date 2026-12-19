@@ -241,7 +241,7 @@ My Account → Profile changes the signed-in user’s full name across workspace
 
 ### Mermaid diagrams
 
-`mermaid-flow-surface.tsx` uses the native Mermaid image for explicit preview and source-generated canvases. Partial node or route matches limit interactive targets without replacing the drawing. Only Canvas can render a stored manual layout. `useChartNotes` shares the reader and editor rail. Only saved targets accept new comments through the existing document attachment gatekeeper.
+`mermaid-flow-surface.tsx` uses `mermaidRenderSource` for Preview and automatic Canvas. Node overrides affect the rendered image without rewriting source or note keys. Partial node or route matches limit interactive targets without replacing the drawing. Only Canvas can render a stored manual layout. Flow and native source editors start with Code collapsed. `useChartNotes` shares the reader and editor rail. Only saved targets accept new comments through the existing document attachment gatekeeper.
 
 `MermaidFlowCanvas` keeps separate inline (hidden) and full-screen (open) defaults. `DiagramNotesRail` scrolls within its list to the focused note or new reply. Entity selection filters thread roots by diagram, type and ID without removing other canvas badges; an empty match shows no threads. Background click or All notes clears the drawer's selection and focus.
 
