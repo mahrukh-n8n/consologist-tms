@@ -1,8 +1,9 @@
 "use client";
 
+import { Fragment } from "react";
 import { Handle, Position, MarkerType, type Node, type Edge, type NodeProps } from "@xyflow/react";
 import { Lock } from "lucide-react";
-import { mermaidDirection, type MermaidDirection, type MermaidFlow } from "@/lib/documents/mermaid-flow";
+import { decodeMermaidLabel, mermaidDirection, type MermaidDirection, type MermaidFlow } from "@/lib/documents/mermaid-flow";
 
 export type MermaidFlowNode = Node<MermaidFlow["nodes"][number]["data"]>;
 export type MermaidGroupData = {
@@ -29,6 +30,7 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
   if (data.fill) style["--diagram-bg"] = data.fill;
   if (data.stroke) style["--diagram-border"] = data.stroke;
   if (data.textColor) style["--diagram-fg"] = data.textColor;
+  const label = (data.label || "Untitled").split("\n");
   return (
     <div className="diagram-node" data-kind={kind} data-color={color} data-themed={themed ? "true" : undefined}
       data-align={data.align ?? "center"} data-size={data.fontSize ?? "md"}
@@ -36,7 +38,9 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
       <Handle id="top" type="target" position={Position.Top} className="diagram-handle" />
       <Handle id="left" type="target" position={Position.Left} className="diagram-handle" />
       <div className="diagram-node-shape">
-        <span className="diagram-node-label">{data.label || "Untitled"}</span>
+        <span className="diagram-node-label">
+          {label.map((line, index) => <Fragment key={index}>{index > 0 ? <br /> : null}{line}</Fragment>)}
+        </span>
       </div>
       {data.locked ? <span className="diagram-node-lock" aria-label="Locked"><Lock /></span> : null}
       <Handle id="bottom" type="source" position={Position.Bottom} className="diagram-handle" />
@@ -57,7 +61,9 @@ export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
       <Handle id="bottom" type="source" position={Position.Bottom} className="diagram-group-handle" isConnectable={false} />
       <Handle id="left" type="target" position={Position.Left} className="diagram-group-handle" isConnectable={false} />
       <Handle id="right" type="source" position={Position.Right} className="diagram-group-handle" isConnectable={false} />
-      <div className="diagram-group-label">{data.label}</div>
+      <div className="diagram-group-label">
+        {data.label.split("\n").map((line, index) => <Fragment key={index}>{index > 0 ? <br /> : null}{line}</Fragment>)}
+      </div>
     </div>
   );
 }
@@ -91,7 +97,7 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
     type: "diagramGroup",
     position: group.position,
     data: {
-      label: group.label,
+      label: decodeMermaidLabel(group.label),
       direction: group.direction,
       fill: group.fill,
       stroke: group.stroke,
@@ -110,6 +116,7 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
     ...groupNodes,
     ...state.nodes.map<MermaidFlowNode>(node => ({
       ...oldNodes.get(node.id), ...node, type: "diagram",
+      data: { ...node.data, label: decodeMermaidLabel(node.data.label) },
       draggable: !node.data.locked, connectable: !node.data.locked,
     })),
   ];

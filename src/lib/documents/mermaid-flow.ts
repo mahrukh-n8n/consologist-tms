@@ -375,18 +375,24 @@ type ScopeLayout = {
 };
 
 const GROUP_PAD_X = 24;
-const GROUP_HEADER = 40;
+const GROUP_HEADER_PAD = 24;
+const GROUP_HEADER_LINE = 18;
 const GROUP_PAD_BOTTOM = 24;
 
+function groupHeaderHeight(group: { label: string }) {
+  const lines = Math.max(1, decodeMermaidLabel(group.label).split("\n").length);
+  return GROUP_HEADER_PAD + lines * GROUP_HEADER_LINE;
+}
+
 function estimateNodeSize(data: MermaidFlowNode["data"]): LayoutSize {
-  const lines = data.label.split("\n");
-  const textWidth = Math.max(...lines.map(line => line.length), 1) * 7.5 + 32;
-  let width = Math.max(150, Math.min(240, textWidth));
-  let height = Math.max(54, lines.length * 18 + 28);
-  if (data.kind === "decision") { width = Math.max(width, 210); height = Math.max(height, 100); }
-  if (data.kind === "circle") { width = Math.max(width, 140); height = Math.max(height, 120); }
+  const lines = decodeMermaidLabel(data.label).split("\n");
+  const textWidth = Math.max(...lines.map(line => line.length), 1) * 8.5 + 44;
+  let width = Math.max(84, Math.min(340, textWidth));
+  let height = Math.max(49, lines.length * 21 + 28);
+  if (data.kind === "decision") { width = Math.max(width, 210); height = Math.max(height, lines.length * 21 + 56); }
+  if (data.kind === "circle") { width = Math.max(120, Math.min(160, textWidth)); height = Math.max(height, 120); }
   if (data.kind === "hexagon") width = Math.max(width, 180);
-  if (data.kind === "text") { width = Math.min(width, 200); height = Math.max(height, 36); }
+  if (data.kind === "text") { width = Math.min(width, 260); height = Math.max(height, 36); }
   return { width, height };
 }
 
@@ -430,6 +436,7 @@ function layoutFlowWithGroups(state: Pick<MermaidFlow, "nodes" | "edges" | "grou
     if (cached) return cached;
     const group = scope ? groupMap.get(scope) : undefined;
     const scopeDirection = group?.direction ?? direction;
+    const headerHeight = group ? groupHeaderHeight(group) : 0;
     const childGroups = groups.filter(item => (item.parentId ?? null) === scope);
     const childNodes = state.nodes.filter(node => (nodeGroup.get(node.id) ?? null) === scope);
     const items = [...childGroups.map(item => item.id), ...childNodes.map(node => node.id)];
@@ -500,7 +507,7 @@ function layoutFlowWithGroups(state: Pick<MermaidFlow, "nodes" | "edges" | "grou
 
     const size = scope === null
       ? { width: contentWidth, height: contentHeight }
-      : { width: contentWidth + GROUP_PAD_X * 2, height: contentHeight + GROUP_HEADER + GROUP_PAD_BOTTOM };
+      : { width: contentWidth + GROUP_PAD_X * 2, height: contentHeight + headerHeight + GROUP_PAD_BOTTOM };
     const layout = { positions, sizes, items, size };
     layouts.set(scope, layout);
     return layout;
@@ -517,7 +524,7 @@ function layoutFlowWithGroups(state: Pick<MermaidFlow, "nodes" | "edges" | "grou
       if (groupMap.has(id)) {
         const absolute = { x: offsetX + position.x, y: offsetY + position.y };
         groupPositions.set(id, { ...absolute, width: size.width, height: size.height });
-        place(id, absolute.x + GROUP_PAD_X, absolute.y + GROUP_HEADER);
+        place(id, absolute.x + GROUP_PAD_X, absolute.y + groupHeaderHeight(groupMap.get(id)!));
       } else {
         nodePositions.set(id, { x: offsetX + position.x, y: offsetY + position.y });
       }

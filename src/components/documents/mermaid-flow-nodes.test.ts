@@ -35,6 +35,18 @@ describe("mermaidFlowToReactFlow", () => {
     expect(nodeEdge).toMatchObject({ type: "default", sourceHandle: "right", targetHandle: "left" });
   });
 
+  it("normalizes multiline labels from Mermaid source and stored node data", () => {
+    const parsed = sourceToMermaidFlow(`flowchart TD
+  A["First<br/>Second"] --> B["Used"]
+  B --> C["Third\\nFourth"]`);
+    if (!parsed.state) throw new Error(parsed.error);
+    const view = mermaidFlowToReactFlow(parsed.state);
+    expect(view.nodes.find(node => node.id === "A")?.data.label).toBe("First\nSecond");
+    expect(view.nodes.find(node => node.id === "C")?.data.label).toBe("Third\nFourth");
+    parsed.state.nodes[0]!.data.label = "Stored<br/>Line";
+    expect(mermaidFlowToReactFlow(parsed.state).nodes.find(node => node.id === "A")?.data.label).toBe("Stored\nLine");
+  });
+
   it("uses explicit edge colors and dashed paths", () => {
     const parsed = sourceToMermaidFlow("flowchart LR\n  A --> B");
     if (!parsed.state) throw new Error(parsed.error);
