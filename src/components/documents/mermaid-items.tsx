@@ -45,7 +45,7 @@ function measure(root:SVGSVGElement,nodes:LayoutNode[]){
  return targets;
 }
 
-const inertFrame=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><body style="margin:0;overflow:hidden"></body>`;
+export const inertFrame=`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><body style="margin:0;overflow:hidden"></body>`;
 const bound=(n:number)=>Math.max(-MAX_OFFSET,Math.min(MAX_OFFSET,Math.round(n)));
 
 export function MermaidItems({url,width,height,controls}:{url:string;width:number;height:number;controls:ItemControls}){

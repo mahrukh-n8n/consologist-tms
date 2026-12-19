@@ -133,6 +133,8 @@ Opening a document shows the full-width reader with optional Outline, Notes and 
 
 ### Mermaid diagrams
 
+Documents → Edit → Show notes → select a saved diagram item to comment or reply. Save new items or changed source before attaching a note. The editor and reader use the same flowchart drawing in preview and canvas.
+
 Diagram notes start hidden inline and open on each full-screen entry. Selecting an item shows its threads and replies; click the background or All notes to see the whole diagram's threads again. Closing full screen restores the inline visibility setting.
 
 Documents → Open → Edit → Insert Mermaid → search and select a template. Native families provide source editing, dragging, arrow-key nudging, layout reset, zoom, pan and full screen. Select an item in the saved reader to add notes. The full-height notes rail can be closed and reopened. Flowchart opens a Mermaid source editor (line numbers, Auto-update/draft, Docs, Snippets, frontmatter/style/classDef/hex colors) beside a native Mermaid preview or an editable React Flow canvas (Theme, Direction, Auto layout, Fit/1:1, align/distribute, shapes, palette/custom fill-border-text colors, text alignment/size, duplicate, delete, lock/unlock, front/back, edge style/arrows/color/animation, Export PNG, full screen, double-click label focus). Only editable `mermaid` flowcharts convert to `tms-mermaid` on edit and both render read-only in the reader/preview with theme, pan/zoom and full screen.

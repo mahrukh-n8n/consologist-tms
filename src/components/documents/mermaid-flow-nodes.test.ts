@@ -3,6 +3,13 @@ import { sourceToMermaidFlow } from "@/lib/documents/mermaid-flow";
 import { mermaidEdgePlans, mermaidFlowToReactFlow } from "./mermaid-flow-nodes";
 
 describe("mermaidFlowToReactFlow", () => {
+  it.each([['RL','left','right'],['BT','top','bottom'],['LR','right','left'],['TD','bottom','top']])(
+    'keeps %s ports and labels on grouped decisions', (direction,sourceHandle,targetHandle) => {
+      const result = sourceToMermaidFlow(`flowchart ${direction}\n subgraph G[Decisions]\n A{Available?} -->|Yes| B[Keep]\n end`);
+      if (!result.state) throw new Error(result.error);
+      expect(mermaidFlowToReactFlow(result.state).edges[0]).toMatchObject({sourceHandle,targetHandle,label:'Yes'});
+    },
+  );
   it("inlines edge paint so exported SVG paths keep their stroke", () => {
     const parsed = sourceToMermaidFlow(
       "flowchart LR\n  A[Start] --> B[Done]\n  style A fill:#dcfce7",

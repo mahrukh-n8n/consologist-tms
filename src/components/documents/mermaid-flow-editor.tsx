@@ -65,7 +65,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import MermaidPreview from "./mermaid-preview";
+import { useChartNotes } from "./mermaid-flow-canvas";
+import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -86,7 +87,7 @@ import {
   type MermaidTheme,
 } from "@/lib/documents/mermaid-flow";
 import {
-  mermaidEdgeTypes,
+
   mermaidFlowToReactFlow,
   mermaidNodeTypes,
   type MermaidCanvasNode,
@@ -329,13 +330,15 @@ export default function MermaidFlowEditor({
   const labelRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   if (flow.state !== state) setFlow(mermaidFlowToReactFlow(state, flow));
+  const notes = useChartNotes(state.source, expanded, state, flow);
+  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
     });
     return () => cancelAnimationFrame(frame);
-  }, [state.source, state.nodes.length, state.groups?.length, expanded]);
+  }, [state.source, state.nodes.length, state.groups?.length, expanded, notes.railExpanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -435,7 +438,21 @@ export default function MermaidFlowEditor({
           node.position.y !== state.nodes[index]!.position.y,
       )
     ) {
-      onChange({ ...state, nodes });
+      // Materialize all positions together on the first manual drag. Never
+      // mix the Mermaid viewport with the parser's fallback coordinates.
+      const boxes = surface.boxes;
+      onChange(boxes ? {
+        ...state,
+        nodes: nodes.map(node => {
+          if (positions.has(node.id)) return node;
+          const {x,y} = boxes.get(node.id)!;
+          return {...node, position:{x,y}};
+        }),
+        groups: state.groups?.map(group => {
+          const {x,y,width,height} = boxes.get(group.id)!;
+          return {...group, position:{x,y},width,height};
+        }),
+      } : { ...state, nodes });
     }
   }
 
@@ -470,14 +487,14 @@ export default function MermaidFlowEditor({
   }
 
   function changeSource(value: string) {
-    const parsed = sourceToMermaidFlow(value, state);
+    const parsed = sourceToMermaidFlow(value, prefersMermaidSource(state) ? undefined : state);
     if (!parsed.state) {
       setParseError(parsed.error ?? "Invalid Mermaid syntax.");
       onChange({ ...state, source: value });
       return;
     }
     setParseError(null);
-    onChange(parsed.state);
+    onChange({ ...parsed.state, theme: state.theme });
   }
 
   function toggleAutoUpdate() {
@@ -752,7 +769,10 @@ export default function MermaidFlowEditor({
       type="button"
       size="sm"
       variant="outline"
-      onClick={() => setExpanded((value) => !value)}
+      onClick={() => {
+        if (!expanded) notes.setFullscreenOpen(true);
+        setExpanded(!expanded);
+      }}
       aria-label={expanded ? "Exit full screen" : "Full screen Mermaid editor"}
     >
       {expanded ? <Minimize2 /> : <Maximize2 />}
@@ -764,8 +784,11 @@ export default function MermaidFlowEditor({
     <div
       contentEditable={false}
       data-theme={theme}
+      data-diagram-key={notes.diagramKey}
+      data-diagram-notes={notes.notesContext ? "true" : undefined}
       className={cn(
         "mermaid-flow-editor document-diagram overflow-hidden rounded-lg border border-border bg-card text-foreground",
+        notes.railExpanded && "md:pr-80",
         expanded
           ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl"
           : "my-3",
@@ -835,6 +858,7 @@ export default function MermaidFlowEditor({
             ))
           }
         </Menu>
+        {notes.toggle}
         {preview ? (
           <div className="ml-auto">{fullScreenButton}</div>
         ) : (
@@ -1471,23 +1495,27 @@ export default function MermaidFlowEditor({
           data-background="default"
           aria-label="Mermaid diagram canvas"
         >
-          {preview ? (
-            <MermaidPreview flow={state} />
+          {surface.loading ? (
+            <>{surface.frame}<span role="status">Rendering Mermaid…</span></>
           ) : (
             <ReactFlow<MermaidCanvasNode, Edge>
               proOptions={{ hideAttribution: true }}
               id={flowId}
-              nodes={flow.nodes}
-              edges={flow.edges}
+              className={surface.boxes ? 'native-flow' : undefined}
+              nodes={preview ? surface.nodes.map(node => ({...node, draggable:false, connectable:false})) : surface.nodes}
+              edges={surface.edges}
               nodeTypes={mermaidNodeTypes}
-              edgeTypes={mermaidEdgeTypes}
+              edgeTypes={surfaceEdges}
+              onPaneClick={notes.clearEntity}
+              onNodeClick={(_,node)=>notes.selectEntity(node.type === 'diagramGroup' ? 'group' : 'node',node.id,String(node.data.label ?? node.id))}
+              onEdgeClick={(_,edge)=>notes.selectEntity('edge',edge.id,String(edge.label ?? `${edge.source} → ${edge.target}`))}
               onInit={(value) => {
                 instance.current = value;
               }}
-              onNodesChange={changeNodes}
-              onEdgesChange={changeEdges}
-              onConnect={connect}
-              onNodeDoubleClick={(_, node) => {
+              onNodesChange={preview ? undefined : changeNodes}
+              onEdgesChange={preview ? undefined : changeEdges}
+              onConnect={preview ? undefined : connect}
+              onNodeDoubleClick={preview ? undefined : (_, node) => {
                 setFlow((current) => ({
                   ...current,
                   nodes: current.nodes.map((item) => ({
@@ -1501,9 +1529,9 @@ export default function MermaidFlowEditor({
                 }));
                 requestAnimationFrame(() => labelRef.current?.focus());
               }}
-              nodesDraggable
-              nodesConnectable
-              elementsSelectable
+              nodesDraggable={!preview}
+              nodesConnectable={!preview}
+              elementsSelectable={!preview}
               nodeExtent={[
                 [-1000000, -1000000],
                 [1000000, 1000000],
@@ -1513,10 +1541,10 @@ export default function MermaidFlowEditor({
               fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
               panOnScroll={false}
               zoomOnScroll={false}
-              minZoom={0.1}
+              minZoom={0.001}
               maxZoom={4}
             >
-              <Background />
+              {surface.background ?? <Background />}
               <Controls showInteractive={false} />
             </ReactFlow>
           )}
@@ -1527,6 +1555,7 @@ export default function MermaidFlowEditor({
           )}
         </div>
       </div>
+      {notes.rail}
     </div>
   );
   return expanded ? createPortal(content, document.body) : content;

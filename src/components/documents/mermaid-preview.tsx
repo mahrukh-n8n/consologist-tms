@@ -29,7 +29,7 @@ function FitOnResize() {
   return null;
 }
 
-type Diagram = { items?:ItemControls;url: string; width: number; height: number };
+type Diagram = { source:string; theme:string; items?:ItemControls;url: string; width: number; height: number };
 const nodeTypes = {
   chart: ({ data }: { data: Diagram }) => data.items ? <MermaidItems {...data} controls={data.items}/> : (
     // Isolate SVG styles and IDs from document prose and other diagrams.
@@ -51,9 +51,15 @@ export default function MermaidPreview({
   items?:ItemControls;
   flow: Pick<MermaidFlow, "source" | "theme">;
 }) {
-  const { source, theme = "default" } = flow;
+  const result = useMermaidImage(flow);
+  return <PreviewImage result={result} items={items} onPaneClick={onPaneClick} />;
+}
+
+export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
+  const { source, theme = "default" } = flow ?? {};
   const [result, setResult] = useState<Diagram | string>();
   useEffect(() => {
+    if (!source) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       queue = queue
@@ -98,7 +104,7 @@ export default function MermaidPreview({
               throw new Error("Missing diagram bounds");
             if (!cancelled)
               setResult({
-                width,
+                source, theme, width,
                 height,
                 url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(root))}`,
               });
@@ -118,6 +124,11 @@ export default function MermaidPreview({
       window.clearTimeout(timer);
     };
   }, [source, theme]);
+  if (typeof result === "object" && (result.source !== source || result.theme !== theme)) return undefined;
+  return result;
+}
+
+function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|undefined;items?:ItemControls;onPaneClick?:()=>void}) {
   if (!result || typeof result === "string")
     return (
       <div className="p-4 text-sm" role={result ? "alert" : "status"}>
@@ -129,7 +140,7 @@ export default function MermaidPreview({
       key={result.url}
       onPaneClick={onPaneClick}
       proOptions={{ hideAttribution: true }}
-      style={{ background: theme === "dark" ? "#1f2020" : "white" }}
+      style={{ background: result.theme === "dark" ? "#1f2020" : "white" }}
       nodes={[
         {
           id: "preview",

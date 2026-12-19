@@ -53,6 +53,17 @@ const EDGE_COLORS: Record<string, string> = {
   gray: "#4b5563",
 };
 
+// Reverse directions need outgoing left/top and incoming right/bottom ports.
+// Keep the original interactive ports for drawing new connections.
+function ReversePorts({ group = false }: { group?: boolean }) {
+  return <>{[Position.Left, Position.Top, Position.Right, Position.Bottom].map(side => (
+    <Handle key={side} id={side} position={side}
+      type={side === Position.Left || side === Position.Top ? "source" : "target"}
+      className={group ? "diagram-group-handle" : "diagram-handle"}
+      style={{opacity: 0, pointerEvents: "none"}} isConnectable={false} />
+  ))}</>;
+}
+
 export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
   const kind = data.kind ?? "process";
   const color =
@@ -85,6 +96,7 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
       data-locked={data.locked ? "true" : undefined}
       style={style}
     >
+      <ReversePorts />
       <Handle
         id="top"
         type="target"
@@ -149,6 +161,7 @@ export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
       data-note-active={data.noteActive ? "true" : undefined}
       data-note-selected={data.noteSelected ? "true" : undefined}
     >
+      <ReversePorts group />
       <Handle
         id="top"
         type="target"

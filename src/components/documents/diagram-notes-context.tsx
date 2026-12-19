@@ -17,6 +17,7 @@ export type DiagramNotesContextValue = {
   unreadNoteIds: number[];
   selectedAnchor: DiagramAnchor | null;
   canAddNote: boolean;
+  canAnchor?: (anchor: DiagramAnchor) => boolean;
   pending: boolean;
   onSelectEntity: (anchor: DiagramAnchor | null) => void;
   onViewNote: (noteId: number) => void;

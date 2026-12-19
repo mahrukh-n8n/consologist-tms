@@ -55,7 +55,7 @@ import {
 } from "@/lib/documents/passages";
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 import type { Passage } from "@/lib/documents/schema";
-import type { DiagramNotesContextValue } from "./diagram-notes-context";
+import { DiagramNotesProvider, type DiagramNotesContextValue } from "./diagram-notes-context";
 import { DocumentOutline, useDocumentOutline } from "./outline";
 import { VoiceNoteRecorder } from "./voice-note-recorder";
 
@@ -598,7 +598,8 @@ function DocumentDrawer({
     activeNoteIds: activeIds,
     unreadNoteIds: [...unread],
     selectedAnchor: selection?.diagram ?? null,
-    canAddNote: canManage && !editing,
+    canAddNote: canManage,
+    canAnchor: diagramAnchorAvailable,
     pending,
     onSelectEntity: (anchor) => {
       if (!anchor) {
@@ -737,12 +738,14 @@ function DocumentDrawer({
           ) : null}
           <div ref={editorHost} className="min-h-0 flex-1 overflow-auto">
             {editing ? (
+              <DiagramNotesProvider value={diagramContext}>
               <MarkdownEditor
                 markdown={markdown}
                 onChange={setMarkdown}
                 minHeight={420}
                 enableDiagrams
               />
+              </DiagramNotesProvider>
             ) : (
               <DocumentReader
                 host={reader}
