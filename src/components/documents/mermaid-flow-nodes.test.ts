@@ -8,7 +8,7 @@ describe("mermaidFlowToReactFlow", () => {
     if (!parsed.state) throw new Error(parsed.error);
     const edge = mermaidFlowToReactFlow(parsed.state).edges[0]!;
     expect(edge.style).toMatchObject({ stroke: "#64748b", strokeWidth: 1.5, fill: "none" });
-    expect(edge.labelStyle).toEqual({ fill: "#0f172a", fontSize: "11px", fontWeight: 700 });
+    expect(edge.labelStyle).toEqual({ fill: "#475569", fontSize: "16px", fontWeight: 500 });
     expect(edge.markerEnd).toBeDefined();
   });
 

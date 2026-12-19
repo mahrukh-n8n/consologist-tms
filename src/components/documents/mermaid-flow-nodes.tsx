@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { Handle, Position, MarkerType, type Node, type Edge, type NodeProps } from "@xyflow/react";
 import { Lock } from "lucide-react";
-import { decodeMermaidLabel, mermaidDirection, type MermaidDirection, type MermaidFlow } from "@/lib/documents/mermaid-flow";
+import { decodeMermaidLabel, mermaidDirection, wrapMermaidLabel, type MermaidDirection, type MermaidFlow } from "@/lib/documents/mermaid-flow";
 
 export type MermaidFlowNode = Node<MermaidFlow["nodes"][number]["data"]>;
 export type MermaidGroupData = {
@@ -30,7 +30,7 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
   if (data.fill) style["--diagram-bg"] = data.fill;
   if (data.stroke) style["--diagram-border"] = data.stroke;
   if (data.textColor) style["--diagram-fg"] = data.textColor;
-  const label = (data.label || "Untitled").split("\n");
+  const label = wrapMermaidLabel(data.label || "Untitled");
   return (
     <div className="diagram-node" data-kind={kind} data-color={color} data-themed={themed ? "true" : undefined}
       data-align={data.align ?? "center"} data-size={data.fontSize ?? "md"}
@@ -139,9 +139,9 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
         // Inline stroke/fill keep exported PNG edges visible: html-to-image does not
         // reliably resolve SVG path paint supplied through CSS custom properties.
         style: { stroke: color, strokeWidth: 1.5, fill: "none", ...(dash ? { strokeDasharray: dash } : {}) },
-        labelStyle: { fill: dark ? "#f1f5f9" : "#0f172a", fontSize: "11px", fontWeight: 700 },
-        labelBgStyle: { fill: dark ? "#1e293b" : "#ffffff", fillOpacity: 0.92 },
-        labelBgPadding: [4, 2] as [number, number],
+        labelStyle: { fill: dark ? "#f1f5f9" : "#475569", fontSize: "16px", fontWeight: 500 },
+        labelBgStyle: { fill: dark ? "#1e293b" : "#e2e8f0", fillOpacity: 0.95 },
+        labelBgPadding: [5, 2] as [number, number],
         labelBgBorderRadius: 4,
         sourceHandle: sourceHandle(edgeDirection),
         targetHandle: targetHandle(edgeDirection),

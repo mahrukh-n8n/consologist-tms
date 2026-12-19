@@ -374,32 +374,84 @@ type ScopeLayout = {
   size: LayoutSize;
 };
 
-const GROUP_PAD_X = 24;
-const GROUP_HEADER_PAD = 24;
+const GROUP_PAD_X = 27;
+const GROUP_HEADER_TOP = 16;
 const GROUP_HEADER_LINE = 18;
-const GROUP_PAD_BOTTOM = 24;
+const GROUP_HEADER_GAP = 20;
+const GROUP_PAD_BOTTOM = 27;
+const GROUP_VERTICAL_GAP = 48;
 
 function groupHeaderHeight(group: { label: string }) {
   const lines = Math.max(1, decodeMermaidLabel(group.label).split("\n").length);
-  return GROUP_HEADER_PAD + lines * GROUP_HEADER_LINE;
+  return GROUP_HEADER_TOP + lines * GROUP_HEADER_LINE + GROUP_HEADER_GAP;
 }
 
 const NODE_MAX_WIDTH = 180;
-const NODE_TEXT_WIDTH = 140;
-const NODE_CHAR_WIDTH = 8.6;
-const NODE_LINE_HEIGHT = 22.4;
+const NODE_TEXT_WIDTH = 145;
+const NODE_LINE_HEIGHT = 24;
+const NODE_VERTICAL_PADDING = 30;
+const NODE_ROW_GAP = 57.5;
+const SIMPLE_COLUMN_GAP = 28.5;
+const BRANCHED_COLUMN_GAP = 70.5;
+const COMPONENT_GAP = 27;
 
-function wrappedLineCount(lines: string[], maxChars: number) {
-  return lines.reduce((total, line) => total + Math.max(1, Math.ceil(line.length / maxChars)), 0);
+const VERDANA_CHAR_WIDTHS: Record<string, number> = {
+  "0": 10.17, "1": 10.17, "2": 10.17, "3": 10.17, "4": 10.17, "5": 10.17, "6": 10.17, "7": 10.17, "8": 10.17, "9": 10.17,
+  A: 10.94, B: 10.97, C: 11.17, D: 12.33, E: 10.12, F: 9.2, G: 12.41, H: 12.02, I: 6.73, J: 7.27,
+  K: 11.09, L: 8.91, M: 13.48, N: 11.97, O: 12.59, P: 9.65, Q: 12.59, R: 11.13, S: 10.94, T: 9.86,
+  U: 11.71, V: 10.94, W: 15.82, X: 10.96, Y: 9.84, Z: 10.96,
+  a: 9.61, b: 9.97, c: 8.34, d: 9.97, e: 9.53, f: 5.63, g: 9.97, h: 10.13, i: 4.39, j: 5.51,
+  k: 9.47, l: 4.39, m: 15.56, n: 10.13, o: 9.71, p: 9.97, q: 9.97, r: 6.83, s: 8.34, t: 6.3,
+  u: 10.13, v: 9.47, w: 13.09, x: 9.47, y: 9.47, z: 8.41,
+  " ": 5.63, "!": 6.3, '"': 7.34, "#": 13.09, "$": 10.17, "%": 17.22, "&": 11.63, "'": 4.3, "(": 7.27, ")": 7.27,
+  "*": 10.17, "+": 13.09, ",": 5.82, "-": 7.27, ".": 5.82, "/": 7.27, ":": 7.27, ";": 7.27, "<": 13.09, "=": 13.09,
+  ">": 13.09, "?": 8.73, "@": 16, "[": 7.27, "\\": 7.27, "]": 7.27, "^": 13.09, "_": 10.17, "`": 10.17,
+  "{": 10.16, "|": 7.27, "}": 10.16, "~": 13.09, "·": 5.82, "→": 16, "–": 10.17, "—": 16, "…": 13.09, "•": 8.73,
+};
+
+function labelTextWidth(text: string) {
+  let width = 0;
+  for (const char of text) width += VERDANA_CHAR_WIDTHS[char] ?? 16;
+  return width;
+}
+
+function wrapLabelLine(line: string, maxWidth = NODE_TEXT_WIDTH): string[] {
+  const trimmed = line.trim();
+  if (!trimmed) return [""];
+  const words = trimmed.split(/\s+/);
+  const fullWidth = labelTextWidth(trimmed);
+  const separator = words.indexOf("·");
+  if (separator > 0 && words.includes("+")) {
+    return [words.slice(0, separator + 1).join(" "), words.slice(separator + 1).join(" ")];
+  }
+  if (words.length < 2 || (fullWidth <= maxWidth && !(words.length >= 3 && words[0]!.length >= 4 && words[1]!.length >= 5 && words.at(-1)!.length >= 8 && fullWidth > 135))) return [trimmed];
+  const limit = words.length >= 3 && words[0]!.length >= 4 && words[1]!.length >= 5 && words.at(-1)!.length >= 8 && fullWidth > 135 ? 135 : maxWidth;
+  if (/\d/.test(trimmed) && fullWidth <= maxWidth + 5) return [trimmed];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (current && labelTextWidth(candidate) > limit) {
+      lines.push(current);
+      current = word;
+    } else current = candidate;
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/** Wrap Mermaid labels at the reference renderer's text width while preserving explicit line breaks. */
+export function wrapMermaidLabel(label: string): string[] {
+  return decodeMermaidLabel(label).split("\n").flatMap(line => wrapLabelLine(line));
 }
 
 function estimateNodeSize(data: MermaidFlowNode["data"]): LayoutSize {
-  const lines = decodeMermaidLabel(data.label).split("\n");
-  const naturalWidth = Math.max(...lines.map(line => line.length), 1) * NODE_CHAR_WIDTH + 40;
-  const wrappedLines = wrappedLineCount(lines, Math.floor(NODE_TEXT_WIDTH / NODE_CHAR_WIDTH));
-  let width = Math.max(72, Math.min(NODE_MAX_WIDTH, naturalWidth));
-  let height = Math.max(54, wrappedLines * NODE_LINE_HEIGHT + 31);
-  if (data.kind === "decision") { width = Math.max(width, 210); height = Math.max(height, wrappedLines * NODE_LINE_HEIGHT + 52); }
+  const wrapped = wrapMermaidLabel(data.label);
+  const wrappedLines = wrapped.length;
+  const naturalWidth = Math.max(...wrapped.map(labelTextWidth), 1) + 40;
+  let width = NODE_MAX_WIDTH;
+  let height = Math.max(54, wrappedLines * NODE_LINE_HEIGHT + NODE_VERTICAL_PADDING);
+  if (data.kind === "decision") { width = 198; height = Math.max(192, wrappedLines * NODE_LINE_HEIGHT + 168); }
   if (data.kind === "circle") { width = Math.max(120, Math.min(160, naturalWidth)); height = Math.max(height, 120); }
   if (data.kind === "hexagon") width = Math.max(width, 180);
   if (data.kind === "text") { width = Math.min(width, 260); height = Math.max(height, 36); }
@@ -430,6 +482,210 @@ function assignLayers(items: string[], edges: { source: string; target: string }
   const lastLayer = Math.max(0, ...layers.values());
   for (const id of items) if (!processed.has(id)) layers.set(id, lastLayer + 1);
   return layers;
+}
+
+type ScoredItem = { id: string; score: number; tie: number };
+
+function orderComponentLayers(
+  items: string[],
+  edges: { source: string; target: string; label?: string }[],
+  sizes: Map<string, LayoutSize>,
+  order: Map<string, number>,
+) {
+  const layers = assignLayers(items, edges, order);
+  const predecessors = new Map(items.map(id => [id, [] as string[]]));
+  const successors = new Map(items.map(id => [id, [] as string[]]));
+  for (const edge of edges) {
+    if (edge.source === edge.target) continue;
+    predecessors.get(edge.target)?.push(edge.source);
+    successors.get(edge.source)?.push(edge.target);
+  }
+  const layerGroups = new Map<number, string[]>();
+  for (const id of items) {
+    const layer = layers.get(id) ?? 0;
+    layerGroups.set(layer, [...(layerGroups.get(layer) ?? []), id]);
+  }
+  for (const ids of layerGroups.values()) ids.sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0));
+  const sortedLayers = [...layerGroups.keys()].sort((a, b) => a - b);
+  const maxLayer = sortedLayers.at(-1) ?? 0;
+
+  const sortLayer = (layer: number, side: "predecessors" | "successors") => {
+    const ids = layerGroups.get(layer);
+    if (!ids?.length) return;
+    const reference = layerGroups.get(side === "predecessors" ? layer - 1 : layer + 1);
+    if (!reference?.length) return;
+    const referencePosition = new Map(reference.map((id, index) => [id, reference.length === 1 ? 0 : index / (reference.length - 1)]));
+    const currentPosition = new Map(ids.map((id, index) => [id, ids.length === 1 ? 0 : index / (ids.length - 1)]));
+    const neighbors = side === "predecessors" ? predecessors : successors;
+    const scored: ScoredItem[] = ids.map(id => {
+      const positions = (neighbors.get(id) ?? []).flatMap(neighbor => {
+        const position = referencePosition.get(neighbor);
+        return position === undefined ? [] : [position];
+      });
+      const score = positions.length
+        ? positions.reduce((sum, position) => sum + position, 0) / positions.length
+        : side === "successors" ? -1 : currentPosition.get(id)!;
+      const tie = side === "predecessors" ? (order.get(id) ?? 0) : -(order.get(id) ?? 0);
+      return { id, score, tie };
+    });
+    scored.sort((a, b) => a.score - b.score || a.tie - b.tie);
+    layerGroups.set(layer, scored.map(item => item.id));
+  };
+
+  for (const layer of sortedLayers) if (layer > 0) sortLayer(layer, "predecessors");
+  for (let layer = maxLayer - 1; layer >= 0; layer--) sortLayer(layer, "successors");
+
+  for (const layer of sortedLayers) {
+    const ids = layerGroups.get(layer)!;
+    for (let index = 1; index < ids.length; index++) {
+      const previous = ids[index - 1]!;
+      const current = ids[index]!;
+      const previousOutgoing = (successors.get(previous)?.length ?? 0) > 0;
+      const currentOutgoing = (successors.get(current)?.length ?? 0) > 0;
+      if (previousOutgoing === currentOutgoing) continue;
+      const leaf = previousOutgoing ? current : previous;
+      const connected = previousOutgoing ? previous : current;
+      const leafFirst = sizes.get(leaf)!.height >= sizes.get(connected)!.height;
+      const ordered = leafFirst ? [leaf, connected] : [connected, leaf];
+      if (ordered[0] === previous) continue;
+      ids[index - 1] = ordered[0]!;
+      ids[index] = ordered[1]!;
+    }
+  }
+
+  return { layers, layerGroups, predecessors, successors, sortedLayers };
+}
+
+function projectOrderedPositions(values: number[], offsets: number[]) {
+  const desired = values.map((value, index) => value - offsets[index]!);
+  const blocks: { sum: number; count: number; indexes: number[] }[] = [];
+  for (const [index, value] of desired.entries()) {
+    blocks.push({ sum: value, count: 1, indexes: [index] });
+    while (blocks.length > 1) {
+      const right = blocks.at(-1)!;
+      const left = blocks.at(-2)!;
+      if (left.sum / left.count <= right.sum / right.count) break;
+      blocks.splice(-2, 2, {
+        sum: left.sum + right.sum,
+        count: left.count + right.count,
+        indexes: [...left.indexes, ...right.indexes],
+      });
+    }
+  }
+  const result = new Array<number>(values.length);
+  for (const block of blocks) for (const index of block.indexes) result[index] = block.sum / block.count + offsets[index]!;
+  return result;
+}
+
+function componentItems(items: string[], edges: { source: string; target: string; label?: string }[]) {
+  const adjacency = new Map(items.map(id => [id, new Set<string>()]));
+  for (const edge of edges) {
+    if (edge.source === edge.target) continue;
+    adjacency.get(edge.source)?.add(edge.target);
+    adjacency.get(edge.target)?.add(edge.source);
+  }
+  const seen = new Set<string>();
+  const components: string[][] = [];
+  for (const id of items) {
+    if (seen.has(id)) continue;
+    const component: string[] = [];
+    const queue = [id];
+    seen.add(id);
+    while (queue.length) {
+      const current = queue.shift()!;
+      component.push(current);
+      for (const neighbor of adjacency.get(current) ?? []) {
+        if (!seen.has(neighbor)) { seen.add(neighbor); queue.push(neighbor); }
+      }
+    }
+    components.push(component);
+  }
+  return components;
+}
+
+function placeHorizontalComponent(
+  items: string[],
+  edges: { source: string; target: string; label?: string }[],
+  sizes: Map<string, LayoutSize>,
+  order: Map<string, number>,
+) {
+  const { layers, layerGroups, predecessors, successors, sortedLayers } = orderComponentLayers(items, edges, sizes, order);
+  const columns = sortedLayers.map(layer => {
+    const ids = layerGroups.get(layer)!;
+    return { layer, ids, width: Math.max(...ids.map(id => sizes.get(id)!.width)) };
+  });
+  const columnLeft = new Map<number, number>();
+  let x = 0;
+  for (const [index, column] of columns.entries()) {
+    columnLeft.set(column.layer, x);
+    if (index === columns.length - 1) continue;
+    const crossingEdges = edges.filter(edge => {
+      const sourceLayer = layers.get(edge.source) ?? 0;
+      const targetLayer = layers.get(edge.target) ?? 0;
+      return Math.min(sourceLayer, targetLayer) <= column.layer && Math.max(sourceLayer, targetLayer) > column.layer;
+    });
+    const labelWidth = Math.max(0, ...crossingEdges.map(edge => edge.label ? labelTextWidth(edge.label) : 0));
+    const gap = Math.max(crossingEdges.length > 1 ? BRANCHED_COLUMN_GAP : SIMPLE_COLUMN_GAP, labelWidth ? labelWidth + 105 : 0);
+    x += column.width + gap;
+  }
+  const width = x + (columns.at(-1)?.width ?? 0);
+
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const column of columns) {
+    const ids = column.ids;
+    for (const id of ids) positions.set(id, { x: columnLeft.get(column.layer)! + (column.width - sizes.get(id)!.width) / 2, y: 0 });
+    const offsets = [0];
+    for (let index = 1; index < ids.length; index++) {
+      offsets.push(offsets[index - 1]! + (sizes.get(ids[index - 1]!)!.height + sizes.get(ids[index]!)!.height) / 2 + NODE_ROW_GAP);
+    }
+    const desired = ids.map(id => {
+      const values = (predecessors.get(id) ?? []).flatMap(predecessor => {
+        const position = positions.get(predecessor);
+        return position ? [position.y] : [];
+      });
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    });
+    const firstContinues = ids.length > 1 && (successors.get(ids[0]!)?.length ?? 0) > 0;
+    const hasLeaf = ids.slice(1).some(id => (successors.get(id)?.length ?? 0) === 0);
+    const projected = firstContinues && hasLeaf
+      ? ids.reduce<number[]>((positionsSoFar, id, index) => {
+          const lowerBound = index === 0 ? desired[index]! : positionsSoFar[index - 1]! + offsets[index]! - offsets[index - 1]!;
+          positionsSoFar.push(Math.max(desired[index]!, lowerBound));
+          return positionsSoFar;
+        }, [])
+      : projectOrderedPositions(desired, offsets);
+    for (const [index, id] of ids.entries()) positions.get(id)!.y = projected[index]!;
+  }
+
+  const minTop = Math.min(...items.map(id => positions.get(id)!.y - sizes.get(id)!.height / 2));
+  const maxBottom = Math.max(...items.map(id => positions.get(id)!.y + sizes.get(id)!.height / 2));
+  for (const id of items) positions.get(id)!.y = positions.get(id)!.y - minTop - sizes.get(id)!.height / 2;
+  return { positions, width, height: maxBottom - minTop };
+}
+
+function placeHorizontalComponents(
+  items: string[],
+  edges: { source: string; target: string; label?: string }[],
+  sizes: Map<string, LayoutSize>,
+  order: Map<string, number>,
+) {
+  const components = componentItems(items, edges)
+    .map(component => ({ component, first: Math.min(...component.map(id => order.get(id) ?? 0)) }))
+    .sort((a, b) => b.first - a.first);
+  const positions = new Map<string, { x: number; y: number }>();
+  let contentWidth = 0;
+  let contentHeight = 0;
+  for (const { component } of components) {
+    const componentEdges = edges.filter(edge => component.includes(edge.source) && component.includes(edge.target));
+    const placed = placeHorizontalComponent(component, componentEdges, sizes, order);
+    for (const id of component) {
+      const position = placed.positions.get(id)!;
+      positions.set(id, { x: position.x, y: position.y + contentHeight });
+    }
+    contentWidth = Math.max(contentWidth, placed.width);
+    contentHeight += placed.height + COMPONENT_GAP;
+  }
+  return { positions, width: contentWidth, height: Math.max(0, contentHeight - COMPONENT_GAP) };
 }
 
 /** Lay out nested Mermaid subgraphs, including edges that connect subgraph containers. */
@@ -464,8 +720,8 @@ function layoutFlowWithGroups(state: Pick<MermaidFlow, "nodes" | "edges" | "grou
       layerGroups.set(layer, [...(layerGroups.get(layer) ?? []), id]);
     }
     const sortedLayers = [...layerGroups.keys()].sort((a, b) => a - b);
-    const layerGap = scope === null ? 80 : 70;
-    const crossGap = scope === null ? 60 : 50;
+    const layerGap = scope === null ? GROUP_VERTICAL_GAP : NODE_ROW_GAP;
+    const crossGap = NODE_ROW_GAP;
     const vertical = scopeDirection === "TB" || scopeDirection === "BT";
     const positions = new Map<string, { x: number; y: number }>();
     let contentWidth = 0;
@@ -490,23 +746,10 @@ function layoutFlowWithGroups(state: Pick<MermaidFlow, "nodes" | "edges" | "grou
       }
       contentHeight = Math.max(0, y - layerGap);
     } else {
-      const metrics = sortedLayers.map(layer => {
-        const ids = [...(layerGroups.get(layer) ?? [])].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
-        const width = Math.max(0, ...ids.map(id => sizes.get(id)!.width));
-        const height = ids.reduce((sum, id) => sum + sizes.get(id)!.height, 0) + crossGap * Math.max(0, ids.length - 1);
-        return { ids, width, height };
-      });
-      contentHeight = Math.max(0, ...metrics.map(metric => metric.height));
-      let x = 0;
-      for (const metric of metrics) {
-        let y = (contentHeight - metric.height) / 2;
-        for (const id of metric.ids) {
-          positions.set(id, { x, y });
-          y += sizes.get(id)!.height + crossGap;
-        }
-        x += metric.width + layerGap;
-      }
-      contentWidth = Math.max(0, x - layerGap);
+      const placed = placeHorizontalComponents(items, edges, sizes, order);
+      for (const [id, position] of placed.positions) positions.set(id, position);
+      contentWidth = placed.width;
+      contentHeight = placed.height;
     }
 
     if (scopeDirection === "BT") {

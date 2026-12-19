@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MERMAID_FLOW_LANGUAGE, alignMermaidNodes, distributeMermaidNodes, mermaidDirection, mermaidFlowError,
   parseMermaidFlow, parseMermaidFlowDocument, relayoutMermaidFlow, sourceToMermaidFlow, withMermaidDirection,
+  wrapMermaidLabel,
 } from "./mermaid-flow";
 import { documentMarkupError } from "./markdown";
 import { documentText } from "./passages";
@@ -124,6 +125,71 @@ flowchart LR
     const upgraded = parseMermaidFlowDocument(JSON.stringify(legacy)).state;
     expect(upgraded?.groups).toHaveLength(2);
     expect(upgraded?.nodes.some(node => node.id === "KEY" || node.id === "P1")).toBe(false);
+  });
+
+  it("wraps labels at the reference text width", () => {
+    expect(wrapMermaidLabel("Manage Inventory")).toEqual(["Manage", "Inventory"]);
+    expect(wrapMermaidLabel("Business Reports")).toEqual(["Business Reports"]);
+    expect(wrapMermaidLabel("Live child listings")).toEqual(["Live child", "listings"]);
+    expect(wrapMermaidLabel("Helium 10 volume")).toEqual(["Helium 10 volume"]);
+    expect(wrapMermaidLabel("Niche → Search terms → Top 3 clicks")).toEqual(["Niche → Search", "terms → Top 3", "clicks"]);
+    expect(wrapMermaidLabel("Own ASIN lookup · gaps")).toEqual(["Own ASIN lookup", "· gaps"]);
+    expect(wrapMermaidLabel("Keyword backup: POE / BA")).toEqual(["Keyword backup:", "POE / BA"]);
+    expect(wrapMermaidLabel("Cerebro · reverse + multi")).toEqual(["Cerebro ·", "reverse + multi"]);
+  });
+
+  it("reserves room for labeled release-gate branches", () => {
+    const source = `flowchart TD
+  subgraph P8["08 · RELEASE GATE"]
+    direction LR
+    H1{"Release validator"} -->|This run| H2["Held · parent evidence"]
+    H1 -.->|Exit 0 only| H3["Deliver workbook"]
+  end`;
+    const parsed = parseMermaidFlow(source);
+    if ("error" in parsed) throw new Error(parsed.error);
+    const positions = Object.fromEntries(parsed.nodes.map(node => [node.id, node.position]));
+    expect(positions.H2!.x - positions.H1!.x).toBeGreaterThan(350);
+    expect(positions.H2!.y).toBeLessThan(positions.H3!.y);
+  });
+
+  it("orders branches like the reference renderer and spaces branched columns wider", () => {
+    const source = `flowchart TD
+  subgraph P3["03 · FIND DEMAND & TEST IDEAS"]
+    direction LR
+    C1["POE Explore · Top ASIN niches"] --> C2["Niche → Search terms → Top 3 clicks"] --> C3["Validate Product Ideas"]
+    C1 --> C4["Brand Analytics"] --> C3
+    C1 --> C5["Own ASIN lookup · gaps"]
+    C5 -.-> C6["Best Sellers · niche proxy"]
+  end
+  subgraph P6["06 · CHECK CUSTOMER EXPERIENCE"]
+    direction LR
+    F1["Review Insights"] --> F2["Amazon written reviews"]
+    F1 --> F3["Export disabled · 2 pools"]
+    F3 -.-> F2
+    F4["Voice of the Customer"] --> F5["Returns Insights"] --> F6["Recovery"]
+  end
+  P3 --> P6`;
+    const parsed = parseMermaidFlow(source);
+    if ("error" in parsed) throw new Error(parsed.error);
+    const positions = Object.fromEntries(parsed.nodes.map(node => [node.id, node.position]));
+    const group = (id: string) => parsed.groups.find(item => item.id === id)!;
+    const p3 = group("P3");
+    const p6 = group("P6");
+    const local = (id: string, parent: typeof p3) => ({
+      x: positions[id]!.x - parent.position.x, y: positions[id]!.y - parent.position.y,
+    });
+    expect(local("C4", p3).y).toBeLessThan(local("C2", p3).y);
+    expect(local("C2", p3).y).toBeLessThan(local("C5", p3).y);
+    expect(local("C1", p3).x).toBeLessThan(local("C4", p3).x);
+    expect(local("C4", p3).x).toBeLessThan(local("C3", p3).x);
+    expect(positions.C3!.x - positions.C4!.x).toBeGreaterThan(240);
+    expect(positions.C6!.x - positions.C5!.x).toBeGreaterThan(240);
+    expect(local("F4", p6).y).toBeLessThan(local("F1", p6).y);
+    expect(local("F5", p6).y).toBeLessThan(local("F3", p6).y);
+    expect(local("F6", p6).y).toBeLessThan(local("F2", p6).y);
+    expect(positions.F5!.x - positions.F4!.x).toBeGreaterThan(200);
+    expect(positions.F5!.x - positions.F4!.x).toBeLessThan(215);
+    expect(positions.F3!.x - positions.F1!.x).toBeGreaterThan(240);
   });
 
   it("rejects non-flowchart or malformed source clearly", () => {
