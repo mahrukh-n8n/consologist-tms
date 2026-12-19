@@ -371,9 +371,12 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
 
   const diagramContext: DiagramNotesContextValue = {
     notes: diagramNotes,
+    threadNotes: notes,
     activeNoteIds: activeIds,
+    unreadNoteIds: [...unread],
     selectedAnchor: selection?.diagram ?? null,
     canAddNote: canManage && !editing,
+    pending,
     onSelectEntity: anchor => {
       setSelection(makeDiagramPassage(anchor, version));
       const matching = diagramNotes.filter(entry => entry.anchor.diagramKey === anchor.diagramKey
@@ -385,6 +388,8 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     },
     onViewNote: noteId => { const note = notesById.get(noteId); if (note) selectNote(note, false); },
     onAddNote: (text, anchor) => addItem(text, makeDiagramPassage(anchor, version)),
+    onReply: (parentId, text) => addItem(text, null, false, parentId),
+    onReplyVoice: (parentId, file) => addItem(file, null, true, parentId),
   };
 
   return (

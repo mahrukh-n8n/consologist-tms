@@ -10,25 +10,45 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { mermaidDiagramKey, type MermaidFlow } from "@/lib/documents/mermaid-flow";
 import type { DiagramAnchor } from "@/lib/documents/schema";
+import { threadEntries, threadRootIds } from "@/lib/documents/threads";
 import { useDiagramNotes, type DiagramNoteEntry } from "./diagram-notes-context";
+import { VoiceNoteRecorder } from "./voice-note-recorder";
 import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidCanvasNode } from "./mermaid-flow-nodes";
 
 function anchorKey(anchor: DiagramAnchor) {
   return `${anchor.entityType}:${anchor.entityId}`;
 }
 
-function DiagramNotesRail({ notes, activeNoteIds, selectedAnchor, canAddNote, onViewNote, onAddNote }: {
+function noteAge(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return days < 7 ? `${days}d ago` : new Date(iso).toLocaleDateString();
+}
+
+function DiagramNotesRail({ notes, threadNotes, activeNoteIds, unreadNoteIds, selectedAnchor, canAddNote, pending, onViewNote, onAddNote, onReply, onReplyVoice }: {
   notes: DiagramNoteEntry[];
+  threadNotes: Parameters<typeof threadEntries>[0];
   activeNoteIds: number[];
+  unreadNoteIds: number[];
   selectedAnchor: DiagramAnchor | null;
   canAddNote: boolean;
+  pending: boolean;
   onViewNote: (noteId: number) => void;
   onAddNote: (text: string, anchor: DiagramAnchor) => void;
+  onReply: (parentId: number, text: string) => void;
+  onReplyVoice: (parentId: number, file: File) => void;
 }) {
   const [text, setText] = useState("");
-  const active = new Set(activeNoteIds);
-  const selectedNotes = selectedAnchor ? notes.filter(note => anchorKey(note.anchor) === anchorKey(selectedAnchor)) : [];
-  const visibleNotes = selectedAnchor ? [...selectedNotes, ...notes.filter(note => anchorKey(note.anchor) !== anchorKey(selectedAnchor))] : notes;
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const unread = new Set(unreadNoteIds);
+  const roots = useMemo(() => new Map(notes.map(note => [note.id, note.anchor])), [notes]);
+  const rootIds = useMemo(() => threadRootIds(threadNotes), [threadNotes]);
+  const entries = useMemo(() => threadEntries(threadNotes, notes.map(note => note.id)), [notes, threadNotes]);
   return <section aria-label="Diagram notes" className="absolute right-3 top-14 z-20 flex max-h-[70%] w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-border bg-background/95 text-sm shadow-xl backdrop-blur">
     <div className="border-b border-border px-3 py-2">
       <p className="font-heading font-bold">Diagram notes ({notes.length})</p>
@@ -36,19 +56,43 @@ function DiagramNotesRail({ notes, activeNoteIds, selectedAnchor, canAddNote, on
         : <p className="text-xs text-muted-foreground">Select a node, group or edge to link a note.</p>}
     </div>
     <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-      {!visibleNotes.length && <p className="text-xs text-muted-foreground">{selectedAnchor ? "No notes on this entity yet." : "No diagram notes yet."}</p>}
-      {visibleNotes.map(entry => <article key={entry.id} className={`space-y-1 rounded-md border p-2 ${active.has(entry.id) ? "border-pink-300 bg-pink-50/70" : "border-border"}`}>
-        <button type="button" className="block w-full text-left" onClick={() => onViewNote(entry.id)}>
-          <span className="block truncate text-xs font-semibold">{entry.anchor.label}</span>
-          <span className="block text-[11px] text-muted-foreground">{entry.note.authorName} · {entry.anchor.entityType}</span>
-        </button>
-        {entry.note.kind === "AUDIO" ? <audio controls preload="none" className="w-full" src={`/api/documents/attachments/${entry.id}`} />
-          : <p className="whitespace-pre-wrap break-words text-xs">{entry.note.noteText}</p>}
-      </article>)}
+      {!entries.length && <p className="text-xs text-muted-foreground">{selectedAnchor ? "No notes on this entity yet." : "No diagram notes yet."}</p>}
+      {entries.map(entry => {
+        const rootId = rootIds.get(entry.note.id) ?? entry.note.id;
+        const rootAnchor = roots.get(rootId);
+        const isNew = unread.has(entry.note.id);
+        const isActive = activeNoteIds.includes(rootId);
+        return <article key={entry.note.id} className={`space-y-2 rounded-md border p-2 ${isNew ? "border-pink-300 bg-pink-50/70" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}
+          style={entry.depth ? { marginInlineStart: `${Math.min(entry.depth, 3) * 0.6}rem` } : undefined}>
+          {entry.depth > 0 && <p className="text-[11px] text-muted-foreground">Reply to {entry.parentAuthor}</p>}
+          <button type="button" className="block w-full text-left" onClick={() => onViewNote(entry.note.id)}>
+            <span className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold">{entry.note.kind === "AUDIO" ? "Voice note" : "Text note"}</span>
+              {isNew ? <span className="chip chip-pink !text-[10px]">New</span> : null}
+            </span>
+            {rootAnchor && entry.depth === 0 ? <span className="block truncate text-[11px] text-muted-foreground">{rootAnchor.label} · {rootAnchor.entityType}</span>
+              : null}
+            <span className="block text-[11px] text-muted-foreground">{entry.note.authorName} · {noteAge(entry.note.createdAt)}</span>
+          </button>
+          {entry.note.kind === "AUDIO" ? <audio controls preload="none" className="w-full" src={`/api/documents/attachments/${entry.note.id}`} />
+            : <p className="whitespace-pre-wrap break-words text-xs">{entry.note.noteText}</p>}
+          {canAddNote && (replyTo === entry.note.id ? <div className="space-y-2">
+            <Textarea aria-label={`Reply to ${entry.note.authorName}`} placeholder="Write a reply…" maxLength={4000}
+              autoFocus value={replyText} disabled={pending} onChange={event => setReplyText(event.target.value)} />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={pending || !replyText.trim()} onClick={() => {
+                onReply(entry.note.id, replyText); setReplyTo(null); setReplyText("");
+              }}>Send reply</Button>
+              <VoiceNoteRecorder disabled={pending} onRecorded={file => { onReplyVoice(entry.note.id, file); setReplyTo(null); setReplyText(""); }} />
+              <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { setReplyTo(null); setReplyText(""); }}>Cancel</Button>
+            </div>
+          </div> : <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => { setReplyTo(entry.note.id); setReplyText(""); }}>Reply</Button>)}
+        </article>;
+      })}
     </div>
     {selectedAnchor && canAddNote && <div className="space-y-2 border-t border-border p-3">
       <Textarea aria-label={`Note on ${selectedAnchor.label}`} placeholder="Write a note…" maxLength={4000} value={text} onChange={event => setText(event.target.value)} />
-      <Button type="button" size="sm" disabled={!text.trim()} onClick={() => { onAddNote(text, selectedAnchor); setText(""); }}>Add note</Button>
+      <Button type="button" size="sm" disabled={pending || !text.trim()} onClick={() => { onAddNote(text, selectedAnchor); setText(""); }}>Add note</Button>
     </div>}
   </section>;
 }
@@ -149,8 +193,10 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
         </ReactFlow>
         {!flow.nodes.length && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Empty diagram</div>}
         {expanded && notesContext && (diagramNotes.length > 0 || selectedAnchor) && <DiagramNotesRail
-          notes={diagramNotes} activeNoteIds={activeNoteIds} selectedAnchor={selectedAnchor}
-          canAddNote={notesContext.canAddNote} onViewNote={notesContext.onViewNote} onAddNote={notesContext.onAddNote} />}
+          notes={diagramNotes} threadNotes={notesContext.threadNotes} activeNoteIds={activeNoteIds}
+          unreadNoteIds={notesContext.unreadNoteIds} selectedAnchor={selectedAnchor} canAddNote={notesContext.canAddNote}
+          pending={notesContext.pending} onViewNote={notesContext.onViewNote} onAddNote={notesContext.onAddNote}
+          onReply={notesContext.onReply} onReplyVoice={notesContext.onReplyVoice} />}
       </div>
     </div>
   );

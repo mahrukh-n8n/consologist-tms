@@ -273,4 +273,4 @@ A disposable PostgreSQL fixture exercised MCP creation by two authors, project a
 
 ### Mermaid entity notes (2026-12-19)
 
-A Chromium check rendered a document-style Mermaid group with node, group and edge notes, verified note badges, active entity highlighting, node/group/edge selection and the full-screen diagram note rail. Unit tests cover diagram indexing, stable source keys, schema validation, gatekeeper acceptance/rejection of Mermaid entity anchors and the opt-in `documents.get` diagram catalog.
+A Chromium check rendered a document-style Mermaid group with node, group and edge notes, verified note badges, active entity highlighting, node/group/edge selection, nested reply threads, New badges, reply controls and the full-screen diagram note rail. Unit tests cover diagram indexing, stable source keys, schema validation, gatekeeper acceptance/rejection of Mermaid entity anchors and the opt-in `documents.get` diagram catalog.

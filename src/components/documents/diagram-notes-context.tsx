@@ -12,12 +12,17 @@ export type DiagramNoteEntry = {
 
 export type DiagramNotesContextValue = {
   notes: DiagramNoteEntry[];
+  threadNotes: DocumentAttachmentMeta[];
   activeNoteIds: number[];
+  unreadNoteIds: number[];
   selectedAnchor: DiagramAnchor | null;
   canAddNote: boolean;
+  pending: boolean;
   onSelectEntity: (anchor: DiagramAnchor) => void;
   onViewNote: (noteId: number) => void;
   onAddNote: (text: string, anchor: DiagramAnchor) => void;
+  onReply: (parentId: number, text: string) => void;
+  onReplyVoice: (parentId: number, file: File) => void;
 };
 
 const DiagramNotesContext = createContext<DiagramNotesContextValue | null>(null);
