@@ -2,9 +2,18 @@
 
 import { Handle, Position, MarkerType, type Node, type Edge, type NodeProps } from "@xyflow/react";
 import { Lock } from "lucide-react";
-import type { MermaidFlow } from "@/lib/documents/mermaid-flow";
+import { mermaidDirection, type MermaidDirection, type MermaidFlow } from "@/lib/documents/mermaid-flow";
 
 export type MermaidFlowNode = Node<MermaidFlow["nodes"][number]["data"]>;
+export type MermaidGroupData = {
+  label: string;
+  direction?: MermaidDirection;
+  fill?: string;
+  stroke?: string;
+  textColor?: string;
+};
+export type MermaidGroupNode = Node<MermaidGroupData, "diagramGroup">;
+export type MermaidCanvasNode = MermaidFlowNode | MermaidGroupNode;
 export type MermaidFlowEdge = Edge;
 
 const EDGE_COLORS: Record<string, string> = {
@@ -34,23 +43,82 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
   );
 }
 
-export const mermaidNodeTypes = { diagram: MermaidNode };
+export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
+  const style = {
+    background: data.fill ?? "#f8fafc",
+    borderColor: data.stroke ?? "#94a3b8",
+    color: data.textColor ?? "#0f172a",
+  };
+  return (
+    <div className="diagram-group" style={style}>
+      <Handle id="top" type="target" position={Position.Top} className="diagram-group-handle" isConnectable={false} />
+      <Handle id="bottom" type="source" position={Position.Bottom} className="diagram-group-handle" isConnectable={false} />
+      <Handle id="left" type="target" position={Position.Left} className="diagram-group-handle" isConnectable={false} />
+      <Handle id="right" type="source" position={Position.Right} className="diagram-group-handle" isConnectable={false} />
+      <div className="diagram-group-label">{data.label}</div>
+    </div>
+  );
+}
 
-export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: MermaidFlowNode[]; edges: Edge[] }) {
+export const mermaidNodeTypes = { diagram: MermaidNode, diagramGroup: MermaidGroupNode };
+
+function groupSourceHandle(direction: MermaidDirection) {
+  if (direction === "LR") return "right";
+  if (direction === "RL") return "left";
+  if (direction === "BT") return "top";
+  return "bottom";
+}
+function groupTargetHandle(direction: MermaidDirection) {
+  if (direction === "LR") return "left";
+  if (direction === "RL") return "right";
+  if (direction === "BT") return "bottom";
+  return "top";
+}
+
+export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: MermaidCanvasNode[]; edges: Edge[] }) {
   const oldNodes = new Map(previous?.nodes.map(node => [node.id, node]));
   const oldEdges = new Map(previous?.edges.map(edge => [edge.id, edge]));
-  return {
-    state,
-    nodes: state.nodes.map<MermaidFlowNode>(node => ({
+  const direction = mermaidDirection(state.source);
+  const groups = state.groups ?? [];
+  const groupIds = new Set(groups.map(group => group.id));
+  const groupNodes: MermaidGroupNode[] = groups.map(group => ({
+    id: group.id,
+    type: "diagramGroup",
+    position: group.position,
+    data: {
+      label: group.label,
+      direction: group.direction,
+      fill: group.fill,
+      stroke: group.stroke,
+      textColor: group.textColor,
+    },
+    style: { width: group.width, height: group.height },
+    className: "diagram-group-node",
+    draggable: false,
+    selectable: false,
+    connectable: false,
+    focusable: false,
+    deletable: false,
+    zIndex: -1,
+  }));
+  const nodes: MermaidCanvasNode[] = [
+    ...groupNodes,
+    ...state.nodes.map<MermaidFlowNode>(node => ({
       ...oldNodes.get(node.id), ...node, type: "diagram",
       draggable: !node.data.locked, connectable: !node.data.locked,
     })),
+  ];
+  return {
+    state,
+    nodes,
     edges: state.edges.map<MermaidFlowEdge>(edge => {
       const arrow = edge.arrow ?? "end";
       const color = edge.stroke ?? EDGE_COLORS[edge.color ?? "slate"] ?? EDGE_COLORS.slate!;
       const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 };
       const dash = edge.style === "dashed" ? "8 5" : edge.style === "dotted" ? "2 4" : undefined;
       const dark = state.theme === "dark";
+      const sourceIsGroup = groupIds.has(edge.source);
+      const targetIsGroup = groupIds.has(edge.target);
       return {
         ...edge,
         selected: oldEdges.get(edge.id)?.selected,
@@ -63,6 +131,8 @@ export function mermaidFlowToReactFlow(state: MermaidFlow, previous?: { nodes: M
         labelBgStyle: { fill: dark ? "#1e293b" : "#ffffff", fillOpacity: 0.92 },
         labelBgPadding: [4, 2] as [number, number],
         labelBgBorderRadius: 4,
+        ...(sourceIsGroup ? { sourceHandle: groupSourceHandle(direction) } : {}),
+        ...(targetIsGroup ? { targetHandle: groupTargetHandle(direction) } : {}),
         markerStart: arrow === "start" || arrow === "both" ? marker : undefined,
         markerEnd: arrow === "end" || arrow === "both" ? marker : undefined,
       };

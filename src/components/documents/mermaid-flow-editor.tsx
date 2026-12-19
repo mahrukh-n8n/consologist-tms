@@ -24,7 +24,7 @@ import {
   sourceToMermaidFlow, withMermaidDirection,
   type MermaidDirection, type MermaidFlow, type MermaidFlowNode, type MermaidTheme,
 } from "@/lib/documents/mermaid-flow";
-import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidFlowNode as FlowNode } from "./mermaid-flow-nodes";
+import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidCanvasNode, type MermaidFlowNode as FlowNode } from "./mermaid-flow-nodes";
 
 const COLORS: { value: NonNullable<MermaidFlowNode["data"]["color"]>; label: string; swatch: string; stroke: string }[] = [
   { value: "slate", label: "Slate", swatch: "#94a3b8", stroke: "#64748b" },
@@ -157,7 +157,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [draftSource, setDraftSource] = useState(state.source);
   const [codeCollapsed, setCodeCollapsed] = useState(false);
-  const instance = useRef<ReactFlowInstance<FlowNode, Edge> | null>(null);
+  const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -166,7 +166,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
   useEffect(() => {
     const frame = requestAnimationFrame(() => { void instance.current?.fitView({ padding: 0.15, maxZoom: 1 }); });
     return () => cancelAnimationFrame(frame);
-  }, [state.nodes.length, expanded]);
+  }, [state.source, state.nodes.length, state.groups?.length, expanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -180,7 +180,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
     return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKeyDown, true); };
   }, [expanded]);
 
-  const selectedNodes = flow.nodes.filter(node => node.selected);
+  const selectedNodes = flow.nodes.filter((node): node is FlowNode => node.type === "diagram" && node.selected === true);
   const selectedEdges = flow.edges.filter(edge => edge.selected);
   const singleNode = selectedNodes.length === 1 && selectedEdges.length === 0 ? selectedNodes[0] : undefined;
   const singleEdge = selectedEdges.length === 1 && selectedNodes.length === 0 ? selectedEdges[0] : undefined;
@@ -199,7 +199,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
   const theme = state.theme ?? "default";
   const direction = mermaidDirection(state.source);
 
-  function changeNodes(changes: NodeChangeset<FlowNode>) {
+  function changeNodes(changes: NodeChangeset<MermaidCanvasNode>) {
     setFlow(current => ({ ...current, nodes: changes.applyTo(current.nodes) }));
     const positions = new Map(changes.getByType("position").flatMap(change => change.position && !change.dragging ? [[change.id, change.position] as const] : []));
     if (!positions.size) return;
@@ -319,6 +319,9 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
       ...state,
       nodes: state.nodes.filter(node => !removableNodeIds.has(node.id)),
       edges: state.edges.filter(edge => !edgeIds.has(edge.id) && !removableNodeIds.has(edge.source) && !removableNodeIds.has(edge.target)),
+      ...(state.groups ? {
+        groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => !removableNodeIds.has(id)) })),
+      } : {}),
     });
   }
 
@@ -577,7 +580,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
           </div>
         </div>}
         <div ref={canvasRef} className="diagram-surface relative min-h-0 w-full" data-background="default" aria-label="Mermaid diagram canvas">
-          <ReactFlow<FlowNode, Edge>
+          <ReactFlow<MermaidCanvasNode, Edge>
             id={flowId} nodes={flow.nodes} edges={flow.edges} nodeTypes={mermaidNodeTypes}
             onInit={value => { instance.current = value; }}
             onNodesChange={changeNodes} onEdgesChange={changeEdges} onConnect={connect}

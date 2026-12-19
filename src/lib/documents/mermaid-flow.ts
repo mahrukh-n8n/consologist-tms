@@ -20,10 +20,25 @@ const coordinate = z.number().min(-MAX_DIAGRAM_COORDINATE).max(MAX_DIAGRAM_COORD
 const label = z.string().max(MAX_DIAGRAM_LABEL);
 const customColor = z.string().min(2).max(32).regex(/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/);
 
+const groupSchema = z.strictObject({
+  id: idSchema,
+  label,
+  direction: z.enum(MERMAID_DIRECTIONS).optional(),
+  fill: customColor.optional(),
+  stroke: customColor.optional(),
+  textColor: customColor.optional(),
+  parentId: idSchema.optional(),
+  nodeIds: z.array(idSchema).max(MAX_DIAGRAM_NODES),
+  position: z.strictObject({ x: coordinate, y: coordinate }),
+  width: z.number().min(0).max(MAX_DIAGRAM_COORDINATE),
+  height: z.number().min(0).max(MAX_DIAGRAM_COORDINATE),
+});
+
 export const mermaidFlowSchema = z.strictObject({
   version: z.literal(1),
   source: z.string().max(MAX_MERMAID_SOURCE),
   theme: z.enum(MERMAID_THEMES).optional(),
+  groups: z.array(groupSchema).max(MAX_DIAGRAM_NODES).optional(),
   nodes: z.array(z.strictObject({
     id: idSchema,
     position: z.strictObject({ x: coordinate, y: coordinate }),
@@ -48,12 +63,27 @@ export const mermaidFlowSchema = z.strictObject({
 }).superRefine((state, ctx) => {
   const nodeIds = new Set(state.nodes.map(node => node.id));
   if (nodeIds.size !== state.nodes.length) ctx.addIssue({ code: "custom", path: ["nodes"], message: "Node IDs must be unique." });
+  const groupIds = new Set((state.groups ?? []).map(group => group.id));
+  if (groupIds.size !== (state.groups ?? []).length) ctx.addIssue({ code: "custom", path: ["groups"], message: "Group IDs must be unique." });
+  const groupsById = new Map((state.groups ?? []).map(group => [group.id, group]));
+  for (const [index, group] of (state.groups ?? []).entries()) {
+    if (nodeIds.has(group.id)) ctx.addIssue({ code: "custom", path: ["groups", index, "id"], message: "Group IDs must not collide with node IDs." });
+    if (group.parentId && !groupIds.has(group.parentId)) ctx.addIssue({ code: "custom", path: ["groups", index, "parentId"], message: "Parent group must exist." });
+    const ancestors = new Set([group.id]);
+    for (let parentId = group.parentId; parentId; parentId = groupsById.get(parentId)?.parentId) {
+      if (ancestors.has(parentId)) { ctx.addIssue({ code: "custom", path: ["groups", index, "parentId"], message: "Group hierarchy must not contain cycles." }); break; }
+      ancestors.add(parentId);
+    }
+    for (const nodeId of group.nodeIds) {
+      if (!nodeIds.has(nodeId)) ctx.addIssue({ code: "custom", path: ["groups", index, "nodeIds"], message: "Group members must reference existing nodes." });
+    }
+  }
   const edgeIds = new Set<string>();
   for (const [index, edge] of state.edges.entries()) {
     if (edgeIds.has(edge.id)) ctx.addIssue({ code: "custom", path: ["edges", index, "id"], message: "Edge IDs must be unique." });
     edgeIds.add(edge.id);
-    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) {
-      ctx.addIssue({ code: "custom", path: ["edges", index], message: "Both edge endpoints must reference existing nodes." });
+    if ((!nodeIds.has(edge.source) && !groupIds.has(edge.source)) || (!nodeIds.has(edge.target) && !groupIds.has(edge.target))) {
+      ctx.addIssue({ code: "custom", path: ["edges", index], message: "Both edge endpoints must reference existing nodes or groups." });
     }
   }
 });
@@ -61,6 +91,7 @@ export const mermaidFlowSchema = z.strictObject({
 export type MermaidFlow = z.infer<typeof mermaidFlowSchema>;
 export type MermaidFlowNode = MermaidFlow["nodes"][number];
 export type MermaidFlowEdge = MermaidFlow["edges"][number];
+export type MermaidFlowGroup = NonNullable<MermaidFlow["groups"]>[number];
 
 const SHAPE_DELIMITERS: { open: string; close: string; kind: DiagramNodeKind }[] = [
   { open: "(((", close: ")))", kind: "circle" },
@@ -121,7 +152,14 @@ export function parseMermaidFlowDocument(code: string): { state: MermaidFlow; er
   try { value = JSON.parse(code); }
   catch { return { error: "Expected valid Mermaid editor JSON." }; }
   const parsed = mermaidFlowSchema.safeParse(value);
-  if (parsed.success) return { state: parsed.data };
+  if (parsed.success) {
+    const state = parsed.data;
+    if (!state.groups?.length && /^\s*subgraph\b/mi.test(state.source)) {
+      const upgraded = sourceToMermaidFlow(state.source, state);
+      if (upgraded.state) return { state: upgraded.state };
+    }
+    return { state };
+  }
   const issue = parsed.error.issues[0]!;
   return { error: `${issue.path.join(".") || "Diagram"}: ${issue.message}` };
 }
@@ -217,6 +255,7 @@ function splitLineStatements(line: string): string[] {
 
 type StyleData = { fill?: string; stroke?: string; textColor?: string };
 type RawNode = { id: string; rawId: string; label: string; kind: DiagramNodeKind; explicit: boolean; color?: DiagramColor; classes: Set<string> } & StyleData;
+type RawGroup = { id: string; rawId: string; label: string; direction?: MermaidDirection; parentId?: string; nodeIds: Set<string>; classes: Set<string> } & StyleData;
 type RawEdge = { source: string; target: string; label?: string; type: DiagramEdgeType; style: DiagramEdgeStyle; arrow: DiagramArrow; stroke?: string };
 
 function validCustomColor(value: string): string | undefined {
@@ -322,23 +361,212 @@ function safeNodeId(rawId: string, idMap: Map<string, string>, used: Set<string>
   return candidate;
 }
 
-export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; edges: MermaidFlowEdge[]; direction: string } | { error: string } {
+type LayoutSize = { width: number; height: number };
+type ScopeLayout = {
+  positions: Map<string, { x: number; y: number }>;
+  sizes: Map<string, LayoutSize>;
+  items: string[];
+  size: LayoutSize;
+};
+
+const GROUP_PAD_X = 24;
+const GROUP_HEADER = 40;
+const GROUP_PAD_BOTTOM = 24;
+
+function estimateNodeSize(data: MermaidFlowNode["data"]): LayoutSize {
+  const lines = data.label.split("\n");
+  const textWidth = Math.max(...lines.map(line => line.length), 1) * 7.5 + 32;
+  let width = Math.max(150, Math.min(240, textWidth));
+  let height = Math.max(54, lines.length * 18 + 28);
+  if (data.kind === "decision") { width = Math.max(width, 210); height = Math.max(height, 100); }
+  if (data.kind === "circle") { width = Math.max(width, 140); height = Math.max(height, 120); }
+  if (data.kind === "hexagon") width = Math.max(width, 180);
+  if (data.kind === "text") { width = Math.min(width, 200); height = Math.max(height, 36); }
+  return { width, height };
+}
+
+function assignLayers(items: string[], edges: { source: string; target: string }[], order: Map<string, number>) {
+  const outgoing = new Map(items.map(id => [id, [] as string[]]));
+  const incoming = new Map(items.map(id => [id, 0]));
+  for (const edge of edges) {
+    if (edge.source === edge.target) continue;
+    outgoing.get(edge.source)?.push(edge.target);
+    incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
+  }
+  const layers = new Map(items.map(id => [id, 0]));
+  const queue = items.filter(id => incoming.get(id) === 0).sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+  const processed = new Set<string>();
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (processed.has(current)) continue;
+    processed.add(current);
+    for (const target of outgoing.get(current) ?? []) {
+      layers.set(target, Math.max(layers.get(target) ?? 0, (layers.get(current) ?? 0) + 1));
+      incoming.set(target, (incoming.get(target) ?? 1) - 1);
+      if (incoming.get(target) === 0) queue.push(target);
+    }
+  }
+  const lastLayer = Math.max(0, ...layers.values());
+  for (const id of items) if (!processed.has(id)) layers.set(id, lastLayer + 1);
+  return layers;
+}
+
+/** Lay out nested Mermaid subgraphs, including edges that connect subgraph containers. */
+function layoutFlowWithGroups(state: Pick<MermaidFlow, "nodes" | "edges" | "groups">, direction: MermaidDirection) {
+  const groups = state.groups ?? [];
+  const groupMap = new Map(groups.map(group => [group.id, group]));
+  const nodeGroup = new Map<string, string>();
+  for (const group of groups) for (const id of group.nodeIds) if (!nodeGroup.has(id)) nodeGroup.set(id, group.id);
+  const scopeOf = (id: string) => groupMap.has(id) ? (groupMap.get(id)!.parentId ?? null) : (nodeGroup.get(id) ?? null);
+  const layouts = new Map<string | null, ScopeLayout>();
+
+  const build = (scope: string | null): ScopeLayout => {
+    const cached = layouts.get(scope);
+    if (cached) return cached;
+    const group = scope ? groupMap.get(scope) : undefined;
+    const scopeDirection = group?.direction ?? direction;
+    const childGroups = groups.filter(item => (item.parentId ?? null) === scope);
+    const childNodes = state.nodes.filter(node => (nodeGroup.get(node.id) ?? null) === scope);
+    const items = [...childGroups.map(item => item.id), ...childNodes.map(node => node.id)];
+    const order = new Map(items.map((id, index) => [id, index]));
+    const sizes = new Map<string, LayoutSize>();
+    for (const child of childGroups) sizes.set(child.id, build(child.id).size);
+    for (const node of childNodes) sizes.set(node.id, estimateNodeSize(node.data));
+    const itemSet = new Set(items);
+    const edges = state.edges.filter(edge => itemSet.has(edge.source) && itemSet.has(edge.target)
+      && scopeOf(edge.source) === scope && scopeOf(edge.target) === scope);
+    const layers = assignLayers(items, edges, order);
+    const layerGroups = new Map<number, string[]>();
+    for (const id of items) {
+      const layer = layers.get(id) ?? 0;
+      layerGroups.set(layer, [...(layerGroups.get(layer) ?? []), id]);
+    }
+    const sortedLayers = [...layerGroups.keys()].sort((a, b) => a - b);
+    const layerGap = scope === null ? 80 : 70;
+    const crossGap = scope === null ? 60 : 50;
+    const vertical = scopeDirection === "TB" || scopeDirection === "BT";
+    const positions = new Map<string, { x: number; y: number }>();
+    let contentWidth = 0;
+    let contentHeight = 0;
+
+    if (vertical) {
+      const metrics = sortedLayers.map(layer => {
+        const ids = [...(layerGroups.get(layer) ?? [])].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+        const width = ids.reduce((sum, id) => sum + sizes.get(id)!.width, 0) + crossGap * Math.max(0, ids.length - 1);
+        const height = Math.max(0, ...ids.map(id => sizes.get(id)!.height));
+        return { ids, width, height };
+      });
+      contentWidth = Math.max(0, ...metrics.map(metric => metric.width));
+      let y = 0;
+      for (const metric of metrics) {
+        let x = (contentWidth - metric.width) / 2;
+        for (const id of metric.ids) {
+          positions.set(id, { x, y });
+          x += sizes.get(id)!.width + crossGap;
+        }
+        y += metric.height + layerGap;
+      }
+      contentHeight = Math.max(0, y - layerGap);
+    } else {
+      const metrics = sortedLayers.map(layer => {
+        const ids = [...(layerGroups.get(layer) ?? [])].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+        const width = Math.max(0, ...ids.map(id => sizes.get(id)!.width));
+        const height = ids.reduce((sum, id) => sum + sizes.get(id)!.height, 0) + crossGap * Math.max(0, ids.length - 1);
+        return { ids, width, height };
+      });
+      contentHeight = Math.max(0, ...metrics.map(metric => metric.height));
+      let x = 0;
+      for (const metric of metrics) {
+        let y = (contentHeight - metric.height) / 2;
+        for (const id of metric.ids) {
+          positions.set(id, { x, y });
+          y += sizes.get(id)!.height + crossGap;
+        }
+        x += metric.width + layerGap;
+      }
+      contentWidth = Math.max(0, x - layerGap);
+    }
+
+    if (scopeDirection === "BT") {
+      for (const [id, position] of positions) position.y = contentHeight - position.y - sizes.get(id)!.height;
+    } else if (scopeDirection === "RL") {
+      for (const [id, position] of positions) position.x = contentWidth - position.x - sizes.get(id)!.width;
+    }
+
+    const size = scope === null
+      ? { width: contentWidth, height: contentHeight }
+      : { width: contentWidth + GROUP_PAD_X * 2, height: contentHeight + GROUP_HEADER + GROUP_PAD_BOTTOM };
+    const layout = { positions, sizes, items, size };
+    layouts.set(scope, layout);
+    return layout;
+  };
+
+  build(null);
+  const nodePositions = new Map<string, { x: number; y: number }>();
+  const groupPositions = new Map<string, { x: number; y: number; width: number; height: number }>();
+  const place = (scope: string | null, offsetX: number, offsetY: number) => {
+    const layout = layouts.get(scope)!;
+    for (const id of layout.items) {
+      const position = layout.positions.get(id)!;
+      const size = layout.sizes.get(id)!;
+      if (groupMap.has(id)) {
+        const absolute = { x: offsetX + position.x, y: offsetY + position.y };
+        groupPositions.set(id, { ...absolute, width: size.width, height: size.height });
+        place(id, absolute.x + GROUP_PAD_X, absolute.y + GROUP_HEADER);
+      } else {
+        nodePositions.set(id, { x: offsetX + position.x, y: offsetY + position.y });
+      }
+    }
+  };
+  place(null, 0, 0);
+  return { nodePositions, groupPositions };
+}
+
+function parseSubgraphHeader(line: string, generatedIndex: number): { rawId: string; label: string } | null {
+  const rest = line.replace(/^subgraph\b\s*/i, "").trim();
+  if (!rest) return null;
+  const ref = parseNodeRef(rest, 0);
+  if (!ref) return { rawId: `subgraph_${generatedIndex}`, label: decodeMermaidLabel(rest) };
+  const after = rest.slice(ref.next).trim();
+  if (ref.label !== undefined) return { rawId: ref.rawId, label: ref.label };
+  if (!after) return { rawId: ref.rawId, label: decodeMermaidLabel(rest) };
+  return { rawId: ref.rawId, label: decodeMermaidLabel(after) };
+}
+
+export function parseMermaidFlow(source: string): {
+  nodes: MermaidFlowNode[]; edges: MermaidFlowEdge[]; groups: MermaidFlowGroup[]; direction: MermaidDirection;
+} | { error: string } {
   const statements = splitStatements(source);
-  if (!statements.length) return { nodes: [], edges: [], direction: "TB" };
+  if (!statements.length) return { nodes: [], edges: [], groups: [], direction: "TB" };
   const headerIndex = statements.findIndex(line => /^(flowchart|graph)\b/i.test(line));
   if (headerIndex < 0) return { error: "Expected a Mermaid flowchart header (flowchart TD or graph LR)." };
   const header = /^(?:flowchart|graph)\s*(?:(TB|TD|BT|RL|LR))?\b/i.exec(statements[headerIndex]!);
-  let direction = (header?.[1] ?? "TB").toUpperCase();
-  if (direction === "TD") direction = "TB";
+  const rawDirection = (header?.[1] ?? "TB").toUpperCase();
+  const direction: MermaidDirection = rawDirection === "TD" ? "TB" : (MERMAID_DIRECTIONS as readonly string[]).includes(rawDirection)
+    ? rawDirection as MermaidDirection : "TB";
   const idMap = new Map<string, string>();
   const usedIds = new Set<string>();
   const nodeMap = new Map<string, RawNode>();
+  const groupMap = new Map<string, RawGroup>();
+  const groupsInOrder: RawGroup[] = [];
   const edgeList: RawEdge[] = [];
   const directStyles = new Map<string, StyleData>();
   const classDefs = new Map<string, StyleData>();
   const classAssignments = new Map<string, string[]>();
   const statementsAfter = statements.flatMap((line, index) => index === headerIndex ? [] : splitLineStatements(line));
 
+  for (const [statementIndex, statement] of statementsAfter.entries()) {
+    const line = statement.trim();
+    if (!/^subgraph\b/i.test(line)) continue;
+    const parsedGroup = parseSubgraphHeader(line, statementIndex + 1);
+    if (!parsedGroup || groupMap.has(parsedGroup.rawId)) continue;
+    const id = safeNodeId(parsedGroup.rawId, idMap, usedIds);
+    const group: RawGroup = { id, rawId: parsedGroup.rawId, label: parsedGroup.label, nodeIds: new Set(), classes: new Set() };
+    groupMap.set(parsedGroup.rawId, group);
+    groupsInOrder.push(group);
+  }
+
+  const groupStack: RawGroup[] = [];
   function ensureNode(ref: { rawId: string; label?: string; kind?: DiagramNodeKind; className?: string }): RawNode {
     const id = safeNodeId(ref.rawId, idMap, usedIds);
     let node = nodeMap.get(id);
@@ -352,13 +580,35 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
       node.explicit = node.explicit || explicit;
     }
     if (ref.className) node.classes.add(ref.className);
+    const currentGroup = groupStack.at(-1);
+    if (currentGroup) currentGroup.nodeIds.add(id);
     return node;
   }
+  function referenceId(ref: { rawId: string; label?: string; kind?: DiagramNodeKind; className?: string }): string {
+    const group = groupMap.get(ref.rawId);
+    if (group) return group.id;
+    return ensureNode(ref).id;
+  }
 
-  for (const statement of statementsAfter) {
+  for (const [statementIndex, statement] of statementsAfter.entries()) {
     const line = statement.trim();
     if (!line) continue;
-    if (/^(?:subgraph|end|direction|linkStyle|click|accTitle|accDescr)\b/i.test(line)) continue;
+    if (/^subgraph\b/i.test(line)) {
+      const parsedGroup = parseSubgraphHeader(line, statementIndex + 1);
+      const group = parsedGroup ? groupMap.get(parsedGroup.rawId) : undefined;
+      if (group) { group.parentId = groupStack.at(-1)?.id; groupStack.push(group); }
+      continue;
+    }
+    if (/^end\b/i.test(line)) { groupStack.pop(); continue; }
+    const directionMatch = /^direction\s+(TB|TD|BT|RL|LR)\b/i.exec(line);
+    if (directionMatch) {
+      const value = directionMatch[1]!.toUpperCase();
+      const nextDirection: MermaidDirection = value === "TD" ? "TB" : value as MermaidDirection;
+      const currentGroup = groupStack.at(-1);
+      if (currentGroup) currentGroup.direction = nextDirection;
+      continue;
+    }
+    if (/^(?:linkStyle|click|accTitle|accDescr)\b/i.test(line)) continue;
     const classDefMatch = /^classDef\s+([A-Za-z0-9_-]+)\s+(.+)$/i.exec(line);
     if (classDefMatch) {
       classDefs.set(classDefMatch[1]!, parseStyleDeclarations(classDefMatch[2] ?? ""));
@@ -379,9 +629,8 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
     let pos = 0;
     const first = parseNodeRef(line, pos);
     if (!first) return { error: `Unsupported Mermaid syntax: ${line}` };
-    ensureNode(first);
+    const sources: string[] = [referenceId(first)];
     pos = first.next;
-    const sources: string[] = [safeNodeId(first.rawId, idMap, usedIds)];
     let guard = 0;
     while (pos < line.length && guard++ < MAX_DIAGRAM_NODES * 2) {
       while (pos < line.length && /\s/.test(line[pos]!)) pos++;
@@ -390,8 +639,7 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
         pos++;
         const extra = parseNodeRef(line, pos);
         if (!extra) return { error: `Unsupported Mermaid node list in: ${line}` };
-        ensureNode(extra); pos = extra.next;
-        sources.push(safeNodeId(extra.rawId, idMap, usedIds));
+        sources.push(referenceId(extra)); pos = extra.next;
         continue;
       }
       const link = parseLink(line, pos);
@@ -399,16 +647,14 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
       pos = link.next;
       const target = parseNodeRef(line, pos);
       if (!target) return { error: `Unsupported Mermaid edge in: ${line}` };
-      ensureNode(target); pos = target.next;
-      const targets = [safeNodeId(target.rawId, idMap, usedIds)];
+      const targets = [referenceId(target)]; pos = target.next;
       for (;;) {
         let next = pos;
         while (next < line.length && /\s/.test(line[next]!)) next++;
         if (line[next] !== "&") break;
         const extra = parseNodeRef(line, next + 1);
         if (!extra) return { error: `Unsupported Mermaid node list in: ${line}` };
-        ensureNode(extra); pos = extra.next;
-        targets.push(safeNodeId(extra.rawId, idMap, usedIds));
+        targets.push(referenceId(extra)); pos = extra.next;
       }
       for (const sourceId of sources) for (const targetId of targets) {
         edgeList.push({ source: sourceId, target: targetId, label: link.label, type: link.type, style: link.style, arrow: link.arrow });
@@ -422,6 +668,11 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
 
   const rawNodes = [...nodeMap.values()];
   for (const rawId of classAssignments.keys()) {
+    const group = groupMap.get(rawId);
+    if (group) {
+      for (const name of classAssignments.get(rawId) ?? []) group.classes.add(name);
+      continue;
+    }
     if (!idMap.has(rawId)) continue;
     const node = nodeMap.get(idMap.get(rawId)!);
     if (node) for (const name of classAssignments.get(rawId) ?? []) node.classes.add(name);
@@ -438,6 +689,14 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
     if (merged.stroke) node.stroke = merged.stroke;
     if (merged.textColor) node.textColor = merged.textColor;
   }
+  for (const group of groupsInOrder) {
+    const merged: StyleData = {};
+    for (const className of group.classes) Object.assign(merged, classDefs.get(className));
+    Object.assign(merged, directStyles.get(group.rawId));
+    if (merged.fill) group.fill = merged.fill;
+    if (merged.stroke) group.stroke = merged.stroke;
+    if (merged.textColor) group.textColor = merged.textColor;
+  }
 
   const dataFor = (node: RawNode) => ({
     label: node.label, kind: node.kind,
@@ -451,6 +710,31 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
     id: `e${index + 1}`, source: edge.source, target: edge.target,
     ...(edge.label ? { label: edge.label } : {}), type: edge.type, style: edge.style, arrow: edge.arrow,
   }));
+  const edges: MermaidFlowEdge[] = diagramEdges.map(edge => ({
+    id: edge.id, source: edge.source, target: edge.target,
+    ...(edge.label ? { label: edge.label } : {}), type: edge.type, style: edge.style, arrow: edge.arrow,
+  }));
+  const baseGroups: MermaidFlowGroup[] = groupsInOrder.map(group => ({
+    id: group.id, label: group.label, nodeIds: [...group.nodeIds], position: { x: 0, y: 0 }, width: 0, height: 0,
+    ...(group.direction ? { direction: group.direction } : {}),
+    ...(group.parentId ? { parentId: group.parentId } : {}),
+    ...(group.fill ? { fill: group.fill } : {}),
+    ...(group.stroke ? { stroke: group.stroke } : {}),
+    ...(group.textColor ? { textColor: group.textColor } : {}),
+  }));
+
+  if (baseGroups.length) {
+    const layout = layoutFlowWithGroups({ nodes: diagramNodes as MermaidFlowNode[], edges, groups: baseGroups }, direction);
+    const positionedNodes: MermaidFlowNode[] = rawNodes.map(node => ({
+      id: node.id, position: layout.nodePositions.get(node.id) ?? { x: 0, y: 0 }, data: dataFor(node),
+    }));
+    const groups: MermaidFlowGroup[] = baseGroups.map(group => {
+      const box = layout.groupPositions.get(group.id);
+      return { ...group, position: { x: box?.x ?? 0, y: box?.y ?? 0 }, width: box?.width ?? 0, height: box?.height ?? 0 };
+    });
+    return { nodes: positionedNodes, edges, groups, direction };
+  }
+
   const laidOut = layoutDiagram({ version: 1, nodes: diagramNodes, edges: diagramEdges }, direction === "LR" || direction === "RL" ? "horizontal" : "vertical");
   const positions = new Map(laidOut.nodes.map(node => [node.id, node.position]));
   const positionedNodes: MermaidFlowNode[] = rawNodes.map(node => {
@@ -461,22 +745,19 @@ export function parseMermaidFlow(source: string): { nodes: MermaidFlowNode[]; ed
       data: dataFor(node),
     };
   });
-  const edges: MermaidFlowEdge[] = diagramEdges.map(edge => ({
-    id: edge.id, source: edge.source, target: edge.target,
-    ...(edge.label ? { label: edge.label } : {}), type: edge.type, style: edge.style, arrow: edge.arrow,
-  }));
-  return { nodes: positionedNodes, edges, direction };
+  return { nodes: positionedNodes, edges, groups: [], direction };
 }
 
 export function sourceToMermaidFlow(source: string, previous?: MermaidFlow): { state: MermaidFlow; error?: never } | { state?: never; error: string } {
   const parsed = parseMermaidFlow(source);
   if ("error" in parsed) return { error: parsed.error };
   const previousNodes = new Map(previous?.nodes.map(node => [node.id, node]));
+  const groupedNodeIds = new Set(parsed.groups.flatMap(group => group.nodeIds));
   const nodes: MermaidFlowNode[] = parsed.nodes.map(node => {
     const prior = previousNodes.get(node.id);
     return {
       ...node,
-      position: prior?.position ?? node.position,
+      position: prior && !groupedNodeIds.has(node.id) ? prior.position : node.position,
       data: {
         ...node.data,
         ...(node.data.color ? {} : prior?.data.color ? { color: prior.data.color } : {}),
@@ -491,6 +772,7 @@ export function sourceToMermaidFlow(source: string, previous?: MermaidFlow): { s
   });
   return { state: {
     version: 1, source, nodes, edges: parsed.edges,
+    ...(parsed.groups.length ? { groups: parsed.groups } : {}),
     ...(previous?.theme ? { theme: previous.theme } : {}),
   } };
 }
@@ -515,13 +797,29 @@ export function withMermaidDirection(source: string, direction: MermaidDirection
 
 export function relayoutMermaidFlow(state: MermaidFlow, direction: MermaidDirection = mermaidDirection(state.source)): MermaidFlow {
   if (!state.nodes.length) return state;
+  const source = withMermaidDirection(state.source, direction);
+  if (state.groups?.length) {
+    const layout = layoutFlowWithGroups({ nodes: state.nodes, edges: state.edges, groups: state.groups }, direction);
+    return {
+      ...state,
+      source,
+      nodes: state.nodes.map(node => {
+        if (node.data.locked) return node;
+        return { ...node, position: layout.nodePositions.get(node.id) ?? node.position };
+      }),
+      groups: state.groups.map(group => {
+        const box = layout.groupPositions.get(group.id);
+        return box ? { ...group, position: { x: box.x, y: box.y }, width: box.width, height: box.height } : group;
+      }),
+    };
+  }
   const diagramNodes: Diagram["nodes"] = state.nodes.map(node => ({ id: node.id, position: node.position, data: { label: node.data.label, kind: node.data.kind } }));
   const diagramEdges: Diagram["edges"] = state.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target }));
   const laidOut = layoutDiagram({ version: 1, nodes: diagramNodes, edges: diagramEdges }, direction === "LR" || direction === "RL" ? "horizontal" : "vertical");
   const positions = new Map(laidOut.nodes.map(node => [node.id, node.position]));
   return {
     ...state,
-    source: withMermaidDirection(state.source, direction),
+    source,
     nodes: state.nodes.map(node => {
       if (node.data.locked) return node;
       const position = positions.get(node.id) ?? node.position;

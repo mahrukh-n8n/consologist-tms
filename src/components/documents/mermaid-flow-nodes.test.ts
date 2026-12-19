@@ -12,6 +12,26 @@ describe("mermaidFlowToReactFlow", () => {
     expect(edge.markerEnd).toBeDefined();
   });
 
+
+  it("renders subgraphs as background group nodes and connects group edges through their handles", () => {
+    const parsed = sourceToMermaidFlow(`flowchart TD
+  subgraph KEY["Key"]
+    K1["Used"] --- K2["Backup"]
+  end
+  subgraph P1["01 · Setup"]
+    A1["Brief"] --> A2["Check"]
+  end
+  KEY --- P1`);
+    if (!parsed.state) throw new Error(parsed.error);
+    const view = mermaidFlowToReactFlow(parsed.state);
+    const groups = view.nodes.filter(node => node.type === "diagramGroup");
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ id: "KEY", zIndex: -1, selectable: false, style: { width: expect.any(Number), height: expect.any(Number) } });
+    expect(view.nodes.filter(node => node.type === "diagram")).toHaveLength(4);
+    const groupEdge = view.edges.find(edge => edge.source === "KEY" && edge.target === "P1");
+    expect(groupEdge).toMatchObject({ sourceHandle: "bottom", targetHandle: "top" });
+  });
+
   it("uses explicit edge colors and dashed paths", () => {
     const parsed = sourceToMermaidFlow("flowchart LR\n  A --> B");
     if (!parsed.state) throw new Error(parsed.error);

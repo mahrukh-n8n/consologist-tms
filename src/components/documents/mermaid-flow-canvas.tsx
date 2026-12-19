@@ -8,17 +8,17 @@ import { Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { MermaidFlow } from "@/lib/documents/mermaid-flow";
-import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidFlowNode } from "./mermaid-flow-nodes";
+import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidCanvasNode } from "./mermaid-flow-nodes";
 
 export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
   const [expanded, setExpanded] = useState(false);
   const view = useMemo(() => mermaidFlowToReactFlow(flow), [flow]);
-  const instance = useRef<ReactFlowInstance<MermaidFlowNode, Edge> | null>(null);
+  const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(null);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => { void instance.current?.fitView({ padding: 0.15, maxZoom: 1 }); });
     return () => cancelAnimationFrame(frame);
-  }, [flow.nodes.length, expanded]);
+  }, [flow.source, flow.nodes.length, flow.groups?.length, expanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -41,7 +41,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
             {expanded ? <Minimize2 /> : <Maximize2 />}<span>{expanded ? "Exit full screen" : "Full screen"}</span>
           </Button>
         </div>
-        <ReactFlow<MermaidFlowNode, Edge>
+        <ReactFlow<MermaidCanvasNode, Edge>
           nodes={view.nodes} edges={view.edges} nodeTypes={mermaidNodeTypes}
           onInit={value => { instance.current = value; }}
           nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}

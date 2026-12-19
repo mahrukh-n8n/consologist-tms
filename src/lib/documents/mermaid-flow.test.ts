@@ -65,6 +65,55 @@ flowchart LR
     expect(parsed.nodes.find(node => node.id === "B")!.position.x).toBeGreaterThan(parsed.nodes.find(node => node.id === "A")!.position.x);
   });
 
+
+  it("parses subgraphs as nested containers and lays out their LR contents", () => {
+    const source = `flowchart TD
+  subgraph KEY["Key"]
+    direction LR
+    K1["Used"] --- K2["Backup"]
+  end
+  subgraph P1["01 · Setup"]
+    direction LR
+    A1["TMS brief"] --> A2["Seller Central"] --> A3["Check"]
+  end
+  KEY --- P1
+  style KEY fill:#E2E8F0,stroke:#94A3B8,color:#0F172A
+  classDef used fill:#DCFCE7
+  class K1 used`;
+    const parsed = parseMermaidFlow(source);
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(parsed.groups.map(group => [group.id, group.label, group.direction, group.nodeIds])).toEqual([
+      ["KEY", "Key", "LR", ["K1", "K2"]],
+      ["P1", "01 · Setup", "LR", ["A1", "A2", "A3"]],
+    ]);
+    expect(parsed.groups[0]).toMatchObject({ fill: "#E2E8F0", stroke: "#94A3B8", textColor: "#0F172A" });
+    expect(parsed.nodes.map(node => node.id)).toEqual(["K1", "K2", "A1", "A2", "A3"]);
+    expect(parsed.nodes.find(node => node.id === "K1")?.data.color).toBe("green");
+    expect(parsed.edges.find(edge => edge.source === "KEY" && edge.target === "P1")).toMatchObject({ arrow: "none" });
+    expect(parsed.groups[0]!.position.y).toBeLessThan(parsed.groups[1]!.position.y);
+    expect(parsed.groups[0]!.width).toBeGreaterThan(200);
+    const positions = Object.fromEntries(parsed.nodes.map(node => [node.id, node.position]));
+    expect(positions.A1!.x).toBeLessThan(positions.A2!.x);
+    expect(positions.A2!.x).toBeLessThan(positions.A3!.x);
+    expect(positions.A1!.y).toBe(positions.A2!.y);
+    const state = sourceToMermaidFlow(source);
+    if (!state.state) throw new Error(state.error);
+    expect(state.state.groups).toHaveLength(2);
+    expect(parseMermaidFlowDocument(JSON.stringify(state.state)).state).toEqual(state.state);
+    const legacy = {
+      ...state.state,
+      groups: undefined,
+      nodes: [
+        ...state.state.nodes,
+        { id: "KEY", position: { x: 0, y: 0 }, data: { label: "Key", kind: "process" as const } },
+        { id: "P1", position: { x: 0, y: 0 }, data: { label: "01 · Setup", kind: "process" as const } },
+      ],
+    };
+    const upgraded = parseMermaidFlowDocument(JSON.stringify(legacy)).state;
+    expect(upgraded?.groups).toHaveLength(2);
+    expect(upgraded?.nodes.some(node => node.id === "KEY" || node.id === "P1")).toBe(false);
+  });
+
   it("rejects non-flowchart or malformed source clearly", () => {
     expect(parseMermaidFlow("sequenceDiagram\nA->>B: Hi")).toMatchObject({ error: expect.stringContaining("flowchart header") });
     expect(parseMermaidFlow("flowchart TD\nA -->")).toMatchObject({ error: expect.stringContaining("Unsupported") });
