@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ReactFlow, Background, Controls, type Edge, type ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -99,6 +99,7 @@ function DiagramNotesRail({ notes, threadNotes, activeNoteIds, unreadNoteIds, se
 
 export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
   const [expanded, setExpanded] = useState(false);
+  const [notesVisible, setNotesVisible] = useState(true);
   const notesContext = useDiagramNotes();
   const diagramKey = useMemo(() => mermaidDiagramKey(flow.source), [flow.source]);
   const diagramNotes = useMemo(() => (notesContext?.notes ?? []).filter(entry => entry.anchor.diagramKey === diagramKey), [diagramKey, notesContext?.notes]);
@@ -170,7 +171,11 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
       className={cn("document-diagram mermaid-flow-view overflow-hidden rounded-lg border border-border bg-card text-foreground",
       expanded ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl" : "my-3")} data-document-diagram="true">
       <div className={cn("diagram-surface relative w-full", expanded ? "min-h-0 flex-1" : "h-[360px]")} data-background="default" aria-label="Mermaid diagram">
-        <div className="absolute right-2 top-2 z-10">
+        <div className="absolute right-2 top-2 z-30 flex gap-2">
+          {expanded && notesContext && <Button type="button" size="sm" variant="outline" onClick={() => setNotesVisible(value => !value)}
+            aria-pressed={notesVisible} aria-label={notesVisible ? "Hide diagram notes" : "Show diagram notes"}>
+            <MessageSquare /><span>{notesVisible ? "Hide notes" : "Show notes"}</span>
+          </Button>}
           <Button type="button" size="sm" variant="outline" onClick={() => setExpanded(value => !value)} aria-label={expanded ? "Exit full screen" : "Full screen diagram"}>
             {expanded ? <Minimize2 /> : <Maximize2 />}<span>{expanded ? "Exit full screen" : "Full screen"}</span>
           </Button>
@@ -192,7 +197,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
           <Controls showInteractive={false} />
         </ReactFlow>
         {!flow.nodes.length && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Empty diagram</div>}
-        {expanded && notesContext && (diagramNotes.length > 0 || selectedAnchor) && <DiagramNotesRail
+        {expanded && notesVisible && notesContext && (diagramNotes.length > 0 || selectedAnchor) && <DiagramNotesRail
           notes={diagramNotes} threadNotes={notesContext.threadNotes} activeNoteIds={activeNoteIds}
           unreadNoteIds={notesContext.unreadNoteIds} selectedAnchor={selectedAnchor} canAddNote={notesContext.canAddNote}
           pending={notesContext.pending} onViewNote={notesContext.onViewNote} onAddNote={notesContext.onAddNote}
