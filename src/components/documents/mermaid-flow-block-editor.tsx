@@ -14,17 +14,22 @@ import { Button } from "@/components/ui/button";
 import {
   MERMAID_FLOW_LANGUAGE,
   RAW_MERMAID_LANGUAGE,
+  isNativeMermaid,
   parseMermaidFlowDocument,
   sourceToMermaidFlow,
 } from "@/lib/documents/mermaid-flow";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { mermaidTemplates } from "@/lib/documents/mermaid-templates";
+import MermaidSourceBlock from "./mermaid-source-block";
 import MermaidFlowCanvas from "./mermaid-flow-canvas";
 import MermaidFlowEditor from "./mermaid-flow-editor";
 
-export const MERMAID_FLOW_SAMPLE = `flowchart TD
-  A[Start] --> B{Ready?}
-  B -->|Yes| C[Launch]
-  B -->|No| D[Revise]
-  D --> B`;
+const templates = Object.entries(mermaidTemplates).map(([label, source]) => ({
+  label,
+  value: label,
+  source,
+  searchText: source.split(/\s/, 1)[0],
+}));
 
 export const mermaidFlowEditorDescriptor: CodeBlockEditorDescriptor = {
   priority: 100,
@@ -37,6 +42,7 @@ export const mermaidFlowEditorDescriptor: CodeBlockEditorDescriptor = {
     const result = useMemo(() => {
       const stored = parseMermaidFlowDocument(code);
       if (stored.state) return { state: stored.state, convertToStored: false };
+      if (isNativeMermaid(code)) return { native: true };
       const raw = sourceToMermaidFlow(code);
       if (raw.state) return { state: raw.state, convertToStored: true };
       return { error: stored.error ?? raw.error };
@@ -62,13 +68,26 @@ export const mermaidFlowEditorDescriptor: CodeBlockEditorDescriptor = {
             </Button>
           </div>
         )}
-        {result.state ? (
+        {result.native || (rawLanguage && !result.state) ? (
+          <MermaidSourceBlock
+            source={code}
+            onChange={readOnly ? undefined : setCode}
+          />
+        ) : result.state ? (
           readOnly ? (
             <MermaidFlowCanvas flow={result.state} />
           ) : (
             <MermaidFlowEditor
               state={result.state}
               onChange={(next) => {
+                if (
+                  next.source !== result.state.source &&
+                  isNativeMermaid(next.source)
+                ) {
+                  setLanguage(RAW_MERMAID_LANGUAGE);
+                  setCode(next.source);
+                  return;
+                }
                 if (convert) setLanguage(MERMAID_FLOW_LANGUAGE);
                 setCode(JSON.stringify(next));
               }}
@@ -90,18 +109,24 @@ export const mermaidFlowEditorDescriptor: CodeBlockEditorDescriptor = {
 export function InsertMermaidFlow() {
   const insertCodeBlock = usePublisher(insertCodeBlock$);
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      onClick={() => {
-        insertCodeBlock({
-          language: RAW_MERMAID_LANGUAGE,
-          code: MERMAID_FLOW_SAMPLE,
-        });
-      }}
-    >
-      <Workflow /> Insert Mermaid
-    </Button>
+    <div className="flex items-center gap-1">
+      <Workflow className="size-4" />
+      <SearchableSelect
+        compact
+        noClear
+        className="w-48"
+        options={templates}
+        value=""
+        placeholder="Insert Mermaid"
+        onChange={(value) => {
+          const template = templates.find((option) => option.value === value);
+          if (template)
+            insertCodeBlock({
+              language: RAW_MERMAID_LANGUAGE,
+              code: template.source,
+            });
+        }}
+      />
+    </div>
   );
 }

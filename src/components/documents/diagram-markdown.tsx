@@ -5,6 +5,7 @@ import type { Components } from "react-markdown";
 import {
   MERMAID_FLOW_LANGUAGE,
   RAW_MERMAID_LANGUAGE,
+  isNativeMermaid,
   codeBlockFromPre,
   parseMermaidFlowDocument,
   sourceToMermaidFlow,
@@ -18,6 +19,10 @@ const MermaidFlowCanvas = dynamic(() => import("./mermaid-flow-canvas"), {
       aria-label="Loading Mermaid diagram"
     />
   ),
+});
+
+const MermaidSourceBlock = dynamic(() => import("./mermaid-source-block"), {
+  ssr: false,
 });
 
 function MarkupError({
@@ -58,6 +63,8 @@ export const diagramMarkdownComponents: Components = {
     }
     const rawMermaid = node && codeBlockFromPre(node, RAW_MERMAID_LANGUAGE);
     if (rawMermaid !== undefined) {
+      if (isNativeMermaid(rawMermaid))
+        return <MermaidSourceBlock source={rawMermaid} />;
       const result = sourceToMermaidFlow(rawMermaid);
       return (
         <div data-document-diagram="true">

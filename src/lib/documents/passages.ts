@@ -7,6 +7,7 @@ import type { DiagramAnchor, Passage } from "./schema";
 import {
   MERMAID_FLOW_LANGUAGE,
   RAW_MERMAID_LANGUAGE,
+  isNativeMermaid,
   codeBlockFromPre,
   mermaidDiagramKey,
   parseMermaidFlowDocument,
@@ -130,6 +131,7 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
       }
       const raw = codeBlockFromPre(child, RAW_MERMAID_LANGUAGE);
       if (raw !== undefined) {
+        if (isNativeMermaid(raw)) continue;
         const parsed = sourceToMermaidFlow(raw);
         if (parsed.state) addDiagram(parsed.state);
         continue;

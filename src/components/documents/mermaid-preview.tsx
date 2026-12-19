@@ -38,12 +38,16 @@ const nodeTypes = {
       src={data.url}
       width={data.width}
       height={data.height}
-      alt="Mermaid flowchart"
+      alt="Mermaid diagram"
     />
   ),
 };
 
-export default function MermaidPreview({ flow }: { flow: MermaidFlow }) {
+export default function MermaidPreview({
+  flow,
+}: {
+  flow: Pick<MermaidFlow, "source" | "theme">;
+}) {
   const { source, theme = "default" } = flow;
   const [result, setResult] = useState<Diagram | string>();
   useEffect(() => {
@@ -78,6 +82,14 @@ export default function MermaidPreview({ flow }: { flow: MermaidFlow }) {
               .querySelector("svg");
             if (!(root instanceof SVGSVGElement))
               throw new Error("Invalid SVG");
+            // Some renderers (notably info) only supply percentage dimensions.
+            if (!root.hasAttribute("viewBox")) {
+              const width =
+                parseFloat(root.style.maxWidth) ||
+                root.width.baseVal.valueInSpecifiedUnits;
+              const height = root.height.baseVal.valueInSpecifiedUnits || 100;
+              root.setAttribute("viewBox", `0 0 ${width} ${height}`);
+            }
             const { width, height } = root.viewBox.baseVal;
             if (!(width > 0 && height > 0))
               throw new Error("Missing diagram bounds");
@@ -94,7 +106,7 @@ export default function MermaidPreview({ flow }: { flow: MermaidFlow }) {
         .catch(() => {
           if (!cancelled)
             setResult(
-              "Mermaid could not render this source. Check the syntax or switch to the canvas.",
+              "Mermaid could not render this diagram. Check the source syntax.",
             );
         });
     }, 180);
@@ -112,6 +124,7 @@ export default function MermaidPreview({ flow }: { flow: MermaidFlow }) {
   return (
     <ReactFlow
       key={result.url}
+      proOptions={{ hideAttribution: true }}
       style={{ background: theme === "dark" ? "#1f2020" : "white" }}
       nodes={[
         {

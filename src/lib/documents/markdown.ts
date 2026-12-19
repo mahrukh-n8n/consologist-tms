@@ -5,6 +5,8 @@ import { MAX_DIAGRAMS } from "./diagrams";
 import {
   MERMAID_FLOW_LANGUAGE,
   RAW_MERMAID_LANGUAGE,
+  isNativeMermaid,
+  MAX_MERMAID_SOURCE,
   parseMermaidFlowDocument,
   sourceToMermaidFlow,
 } from "./mermaid-flow";
@@ -117,6 +119,9 @@ function findDiagramError(tree: Root): string | null {
           ? `Mermaid diagram ${count}: ${result.error} Correct the diagram in Markdown mode.`
           : null;
       }
+      if (node.value.length > MAX_MERMAID_SOURCE)
+        return `Mermaid diagram ${count}: source exceeds ${MAX_MERMAID_SOURCE} characters.`;
+      if (isNativeMermaid(node.value)) return null;
       const result = sourceToMermaidFlow(node.value);
       return result.error
         ? `Mermaid diagram ${count}: ${result.error} Correct the diagram in Markdown mode.`

@@ -13,6 +13,7 @@ import {
   withMermaidDirection,
   wrapMermaidLabel,
 } from "./mermaid-flow";
+import { mermaidTemplates } from "./mermaid-templates";
 import { documentMarkupError } from "./markdown";
 import { documentText } from "./passages";
 
@@ -400,11 +401,32 @@ flowchart LR
     ).toContain("source");
   });
 
+  it.each(Object.entries(mermaidTemplates))(
+    "accepts %s without indexing its code as prose",
+    (_, source) => {
+      const block = "```mermaid\n" + source + "\n```";
+      expect(documentMarkupError(block)).toBeNull();
+      expect(documentText(block)).toBe("");
+    },
+  );
+
+  it("checks native headers, frontmatter, size and count", () => {
+    const wrap = (body: string) => "```mermaid\n" + body + "\n```\n";
+    expect(
+      documentMarkupError(
+        wrap("---\ntitle: Chat\n---\n%% note\nsequenceDiagram\n A->>B: Hi"),
+      ),
+    ).toBeNull();
+    expect(documentMarkupError(wrap("sequenceDiagramFake"))).toBeTruthy();
+    expect(documentMarkupError(wrap("pie\n" + "a".repeat(50000)))).toBeTruthy();
+    expect(documentMarkupError(wrap('pie\n  "A": 1').repeat(21))).toBeTruthy();
+  });
+
   it("validates raw Mermaid blocks and excludes Mermaid code from passage text", () => {
     const rawBlock = "```mermaid\nflowchart TD\n  A[Start] --> B[Done]\n```";
     expect(documentMarkupError(`Before\n\n${rawBlock}\n\nAfter`)).toBeNull();
     expect(
-      documentMarkupError("```mermaid\nsequenceDiagram\n  A->>B: Hi\n```"),
+      documentMarkupError("```mermaid\nunrecognizedDiagram\n  A->>B: Hi\n```"),
     ).toContain("Mermaid diagram 1");
     const built = sourceToMermaidFlow(sample);
     if (!built.state) throw new Error(built.error);

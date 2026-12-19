@@ -1,5 +1,6 @@
 import type { Element } from "hast";
 import { z } from "zod";
+import { mermaidTemplates } from "./mermaid-templates";
 import {
   DIAGRAM_ARROWS,
   DIAGRAM_COLORS,
@@ -328,8 +329,9 @@ export function codeBlockFromPre(
 }
 
 export const MERMAID_FLOW_FORMAT_DESCRIPTION =
+  `Use fenced ${RAW_MERMAID_LANGUAGE} source for all built-in Mermaid families. Only flowcharts support canvas editing and entity anchors. ` +
   `Editable Mermaid flowcharts use a fenced ${MERMAID_FLOW_LANGUAGE} block containing JSON {"version":1,"source":"flowchart TD\\n  A[Start] --> B[Done]","nodes":[...],"edges":[...]}. ` +
-  `The source is Mermaid flowchart/graph text (${RAW_MERMAID_LANGUAGE} code blocks are also rendered read-only). Optional theme selects default/neutral/forest/dark/redux styling. The editor converts source into React Flow nodes/edges; node data includes label, kind (${DIAGRAM_NODE_KINDS.join(", ")}), optional color/fill/stroke/textColor, align, fontSize and locked. ` +
+  `The source is Mermaid flowchart/graph text. Optional theme selects default/neutral/forest/dark/redux styling. The editor converts source into React Flow nodes/edges; node data includes label, kind (${DIAGRAM_NODE_KINDS.join(", ")}), optional color/fill/stroke/textColor, align, fontSize and locked. ` +
   `Edges include id, source, target and optional label, type (${DIAGRAM_EDGE_TYPES.join(", ")}), style (${DIAGRAM_EDGE_STYLES.join(", ")}), arrow (${DIAGRAM_ARROWS.join(", ")}) and color. ` +
   `Limits: ${MAX_DIAGRAM_NODES} nodes, ${MAX_DIAGRAM_EDGES} edges, ${MAX_MERMAID_SOURCE} source characters and ${MAX_DIAGRAM_LABEL}-character labels.`;
 
@@ -445,6 +447,39 @@ function stripFrontmatter(source: string): string {
     if (end >= 0) return lines.slice(end + 1).join("\n");
   }
   return lines.join("\n");
+}
+
+// The canvas models flowcharts only. Other families must retain their source
+// verbatim, including indentation and any embedded flowchart-like text.
+const nativeHeaders = new Set([
+  ...Object.values(mermaidTemplates).map((source) => source.split(/\s/, 1)[0]!),
+  "stateDiagram",
+  "classDiagram-v2",
+  "block",
+  "xychart",
+  "packet",
+  "sankey",
+  "requirement",
+  "architecture",
+  "treemap",
+  "ishikawa",
+]);
+nativeHeaders.delete("flowchart");
+
+export function isNativeMermaid(source: string): boolean {
+  const body = stripFrontmatter(source).replace(/%%\{[\s\S]*?\}%%/g, "");
+  const first = body
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line && !line.startsWith("%%"));
+  const header = first?.split(/[\s:;]/, 1)[0];
+  return (
+    !!header &&
+    (nativeHeaders.has(header) ||
+      /^(?:ishikawa(?:-beta)?|wardley-beta|railroad(?:-ebnf|-abnf|-peg)?-beta)$/i.test(
+        header,
+      ))
+  );
 }
 
 function splitStatements(source: string): string[] {

@@ -439,6 +439,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
           <MermaidPreview flow={flow} />
         ) : (
           <ReactFlow<MermaidCanvasNode, Edge>
+            proOptions={{ hideAttribution: true }}
             nodes={view.nodes}
             edges={view.edges}
             nodeTypes={mermaidNodeTypes}

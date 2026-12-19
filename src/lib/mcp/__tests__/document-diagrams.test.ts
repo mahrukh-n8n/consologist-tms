@@ -84,7 +84,7 @@ it("validates and round-trips Mermaid diagram Markdown through the document MCP 
   await expect(
     write.handler(ctx, {
       ...input,
-      contentMarkdown: "```mermaid\nsequenceDiagram\nA->>B: Hi\n```",
+      contentMarkdown: "```mermaid\nunknownDiagram\nA->>B: Hi\n```",
     }),
   ).rejects.toThrow("Mermaid diagram 1");
   expect(update).not.toHaveBeenCalled();
@@ -136,7 +136,8 @@ it("validates and round-trips Mermaid diagram Markdown through the document MCP 
   );
   expect(update).toHaveBeenCalledOnce();
   const rawMermaid =
-    "Before\n\n```mermaid\nflowchart TD\n  A[Start] --> B[Done]\n```\n\nAfter";
+    "Before\n\n```mermaid\nflowchart TD\n  A[Start] --> B[Done]\n```\n\n" +
+    "```mermaid\nsequenceDiagram\nA->>B: Hi\n```\n\nAfter";
   await write.handler(ctx, {
     ...input,
     version: 2,
