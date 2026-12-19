@@ -329,7 +329,7 @@ export function codeBlockFromPre(
 }
 
 export const MERMAID_FLOW_FORMAT_DESCRIPTION =
-  `Use fenced ${RAW_MERMAID_LANGUAGE} source for all built-in Mermaid families. Only flowcharts support canvas editing and entity anchors. ` +
+  `Use fenced ${RAW_MERMAID_LANGUAGE} source for all built-in Mermaid families. All families support node anchors. For diagramMoves use diagrams[].index, key as diagramKey, node id, x and y. Native offsets are relative to the original layout; zero resets. Flowchart positions are absolute. ` +
   `Editable Mermaid flowcharts use a fenced ${MERMAID_FLOW_LANGUAGE} block containing JSON {"version":1,"source":"flowchart TD\\n  A[Start] --> B[Done]","nodes":[...],"edges":[...]}. ` +
   `The source is Mermaid flowchart/graph text. Optional theme selects default/neutral/forest/dark/redux styling. The editor converts source into React Flow nodes/edges; node data includes label, kind (${DIAGRAM_NODE_KINDS.join(", ")}), optional color/fill/stroke/textColor, align, fontSize and locked. ` +
   `Edges include id, source, target and optional label, type (${DIAGRAM_EDGE_TYPES.join(", ")}), style (${DIAGRAM_EDGE_STYLES.join(", ")}), arrow (${DIAGRAM_ARROWS.join(", ")}) and color. ` +
@@ -432,7 +432,7 @@ function findClosing(text: string, from: number, close: string): number {
   return -1;
 }
 
-function stripFrontmatter(source: string): string {
+export function stripFrontmatter(source: string): string {
   const lines = source.split(/\r?\n/);
   let index = 0;
   while (

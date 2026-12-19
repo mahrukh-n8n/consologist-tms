@@ -55,7 +55,7 @@ export const documentTools: McpToolDefinition[] = [
   {
     name: "documents.get",
     description:
-      "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Set includeDiagramAnchors=true to list stable diagram keys and node/group/edge IDs, labels and ready-to-use passage anchors for entity notes. Pass audioAttachmentId to retrieve a voice recording as MCP audio content.",
+      "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Set includeDiagramAnchors=true to list stable diagram keys and node/group/edge IDs, labels, positions or native offsets for documents.update diagramMoves, and ready-to-use passage anchors for entity notes. Pass audioAttachmentId to retrieve a voice recording as MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",

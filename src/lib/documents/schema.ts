@@ -41,6 +41,12 @@ export const updateDocumentSchema = z.object({
   documentId: z.coerce.number().int().positive(),
   title: z.string().trim().min(1).max(200),
   contentMarkdown: z.string().max(500_000),
+  diagramMoves:z.array(z.strictObject({
+    index:z.number().int().min(0).max(19),
+    diagramKey:z.string().regex(/^[a-z0-9-]{1,64}$/),
+    id:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+    x:z.number().finite(),y:z.number().finite(),
+  })).max(100).optional().describe("Use documents.get includeDiagramAnchors. Set node position (flowchart) or offset from native layout (others), in diagram pixels. Send unchanged contentMarkdown with current version."),
   version: z.coerce.number().int().positive(),
 });
 

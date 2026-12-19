@@ -11,6 +11,7 @@ import {
   makePassage,
 } from "@/lib/documents/passages";
 import {
+  applyDiagramMoves,
   documentMarkupError,
   repairDocumentMarkup,
 } from "@/lib/documents/markdown";
@@ -76,13 +77,18 @@ export async function gkUpdateDocument(
         "This document changed in another window. Reload before saving.",
       );
     }
-    const markupError = documentMarkupError(input.contentMarkdown);
+    let contentMarkdown=input.contentMarkdown;
+    if(input.diagramMoves?.length){
+      if(doc.contentMarkdown!==contentMarkdown)throw new Error("Send unchanged Markdown when moving diagram nodes.");
+      contentMarkdown=applyDiagramMoves(contentMarkdown,updateDocumentSchema.parse(input).diagramMoves!);
+    }
+    const markupError = documentMarkupError(contentMarkdown);
     if (markupError) throw new Error(markupError);
     const updated = await tx.projectDocument.update({
       where: { id: doc.id, version: input.version },
       data: {
         title: input.title,
-        contentMarkdown: input.contentMarkdown,
+        contentMarkdown,
         updatedById: userId,
         version: { increment: 1 },
       },

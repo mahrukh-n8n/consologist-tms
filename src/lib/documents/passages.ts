@@ -1,3 +1,4 @@
+import { readLayout, type Offset } from "./mermaid-layout";
 import type { Element, Root, Text } from "hast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -86,7 +87,7 @@ export function makeDiagramPassage(
 export type DocumentDiagram = {
   key: string;
   source: string;
-  nodes: { id: string; label: string; kind: string }[];
+  nodes: { id: string; label: string; kind: string;offset?:Offset;position?:Offset }[];
   groups: { id: string; label: string }[];
   edges: { id: string; source: string; target: string; label?: string }[];
 };
@@ -96,7 +97,7 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
   const diagrams: DocumentDiagram[] = [];
   function addDiagram(state: {
     source: string;
-    nodes: { id: string; data: { label: string; kind: string } }[];
+    nodes: { id: string; position:Offset; data: { label: string; kind: string } }[];
     groups?: { id: string; label: string }[];
     edges: { id: string; source: string; target: string; label?: string }[];
   }) {
@@ -106,6 +107,7 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
       nodes: state.nodes.map((node) => ({
         id: node.id,
         label: node.data.label,
+        position:node.position,
         kind: node.data.kind,
       })),
       groups: (state.groups ?? []).map((group) => ({
@@ -131,7 +133,11 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
       }
       const raw = codeBlockFromPre(child, RAW_MERMAID_LANGUAGE);
       if (raw !== undefined) {
-        if (isNativeMermaid(raw)) continue;
+        if (isNativeMermaid(raw)) {
+          const {key,source,nodes,error}=readLayout(raw);
+          if (!error) diagrams.push({key,source,nodes,groups:[],edges:[]});
+          continue;
+        }
         const parsed = sourceToMermaidFlow(raw);
         if (parsed.state) addDiagram(parsed.state);
         continue;

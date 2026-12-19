@@ -12,6 +12,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { Layout, Offset } from "@/lib/documents/mermaid-layout";
 import MermaidPreview from "./mermaid-preview";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ function noteAge(iso: string): string {
 }
 
 function DiagramNotesRail({
+  expanded, onClose,
   notes,
   threadNotes,
   activeNoteIds,
@@ -61,6 +63,7 @@ function DiagramNotesRail({
   onReply,
   onReplyVoice,
 }: {
+  expanded:boolean; onClose:()=>void;
   notes: DiagramNoteEntry[];
   threadNotes: Parameters<typeof threadEntries>[0];
   activeNoteIds: number[];
@@ -90,17 +93,17 @@ function DiagramNotesRail({
   return (
     <section
       aria-label="Diagram notes"
-      className="flex max-h-[min(22rem,45dvh)] w-full flex-col overflow-hidden rounded-lg border border-border bg-background/95 text-sm shadow-xl backdrop-blur"
+      className={cn("flex w-full flex-col overflow-hidden border border-border bg-background text-sm shadow-xl",expanded?"h-full":"max-h-[min(22rem,45dvh)] rounded-lg")}
     >
       <div className="border-b border-border px-3 py-2">
-        <p className="font-heading font-bold">Diagram notes ({notes.length})</p>
+        <div className="flex items-center justify-between"><p className="font-heading font-bold">Diagram notes ({notes.length})</p>{expanded && <Button type="button" variant="ghost" size="sm" onClick={onClose}>Close notes</Button>}</div>
         {selectedAnchor ? (
           <p className="truncate text-xs text-muted-foreground">
             Selected {selectedAnchor.entityType}: {selectedAnchor.label}
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            In Canvas, select a node, group or edge to link a note.
+            Select a diagram item to link a note.
           </p>
         )}
       </div>
@@ -259,14 +262,14 @@ function DiagramNotesRail({
   );
 }
 
-export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
+type CanvasProps = {flow:MermaidFlow;layout?:never;onMove?:never} | {flow?:never;layout:Layout;onMove?:(id:string,offset:Offset)=>void};
+export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
   const [expanded, setExpanded] = useState(false);
   const [notesOpen, setNotesOpen] = useState<boolean | null>(null);
-  const notesContext = useDiagramNotes();
-  const diagramKey = useMemo(
-    () => mermaidDiagramKey(flow.source),
-    [flow.source],
-  );
+  const context = useDiagramNotes();
+  const notesContext = onMove ? null : context;
+  const source=flow ? flow.source : layout.source;
+  const diagramKey = useMemo(()=>mermaidDiagramKey(source),[source]);
   const diagramNotes = useMemo(
     () =>
       (notesContext?.notes ?? []).filter(
@@ -285,9 +288,10 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
   const notesVisible =
     notesOpen ?? (diagramNotes.length > 0 || !!selectedAnchor);
   const [sourceMode, setSourceMode] = useState(
-    () => prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
+    () => !!flow && prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
   );
   const view = useMemo(() => {
+    if(!flow)return null;
     const base = mermaidFlowToReactFlow(flow);
     if (!notesVisible || (!diagramNotes.length && !selectedAnchor)) return base;
     const counts = new Map<string, number>();
@@ -334,6 +338,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
       }),
     };
   }, [activeNoteIds, diagramNotes, flow, notesVisible, selectedAnchor]);
+  const railExpanded=expanded && !!notesContext && notesVisible;
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -343,7 +348,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
       void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
     });
     return () => cancelAnimationFrame(frame);
-  }, [flow.source, flow.nodes.length, flow.groups?.length, expanded]);
+  }, [source, flow?.nodes.length, flow?.groups?.length, expanded, railExpanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -379,11 +384,12 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
 
   const content = (
     <div
-      data-theme={flow.theme ?? "default"}
+      data-theme={flow?.theme ?? "default"}
       data-diagram-key={diagramKey}
       data-diagram-notes={notesContext ? "true" : undefined}
       className={cn(
         "document-diagram mermaid-flow-view overflow-hidden rounded-lg border border-border bg-card text-foreground",
+        railExpanded && "md:pr-80",
         expanded
           ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl"
           : "my-3",
@@ -391,7 +397,9 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
       data-document-diagram="true"
     >
       <div className="flex flex-wrap justify-end gap-2 border-b border-border p-2">
-        {flow.source.trim() && (
+        {layout && onMove && <div className="mr-auto flex items-center gap-2 text-xs">Drag items to arrange · arrows to nudge
+        <Button type="button" size="sm" variant="outline" disabled={!layout.nodes.some(n=>n.offset.x||n.offset.y)} onClick={()=>onMove("",{x:0,y:0})}>Reset layout</Button></div>}
+        {flow?.source.trim() && (
           <Button
             type="button"
             size="sm"
@@ -435,7 +443,9 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
         data-background="default"
         aria-label="Mermaid diagram"
       >
-        {sourceMode ? (
+        {layout ? (
+          <MermaidPreview flow={layout} items={{nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:notesVisible?selectedAnchor?.entityId:undefined}}/>
+        ) : sourceMode || !view ? (
           <MermaidPreview flow={flow} />
         ) : (
           <ReactFlow<MermaidCanvasNode, Edge>
@@ -485,7 +495,7 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
             <Controls showInteractive={false} />
           </ReactFlow>
         )}
-        {!sourceMode && !flow.nodes.length && (
+        {flow && !sourceMode && !flow.nodes.length && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
             Empty diagram
           </div>
@@ -496,11 +506,11 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
           hidden={!notesVisible}
           className={
             expanded
-              ? "absolute bottom-3 right-3 z-20 w-[min(20rem,calc(100vw-1.5rem))]"
+              ? "absolute inset-y-0 right-0 z-40 w-[min(20rem,100vw)]"
               : undefined
           }
         >
-          <DiagramNotesRail
+          <DiagramNotesRail expanded={expanded} onClose={()=>setNotesOpen(false)}
             notes={diagramNotes}
             threadNotes={notesContext.threadNotes}
             activeNoteIds={activeNoteIds}

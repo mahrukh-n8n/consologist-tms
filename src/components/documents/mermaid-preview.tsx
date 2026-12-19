@@ -1,5 +1,6 @@
 "use client";
 
+import {MermaidItems, type ItemControls} from "./mermaid-items";
 import { useEffect, useState } from "react";
 import {
   Controls,
@@ -28,9 +29,9 @@ function FitOnResize() {
   return null;
 }
 
-type Diagram = { url: string; width: number; height: number };
+type Diagram = { items?:ItemControls;url: string; width: number; height: number };
 const nodeTypes = {
-  chart: ({ data }: { data: Diagram }) => (
+  chart: ({ data }: { data: Diagram }) => data.items ? <MermaidItems {...data} controls={data.items}/> : (
     // Isolate SVG styles and IDs from document prose and other diagrams.
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -44,8 +45,9 @@ const nodeTypes = {
 };
 
 export default function MermaidPreview({
-  flow,
+  flow,items,
 }: {
+  items?:ItemControls;
   flow: Pick<MermaidFlow, "source" | "theme">;
 }) {
   const { source, theme = "default" } = flow;
@@ -133,7 +135,7 @@ export default function MermaidPreview({
           position: { x: 0, y: 0 },
           width: result.width,
           height: result.height,
-          data: result,
+          data: {...result,items},
         },
       ]}
       nodeTypes={nodeTypes}

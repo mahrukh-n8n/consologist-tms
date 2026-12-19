@@ -52,7 +52,9 @@ it("validates and round-trips Mermaid diagram Markdown through the document MCP 
     },
   );
   const audit = vi.fn();
+  const createNote=vi.fn(async ({data}:{data:Record<string,unknown>})=>({...data,id:8,createdAt:new Date(),replyToId:null}));
   const db = {
+    documentAttachment:{create:createNote},user:{findMany:async()=>[{id:9,fullName:"Tester"}]},
     userCompanyRole: { findUnique: async () => ({ role: "SUPER_ADMIN" }) },
     project: { findFirst: async () => ({ id: 7 }) },
     projectDocument: { findFirst: async () => document, update },
@@ -152,4 +154,22 @@ it("validates and round-trips Mermaid diagram Markdown through the document MCP 
     contentMarkdown: rawMermaid,
     version: 3,
   });
+  async function diagrams(){const response=toToolCallResult(await read.handler(ctx,{documentId:17,includeDiagramAnchors:true})).content[0];if(response?.type!=="text") throw new Error("Expected diagram readback");return JSON.parse(response.text).payload.diagrams;}
+  const [flow,seq]=await diagrams();
+  expect(seq.nodes.map((n:{label:string})=>n.label)).toEqual(["A","B","Hi"]);
+  const move={index:seq.index,diagramKey:seq.key,id:seq.nodes[0].id,x:15,y:-8};
+  const updateInput={...input,version:3,contentMarkdown:rawMermaid};
+  await expect(write.handler(ctx,{...updateInput,diagramMoves:[{...move,id:"bogus"}]})).rejects.toThrow("Unknown diagram");
+  await expect(write.handler(ctx,{...updateInput,diagramMoves:[{...move,diagramKey:"stale"}]})).rejects.toThrow("Diagram changed");
+  await write.handler(ctx,{...updateInput,diagramMoves:[move,{...move,index:0,diagramKey:flow.key,id:"A"}]});
+  const [flowAfter,seqAfter]=await diagrams();
+  expect(flowAfter.nodes[0].position).toEqual({x:15,y:-8});
+  expect(seqAfter.nodes[0].offset).toEqual({x:15,y:-8});
+  expect(seqAfter.key).toEqual(seq.key);
+  const add=documentTools.find(tool=>tool.name==="documents.add_text_note")!;
+  const note={documentId:17,text:"Check actor",passage:seqAfter.nodes[0].anchor};
+  await expect(add.handler(ctx,{...note,passage:seq.nodes[0].anchor})).rejects.toThrow("document changed");
+  await add.handler(ctx,note);
+  expect(createNote).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(createNote.mock.calls[0]![0].data.anchorJson))).toEqual(note.passage);
 });
