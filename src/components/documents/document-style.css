@@ -131,27 +131,27 @@
   align-items: center;
   justify-content: center;
   width: max-content;
-  max-width: 340px;
+  max-width: 180px;
   font-family: var(--font-body), sans-serif;
 }
 .document-diagram .diagram-node-label { display: block; white-space: pre-wrap; }
 .document-diagram .diagram-node-shape {
   width: 100%;
-  padding: 12px 20px;
-  border: 2px solid var(--diagram-border);
-  border-radius: 10px;
+  padding: 14px 18px;
+  border: 1.5px solid var(--diagram-border);
+  border-radius: 6px;
   background: var(--diagram-bg);
   color: var(--diagram-fg);
   text-align: center;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.4;
-  box-shadow: 0 2px 4px rgba(15, 23, 42, .12);
+  box-shadow: none;
 }
 .document-diagram .diagram-node[data-kind="start"] .diagram-node-shape,
-.document-diagram .diagram-node[data-kind="end"] .diagram-node-shape { border-radius: 999px; padding: 10px 24px; }
-.document-diagram .diagram-node[data-kind="end"] .diagram-node-shape { border-width: 3px; }
-.document-diagram .diagram-node[data-kind="decision"] { min-width: 210px; }
+.document-diagram .diagram-node[data-kind="end"] .diagram-node-shape { border-radius: 999px; padding: 14px 24px; }
+.document-diagram .diagram-node[data-kind="end"] .diagram-node-shape { border-width: 2px; }
+.document-diagram .diagram-node[data-kind="decision"] { min-width: 210px; max-width: 220px; }
 .document-diagram .diagram-node[data-kind="decision"] .diagram-node-shape {
   padding: 26px 48px;
   border: 0;
@@ -179,7 +179,7 @@
 .document-diagram .diagram-node[data-size="sm"] .diagram-node-shape { font-size: 11px; }
 .document-diagram .diagram-node[data-size="lg"] .diagram-node-shape { font-size: 16px; padding: 12px 18px; }
 .document-diagram .diagram-node[data-kind="data"] .diagram-node-shape {
-  padding: 12px 28px;
+  padding: 15px 28px;
   border: 0;
   border-radius: 0;
   clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
@@ -200,7 +200,7 @@
 }
 .document-diagram .diagram-node[data-kind="hexagon"] { min-width: 180px; }
 .document-diagram .diagram-node[data-kind="hexagon"] .diagram-node-shape {
-  padding: 12px 30px;
+  padding: 15px 30px;
   border: 0;
   border-radius: 0;
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
@@ -211,7 +211,7 @@
   border-right-width: 6px;
   border-left-style: double;
   border-right-style: double;
-  padding: 10px 22px;
+  padding: 14px 22px;
 }
 .document-diagram .diagram-node[data-kind="text"] { min-width: 60px; max-width: 260px; }
 .document-diagram .diagram-node[data-kind="text"] .diagram-node-shape {
@@ -240,9 +240,9 @@
 .document-diagram .diagram-group {
   width: 100%;
   height: 100%;
-  border: 2px solid #94a3b8;
-  border-radius: 10px;
-  box-shadow: 0 2px 5px rgba(15, 23, 42, .08);
+  border: 1.5px solid #94a3b8;
+  border-radius: 6px;
+  box-shadow: none;
 }
 .document-diagram .diagram-group-label {
   position: absolute;
@@ -282,7 +282,7 @@
 .document-diagram .react-flow__minimap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 
 /* Diagram connection colors and selected edge emphasis */
-.document-diagram .react-flow__edge.diagram-edge .react-flow__edge-path { stroke-width: 2; }
+.document-diagram .react-flow__edge.diagram-edge .react-flow__edge-path { stroke-width: 1.5; }
 .document-diagram .react-flow__edge.diagram-edge-slate .react-flow__edge-path { stroke: #64748b; }
 .document-diagram .react-flow__edge.diagram-edge-blue .react-flow__edge-path { stroke: #2563eb; }
 .document-diagram .react-flow__edge.diagram-edge-green .react-flow__edge-path { stroke: #16a34a; }

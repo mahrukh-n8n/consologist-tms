@@ -7,7 +7,7 @@ describe("mermaidFlowToReactFlow", () => {
     const parsed = sourceToMermaidFlow("flowchart LR\n  A[Start] --> B[Done]\n  style A fill:#dcfce7");
     if (!parsed.state) throw new Error(parsed.error);
     const edge = mermaidFlowToReactFlow(parsed.state).edges[0]!;
-    expect(edge.style).toMatchObject({ stroke: "#64748b", strokeWidth: 2, fill: "none" });
+    expect(edge.style).toMatchObject({ stroke: "#64748b", strokeWidth: 1.5, fill: "none" });
     expect(edge.labelStyle).toEqual({ fill: "#0f172a", fontSize: "11px", fontWeight: 700 });
     expect(edge.markerEnd).toBeDefined();
   });
@@ -32,7 +32,7 @@ describe("mermaidFlowToReactFlow", () => {
     const groupEdge = view.edges.find(edge => edge.source === "KEY" && edge.target === "P1");
     expect(groupEdge).toMatchObject({ sourceHandle: "bottom", targetHandle: "top" });
     const nodeEdge = view.edges.find(edge => edge.source === "A1" && edge.target === "A2");
-    expect(nodeEdge).toMatchObject({ type: "default", sourceHandle: "right", targetHandle: "left" });
+    expect(nodeEdge).toMatchObject({ type: "step", sourceHandle: "right", targetHandle: "left" });
   });
 
   it("normalizes multiline labels from Mermaid source and stored node data", () => {
@@ -53,6 +53,6 @@ describe("mermaidFlowToReactFlow", () => {
     parsed.state.edges[0] = { ...parsed.state.edges[0]!, color: "blue", style: "dashed", stroke: "#123456" };
     const edge = mermaidFlowToReactFlow(parsed.state).edges[0]!;
     expect(edge.style).toMatchObject({ stroke: "#123456", strokeDasharray: "8 5" });
-    expect(edge).toMatchObject({ type: "default", sourceHandle: "right", targetHandle: "left" });
+    expect(edge).toMatchObject({ type: "step", sourceHandle: "right", targetHandle: "left" });
   });
 });

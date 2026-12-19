@@ -148,8 +148,8 @@ export const MERMAID_FLOW_FORMAT_DESCRIPTION =
   `Limits: ${MAX_DIAGRAM_NODES} nodes, ${MAX_DIAGRAM_EDGES} edges, ${MAX_MERMAID_SOURCE} source characters and ${MAX_DIAGRAM_LABEL}-character labels.`;
 
 function normalizeLegacyEdgeTypes(state: MermaidFlow): MermaidFlow {
-  if (!state.edges.length || !state.edges.every(edge => edge.type === "smoothstep")) return state;
-  return { ...state, edges: state.edges.map(edge => ({ ...edge, type: "default" })) };
+  if (!state.edges.length || !state.edges.every(edge => edge.type === "smoothstep" || edge.type === "default")) return state;
+  return { ...state, edges: state.edges.map(edge => ({ ...edge, type: "step" })) };
 }
 
 export function parseMermaidFlowDocument(code: string): { state: MermaidFlow; error?: never } | { state?: never; error: string } {
@@ -350,7 +350,7 @@ function parseLink(text: string, start: number): {
   const arrow: DiagramArrow = startArrow && endToken ? "both" : startArrow ? "start" : endToken ? "end" : "none";
   return {
     label: labelText !== undefined ? decodeMermaidLabel(labelText) : undefined,
-    type: "default", style, arrow, next: pos + length,
+    type: "step", style, arrow, next: pos + length,
   };
 }
 
@@ -384,13 +384,23 @@ function groupHeaderHeight(group: { label: string }) {
   return GROUP_HEADER_PAD + lines * GROUP_HEADER_LINE;
 }
 
+const NODE_MAX_WIDTH = 180;
+const NODE_TEXT_WIDTH = 140;
+const NODE_CHAR_WIDTH = 8.6;
+const NODE_LINE_HEIGHT = 22.4;
+
+function wrappedLineCount(lines: string[], maxChars: number) {
+  return lines.reduce((total, line) => total + Math.max(1, Math.ceil(line.length / maxChars)), 0);
+}
+
 function estimateNodeSize(data: MermaidFlowNode["data"]): LayoutSize {
   const lines = decodeMermaidLabel(data.label).split("\n");
-  const textWidth = Math.max(...lines.map(line => line.length), 1) * 8.5 + 44;
-  let width = Math.max(84, Math.min(340, textWidth));
-  let height = Math.max(49, lines.length * 21 + 28);
-  if (data.kind === "decision") { width = Math.max(width, 210); height = Math.max(height, lines.length * 21 + 56); }
-  if (data.kind === "circle") { width = Math.max(120, Math.min(160, textWidth)); height = Math.max(height, 120); }
+  const naturalWidth = Math.max(...lines.map(line => line.length), 1) * NODE_CHAR_WIDTH + 40;
+  const wrappedLines = wrappedLineCount(lines, Math.floor(NODE_TEXT_WIDTH / NODE_CHAR_WIDTH));
+  let width = Math.max(72, Math.min(NODE_MAX_WIDTH, naturalWidth));
+  let height = Math.max(54, wrappedLines * NODE_LINE_HEIGHT + 31);
+  if (data.kind === "decision") { width = Math.max(width, 210); height = Math.max(height, wrappedLines * NODE_LINE_HEIGHT + 52); }
+  if (data.kind === "circle") { width = Math.max(120, Math.min(160, naturalWidth)); height = Math.max(height, 120); }
   if (data.kind === "hexagon") width = Math.max(width, 180);
   if (data.kind === "text") { width = Math.min(width, 260); height = Math.max(height, 36); }
   return { width, height };

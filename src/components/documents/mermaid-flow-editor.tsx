@@ -217,7 +217,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
     if (!connection.source || !connection.target || state.edges.length >= 300) return;
     if (!state.nodes.some(node => node.id === connection.source) || !state.nodes.some(node => node.id === connection.target)) return;
     onChange({ ...state, edges: [...state.edges, {
-      id: nextEdgeId(state.edges), source: connection.source, target: connection.target, type: "default", arrow: "end",
+      id: nextEdgeId(state.edges), source: connection.source, target: connection.target, type: "step", arrow: "end",
     }] });
   }
 
@@ -504,7 +504,7 @@ export default function MermaidFlowEditor({ state, onChange }: { state: MermaidF
           onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} onChange={event => rename(event.target.value)} />}
         {singleEdge && <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Connection style">
           {EDGE_TYPE_OPTIONS.map(option => {
-            const selected = (singleEdgeData?.type ?? "default") === option.value;
+            const selected = (singleEdgeData?.type ?? "step") === option.value;
             return <Button key={option.value} type="button" size="sm" variant={selected ? "default" : "outline"} aria-pressed={selected}
               onClick={() => updateSelectedEdge({ type: option.value })}>{option.label}</Button>;
           })}
