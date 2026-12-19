@@ -5,14 +5,19 @@ import { Handle, Position, MarkerType, type Node, type Edge, type NodeProps } fr
 import { Lock } from "lucide-react";
 import { decodeMermaidLabel, mermaidDirection, wrapMermaidLabel, type MermaidDirection, type MermaidFlow } from "@/lib/documents/mermaid-flow";
 
-export type MermaidFlowNode = Node<MermaidFlow["nodes"][number]["data"]>;
+export type MermaidNoteData = {
+  noteCount?: number;
+  noteActive?: boolean;
+  noteSelected?: boolean;
+};
+export type MermaidFlowNode = Node<MermaidFlow["nodes"][number]["data"] & MermaidNoteData>;
 export type MermaidGroupData = {
   label: string;
   direction?: MermaidDirection;
   fill?: string;
   stroke?: string;
   textColor?: string;
-};
+} & MermaidNoteData;
 export type MermaidGroupNode = Node<MermaidGroupData, "diagramGroup">;
 export type MermaidCanvasNode = MermaidFlowNode | MermaidGroupNode;
 export type MermaidFlowEdge = Edge;
@@ -33,7 +38,8 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
   const label = wrapMermaidLabel(data.label || "Untitled");
   return (
     <div className="diagram-node" data-kind={kind} data-color={color} data-themed={themed ? "true" : undefined}
-      data-align={data.align ?? "center"} data-size={data.fontSize ?? "md"}
+      data-align={data.align ?? "center"} data-size={data.fontSize ?? "md"} data-note-active={data.noteActive ? "true" : undefined}
+      data-note-selected={data.noteSelected ? "true" : undefined}
       data-locked={data.locked ? "true" : undefined} style={style}>
       <Handle id="top" type="target" position={Position.Top} className="diagram-handle" />
       <Handle id="left" type="target" position={Position.Left} className="diagram-handle" />
@@ -43,6 +49,7 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
         </span>
       </div>
       {data.locked ? <span className="diagram-node-lock" aria-label="Locked"><Lock /></span> : null}
+      {data.noteCount ? <span className="diagram-node-note-badge" aria-label={`${data.noteCount} ${data.noteCount === 1 ? "note" : "notes"}`}>{data.noteCount}</span> : null}
       <Handle id="bottom" type="source" position={Position.Bottom} className="diagram-handle" />
       <Handle id="right" type="source" position={Position.Right} className="diagram-handle" />
     </div>
@@ -56,7 +63,7 @@ export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
     color: data.textColor ?? "#0f172a",
   };
   return (
-    <div className="diagram-group" style={style}>
+    <div className="diagram-group" style={style} data-note-active={data.noteActive ? "true" : undefined} data-note-selected={data.noteSelected ? "true" : undefined}>
       <Handle id="top" type="target" position={Position.Top} className="diagram-group-handle" isConnectable={false} />
       <Handle id="bottom" type="source" position={Position.Bottom} className="diagram-group-handle" isConnectable={false} />
       <Handle id="left" type="target" position={Position.Left} className="diagram-group-handle" isConnectable={false} />
@@ -64,6 +71,7 @@ export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
       <div className="diagram-group-label">
         {data.label.split("\n").map((line, index) => <Fragment key={index}>{index > 0 ? <br /> : null}{line}</Fragment>)}
       </div>
+      {data.noteCount ? <span className="diagram-group-note-badge" aria-label={`${data.noteCount} ${data.noteCount === 1 ? "note" : "notes"}`}>{data.noteCount}</span> : null}
     </div>
   );
 }

@@ -1,0 +1,31 @@
+"use client";
+
+import { createContext, useContext } from "react";
+import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
+import type { DiagramAnchor } from "@/lib/documents/schema";
+
+export type DiagramNoteEntry = {
+  id: number;
+  anchor: DiagramAnchor;
+  note: DocumentAttachmentMeta;
+};
+
+export type DiagramNotesContextValue = {
+  notes: DiagramNoteEntry[];
+  activeNoteIds: number[];
+  selectedAnchor: DiagramAnchor | null;
+  canAddNote: boolean;
+  onSelectEntity: (anchor: DiagramAnchor) => void;
+  onViewNote: (noteId: number) => void;
+  onAddNote: (text: string, anchor: DiagramAnchor) => void;
+};
+
+const DiagramNotesContext = createContext<DiagramNotesContextValue | null>(null);
+
+export function DiagramNotesProvider({ value, children }: { value: DiagramNotesContextValue | null; children: React.ReactNode }) {
+  return <DiagramNotesContext.Provider value={value}>{children}</DiagramNotesContext.Provider>;
+}
+
+export function useDiagramNotes() {
+  return useContext(DiagramNotesContext);
+}

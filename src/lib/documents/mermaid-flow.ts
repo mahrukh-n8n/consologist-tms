@@ -10,6 +10,20 @@ import {
 export const MERMAID_FLOW_LANGUAGE = "tms-mermaid";
 export const RAW_MERMAID_LANGUAGE = "mermaid";
 export const MAX_MERMAID_SOURCE = 50_000;
+
+/** Stable key for linking notes to entities in one Mermaid source block. */
+export function mermaidDiagramKey(source: string): string {
+  const normalized = source.trim();
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < normalized.length; index++) {
+    const code = normalized.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+  }
+  return `d${normalized.length.toString(36)}-${(first >>> 0).toString(36)}${(second >>> 0).toString(36)}`;
+}
+
 export const MERMAID_THEMES = ["default", "neutral", "forest", "dark", "redux"] as const;
 export const MERMAID_DIRECTIONS = ["TB", "LR", "BT", "RL"] as const;
 export type MermaidTheme = (typeof MERMAID_THEMES)[number];

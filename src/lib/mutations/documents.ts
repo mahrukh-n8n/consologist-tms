@@ -1,5 +1,5 @@
 import { attachmentAuthorNames, attachmentMetadata, presentAttachment, requireDocumentReplyTarget } from "@/lib/documents/attachment";
-import { documentText, makePassage } from "@/lib/documents/passages";
+import { documentDiagrams, documentText, makeDiagramPassage, makePassage } from "@/lib/documents/passages";
 import { documentMarkupError, repairDocumentMarkup } from "@/lib/documents/markdown";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { z } from "zod";
@@ -140,13 +140,26 @@ export async function gkAddDocumentAttachment(
     }
     let anchorJson: string | null = null;
     if (passage) {
-      if (!isText && note.kind !== "AUDIO") throw new Error("Select a passage for a text or voice note.");
-      if (passage.version !== doc.version) throw new Error("The document changed. Reopen it and select the passage again.");
-      const text = documentText(doc.contentMarkdown);
-      if (!passage.quote.trim() || !text.startsWith(passage.quote, passage.start)) {
-        throw new Error("Select a passage from the saved document.");
+      if (!isText && note.kind !== "AUDIO") throw new Error("Select a passage or diagram entity for a text or voice note.");
+      if (passage.version !== doc.version) throw new Error("The document changed. Reopen it and select the passage or diagram entity again.");
+      if (passage.diagram) {
+        const anchor = passage.diagram;
+        const diagram = documentDiagrams(doc.contentMarkdown).find(item => item.key === anchor.diagramKey);
+        if (!diagram) throw new Error("Select an entity from the saved diagram.");
+        const exists = anchor.entityType === "node"
+          ? diagram.nodeIds.includes(anchor.entityId)
+          : anchor.entityType === "group"
+            ? diagram.groupIds.includes(anchor.entityId)
+            : diagram.edgeIds.includes(anchor.entityId);
+        if (!exists) throw new Error("That diagram entity no longer exists.");
+        anchorJson = JSON.stringify(makeDiagramPassage(anchor, doc.version));
+      } else {
+        const text = documentText(doc.contentMarkdown);
+        if (!passage.quote.trim() || !text.startsWith(passage.quote, passage.start)) {
+          throw new Error("Select a passage from the saved document.");
+        }
+        anchorJson = JSON.stringify(makePassage(text, passage.start, passage.start + passage.quote.length, doc.version));
       }
-      anchorJson = JSON.stringify(makePassage(text, passage.start, passage.start + passage.quote.length, doc.version));
     }
     const row = await tx.documentAttachment.create({
       data: {

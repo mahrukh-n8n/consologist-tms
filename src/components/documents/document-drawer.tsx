@@ -20,9 +20,10 @@ import { threadEntries, threadRootIds, unanchoredThreadRootIds } from "@/lib/doc
 import { DocumentReader } from "./document-reader";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { documentText, locatePassage, makePassage } from "@/lib/documents/passages";
+import { documentDiagrams, documentText, locatePassage, makeDiagramPassage, makePassage } from "@/lib/documents/passages";
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 import type { Passage } from "@/lib/documents/schema";
+import type { DiagramNotesContextValue } from "./diagram-notes-context";
 import { DocumentOutline, useDocumentOutline } from "./outline";
 import { VoiceNoteRecorder } from "./voice-note-recorder";
 
@@ -128,8 +129,15 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const notes = useMemo(() => attachments.filter(item => item.kind === "AUDIO" || item.kind === "TEXT"), [attachments]);
   const files = attachments.filter(item => item.kind !== "AUDIO" && item.kind !== "TEXT");
   const plain = useMemo(() => documentText(saved.markdown), [saved.markdown]);
+  const diagramEntities = useMemo(() => new Set(documentDiagrams(saved.markdown).flatMap(diagram => [
+    ...diagram.nodeIds.map(id => `${diagram.key}:node:${id}`),
+    ...diagram.groupIds.map(id => `${diagram.key}:group:${id}`),
+    ...diagram.edgeIds.map(id => `${diagram.key}:edge:${id}`),
+  ])), [saved.markdown]);
+  const diagramAnchorAvailable = (anchor: NonNullable<Passage["diagram"]>) => diagramEntities.has(`${anchor.diagramKey}:${anchor.entityType}:${anchor.entityId}`);
+  const diagramNotes = useMemo(() => notes.flatMap(note => note.passage?.diagram ? [{ id: note.id, anchor: note.passage.diagram, note }] : []), [notes]);
   const ranges = useMemo(() => notes.flatMap(note => {
-    if (!note.passage) return [];
+    if (!note.passage || note.passage.diagram) return [];
     const start = locatePassage(plain, note.passage, version);
     return start === null ? [] : [{ id: note.id, start, end: start + note.passage.quote.length }];
   }), [notes, plain, version]);
@@ -180,9 +188,12 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   /** Highlight the selected note's passage in pink and bring it into view. */
   function selectNote(note: DocumentAttachmentMeta, closeOnMobile: boolean) {
     const rootId = rootNoteId(note.id);
+    const root = notesById.get(rootId);
     setActiveIds([rootId]);
-    const mark = reader.current?.querySelector<HTMLElement>(`mark[data-note-ids~="${rootId}"]`);
-    mark?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const diagramAnchor = root?.passage?.diagram;
+    const diagram = diagramAnchor && window.document.querySelector<HTMLElement>(`[data-diagram-key="${diagramAnchor.diagramKey}"]`);
+    if (diagram) diagram.scrollIntoView({ block: "center", behavior: "smooth" });
+    else reader.current?.querySelector<HTMLElement>(`mark[data-note-ids~="${rootId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
     if (closeOnMobile && window.matchMedia("(max-width: 767px)").matches) setPanel(null);
   }
 
@@ -358,6 +369,24 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
     setPanel(panel === next ? null : next);
   }
 
+  const diagramContext: DiagramNotesContextValue = {
+    notes: diagramNotes,
+    activeNoteIds: activeIds,
+    selectedAnchor: selection?.diagram ?? null,
+    canAddNote: canManage && !editing,
+    onSelectEntity: anchor => {
+      setSelection(makeDiagramPassage(anchor, version));
+      const matching = diagramNotes.filter(entry => entry.anchor.diagramKey === anchor.diagramKey
+        && entry.anchor.entityType === anchor.entityType && entry.anchor.entityId === anchor.entityId);
+      setFocused(matching.map(entry => entry.id));
+      setActiveIds(matching.map(entry => entry.id));
+      setShowUnanchored(false);
+      if (canManage && !editing) setPanel("Notes");
+    },
+    onViewNote: noteId => { const note = notesById.get(noteId); if (note) selectNote(note, false); },
+    onAddNote: (text, anchor) => addItem(text, makeDiagramPassage(anchor, version)),
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background" role="dialog" aria-modal="true" aria-label={`Document ${saved.title}`}>
       <header className="flex flex-wrap items-center gap-2 border-b border-border p-3">
@@ -369,7 +398,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
           <MessageSquare />Notes ({notes.length}{unread.size ? ` · ${unread.size} new` : ""})
         </Button>
         <Button size="sm" variant="outline" aria-expanded={panel === "Attachments"} onClick={() => togglePanel("Attachments")}><Paperclip />Attachments ({files.length})</Button>
-        {selection && !editing && panel !== "Notes" && <Button size="sm" onClick={() => openNotes()}>Add note to selection</Button>}
+        {canManage && selection && !editing && panel !== "Notes" && <Button size="sm" onClick={() => openNotes()}>Add note to selection</Button>}
         <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close document"><X /></Button>
       </header>
 
@@ -389,7 +418,7 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
           ) : null}
           <div ref={editorHost} className="min-h-0 flex-1 overflow-auto">
             {editing ? <MarkdownEditor markdown={markdown} onChange={setMarkdown} minHeight={420} enableDiagrams />
-              : <DocumentReader host={reader} markdown={saved.markdown} ranges={ranges} activeIds={activeIds} onHighlight={openNotes} />}
+              : <DocumentReader host={reader} markdown={saved.markdown} ranges={ranges} activeIds={activeIds} onHighlight={openNotes} diagramNotes={diagramContext} />}
           </div>
           {editing && <footer className="flex flex-wrap items-center gap-2 border-t border-border p-3">
             <form id={`save-document-${document.id}`} onSubmit={save}>
@@ -415,10 +444,10 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
             {panel === "Notes" && <>
               {canManage && <div className="space-y-2">
                 {selection && !editing ? <div className="space-y-1">
-                  <p className="text-xs font-semibold">Selected passage</p>
-                  <blockquote className="max-h-20 overflow-auto border-l-2 border-primary pl-2 text-sm">{selection.quote}</blockquote>
+                  <p className="text-xs font-semibold">{selection.diagram ? `Selected diagram ${selection.diagram.entityType}` : "Selected passage"}</p>
+                  <blockquote className="max-h-20 overflow-auto border-l-2 border-primary pl-2 text-sm">{selection.diagram?.label ?? selection.quote}</blockquote>
                   <Button size="sm" variant="ghost" onClick={clearSelection}>Use whole document</Button>
-                </div> : <p className="text-xs text-muted-foreground">Note on the whole document. Select a passage in the reader to link your note.</p>}
+                </div> : <p className="text-xs text-muted-foreground">Note on the whole document. Select a passage or a diagram entity in the reader to link your note.</p>}
                 {selection && selection.quote.length > 8000 && <p className="text-sm">Select up to 8,000 characters, or use the whole document.</p>}
                 <Textarea aria-label="Text note" placeholder="Write a note…" maxLength={4000} value={text} onChange={e => setText(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
@@ -452,6 +481,8 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
                 const root = notesById.get(rootId);
                 const isNew = unread.has(note.id);
                 const isActive = activeIds.includes(rootId);
+                const anchorDiagram = note.passage?.diagram;
+                const rootDiagram = root?.passage?.diagram;
                 return <article key={note.id} data-note-id={note.id}
                 onClick={(event) => {
                   if ((event.target as HTMLElement).closest("button, a, audio, input, textarea")) return;
@@ -469,14 +500,22 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
                   </div>
                   {canManage && <Button size="icon-sm" variant="ghost" disabled={pending} aria-label={`Delete note ${note.id}`} onClick={() => { setRemoval({ id: note.id, name: "Note" }); setReason(""); }}><Trash2 /></Button>}
                 </div>
-                {note.passage ? <>
+                {anchorDiagram ? <>
+                  <blockquote className="max-h-24 overflow-auto border-l-2 border-primary pl-2">{anchorDiagram.label}</blockquote>
+                  <p className="text-xs text-muted-foreground">{anchorDiagram.entityType} in diagram</p>
+                  {diagramAnchorAvailable(anchorDiagram) ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show on chart</Button> : <p className="text-xs text-muted-foreground">Original diagram entity could not be located.</p>}
+                </> : note.passage ? <>
                   <blockquote className="max-h-24 overflow-auto border-l-2 border-primary pl-2">{note.passage.quote}</blockquote>
                   {ranges.some(r => r.id === note.id) ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show passage</Button> : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>}
                 </> : !depth && <p className="text-xs text-muted-foreground">Whole document</p>}
                 {!note.passage && depth > 0 && root?.passage ? (
-                  ranges.some(r => r.id === rootId)
-                    ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show parent passage</Button>
-                    : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>
+                  rootDiagram
+                    ? diagramAnchorAvailable(rootDiagram)
+                      ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show parent chart entity</Button>
+                      : <p className="text-xs text-muted-foreground">Original diagram entity could not be located.</p>
+                    : ranges.some(r => r.id === rootId)
+                      ? <Button size="sm" variant="ghost" disabled={editing} onClick={() => selectNote(note, true)}>Show parent passage</Button>
+                      : <p className="text-xs text-muted-foreground">Original passage could not be located.</p>
                 ) : null}
                 {note.kind === "AUDIO" ? <audio controls preload="none" className="w-full" src={`/api/documents/attachments/${note.id}`} /> : <p className="whitespace-pre-wrap break-words">{note.noteText}</p>}
                 {canManage && (replyTo === note.id ? <div className="space-y-2">

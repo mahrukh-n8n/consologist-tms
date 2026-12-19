@@ -3,8 +3,11 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
-import type { Passage } from "./schema";
-import { MERMAID_FLOW_LANGUAGE, RAW_MERMAID_LANGUAGE, codeBlockFromPre } from "./mermaid-flow";
+import type { DiagramAnchor, Passage } from "./schema";
+import {
+  MERMAID_FLOW_LANGUAGE, RAW_MERMAID_LANGUAGE, codeBlockFromPre, mermaidDiagramKey,
+  parseMermaidFlowDocument, sourceToMermaidFlow,
+} from "./mermaid-flow";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype, { allowDangerousHtml: true });
 type Leaf = { parent: Root | Element; node: Text; start: number };
@@ -41,9 +44,53 @@ export function makePassage(text: string, start: number, end: number, version: n
   return { version, start, quote: text.slice(start, end), prefix: text.slice(Math.max(0, start - 48), start), suffix: text.slice(end, end + 48) };
 }
 
+export function makeDiagramPassage(anchor: DiagramAnchor, version: number): Passage {
+  return { start: 0, quote: anchor.label.slice(0, 8000), prefix: "", suffix: "", version, diagram: anchor };
+}
+
+export type DocumentDiagram = {
+  key: string;
+  source: string;
+  nodeIds: string[];
+  groupIds: string[];
+  edgeIds: string[];
+};
+
+export function documentDiagrams(markdown: string): DocumentDiagram[] {
+  const tree = parser.runSync(parser.parse(markdown));
+  const diagrams: DocumentDiagram[] = [];
+  function addDiagram(state: { source: string; nodes: { id: string }[]; groups?: { id: string }[]; edges: { id: string }[] }) {
+    diagrams.push({
+      key: mermaidDiagramKey(state.source), source: state.source,
+      nodeIds: state.nodes.map(node => node.id), groupIds: (state.groups ?? []).map(group => group.id),
+      edgeIds: state.edges.map(edge => edge.id),
+    });
+  }
+  function visit(node: Root | Element) {
+    for (const child of node.children) {
+      if (child.type !== "element") continue;
+      const stored = codeBlockFromPre(child, MERMAID_FLOW_LANGUAGE);
+      if (stored !== undefined) {
+        const parsed = parseMermaidFlowDocument(stored);
+        if (parsed.state) addDiagram(parsed.state);
+        continue;
+      }
+      const raw = codeBlockFromPre(child, RAW_MERMAID_LANGUAGE);
+      if (raw !== undefined) {
+        const parsed = sourceToMermaidFlow(raw);
+        if (parsed.state) addDiagram(parsed.state);
+        continue;
+      }
+      visit(child);
+    }
+  }
+  visit(tree);
+  return diagrams;
+}
+
 export function locatePassage(text: string, passage: Passage, version: number): number | null {
   const { quote, start, prefix, suffix } = passage;
-  if (!quote) return null;
+  if (passage.diagram || !quote) return null;
   if (version === passage.version) return text.startsWith(quote, start) ? start : null;
   // After revisions use context to distinguish repeated phrases. A tie stays unlinked.
   let best = -1;

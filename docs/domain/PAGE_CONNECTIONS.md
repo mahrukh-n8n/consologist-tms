@@ -129,7 +129,7 @@ In Tasks → List, selecting rows opens the destination picker. It lists active 
 
 ### Document notes
 
-Opening a document shows the full-width reader with optional Outline, Notes and Attachments panels. Select text to create an anchored note, or click its highlight to open associated notes. Edit opens the Markdown editor. Save returns to the reader.
+Opening a document shows the full-width reader with optional Outline, Notes and Attachments panels. Select text to create an anchored note, or click its highlight to open associated notes. Clicking a Mermaid node, group or edge links the note composer to that entity; entity note badges, Show on chart and full-screen note rails highlight and display the same threads. Edit opens the Markdown editor. Save returns to the reader.
 
 ### Mermaid diagrams
 

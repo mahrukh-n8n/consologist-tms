@@ -41,12 +41,21 @@ export const deleteDocumentSchema = z.object({
   reason: z.string().trim().min(1).max(500),
 });
 
+export const diagramAnchorSchema = z.object({
+  diagramKey: z.string().min(1).max(64).regex(/^[a-z0-9-]+$/),
+  entityType: z.enum(["node", "group", "edge"]),
+  entityId: z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/),
+  label: z.string().min(1).max(8000),
+});
+export type DiagramAnchor = z.infer<typeof diagramAnchorSchema>;
+
 export const passageSchema = z.object({
   start: z.number().int().nonnegative().max(1_000_000),
   quote: z.string().min(1).max(8000),
   prefix: z.string().max(48).default(""),
   suffix: z.string().max(48).default(""),
   version: z.number().int().positive(),
+  diagram: diagramAnchorSchema.optional(),
 });
 export type Passage = z.infer<typeof passageSchema>;
 

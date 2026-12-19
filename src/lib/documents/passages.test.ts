@@ -1,6 +1,8 @@
 import type { Root } from "hast";
 import { describe, expect, it } from "vitest";
-import { documentText, highlightPassages, locatePassage, makePassage } from "./passages";
+import { documentDiagrams, documentText, highlightPassages, locatePassage, makeDiagramPassage, makePassage } from "./passages";
+import { mermaidDiagramKey, sourceToMermaidFlow } from "./mermaid-flow";
+import { diagramAnchorSchema, passageSchema } from "./schema";
 
 describe("document passage anchors", () => {
   it("indexes visible text across formatting, headings and table cells", () => {
@@ -18,6 +20,24 @@ describe("document passage anchors", () => {
     expect(locatePassage("gone", anchor, 2)).toBeNull();
     expect(locatePassage("review or review", anchor, 2)).toBeNull();
   });
+});
+
+it("indexes Mermaid diagrams from raw and stored blocks for entity anchors", () => {
+  const source = "flowchart TD\n  A[Start] --> B[Done]";
+  const built = sourceToMermaidFlow(source);
+  if (!built.state) throw new Error(built.error);
+  const markdown = `Before\n\n\`\`\`mermaid\n${source}\n\`\`\`\n\n\`\`\`tms-mermaid\n${JSON.stringify(built.state)}\n\`\`\`\n\nAfter`;
+  const diagrams = documentDiagrams(markdown);
+  expect(diagrams.map(diagram => diagram.key)).toEqual([mermaidDiagramKey(source), mermaidDiagramKey(source)]);
+  expect(documentText(markdown)).toContain("Before");
+  expect(documentText(markdown)).toContain("After");
+  expect(documentText(markdown)).not.toContain("flowchart");
+  expect(mermaidDiagramKey(source)).not.toBe(mermaidDiagramKey(source.replace("Done", "Shipped")));
+
+  const anchor = { diagramKey: diagrams[0]!.key, entityType: "node" as const, entityId: "A", label: "Start" };
+  expect(passageSchema.parse(makeDiagramPassage(anchor, 2))).toMatchObject({ diagram: anchor, quote: "Start", version: 2 });
+  expect(locatePassage("Start", makeDiagramPassage(anchor, 2), 2)).toBeNull();
+  expect(diagramAnchorSchema.safeParse({ ...anchor, entityId: "bad id" }).success).toBe(false);
 });
 
 it("marks only the selected note's passage as active", () => {
