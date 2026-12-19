@@ -5,7 +5,11 @@ import { format } from "date-fns";
 import { CalendarDays, X } from "lucide-react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -37,11 +41,13 @@ export function DateTimePicker({
   compact?: boolean;
 }) {
   const initial = defaultValue ? new Date(defaultValue) : undefined;
-  const [date, setDate] = useState<Date | undefined>(initial && !Number.isNaN(initial.getTime()) ? initial : undefined);
+  const [date, setDate] = useState<Date | undefined>(
+    initial && !Number.isNaN(initial.getTime()) ? initial : undefined,
+  );
   const [time, setTime] = useState(
     initial && !Number.isNaN(initial.getTime())
       ? `${String(initial.getHours()).padStart(2, "0")}:${String(initial.getMinutes()).padStart(2, "0")}`
-      : "09:00"
+      : "09:00",
   );
   const value = date ? toIso(date, time, dateOnly) : "";
 
@@ -55,54 +61,69 @@ export function DateTimePicker({
     <div className={cn(compact ? "space-y-1" : "space-y-2", className)}>
       <input type="hidden" name={name} value={value} />
       <div className="flex items-center gap-2">
-      <Popover>
-        <PopoverTrigger asChild>
-          <button
-            id={id ?? name}
-            type="button"
-            data-compact={compact}
-            className="block-input picker-trigger"
-          >
-            <CalendarDays className={compact ? "size-3.5 shrink-0 text-primary" : "size-4 shrink-0 text-primary"} />
-            <span className={cn("truncate", !date && "text-muted-foreground")}>
-              {date ? `${format(date, "dd MMM yyyy")}${dateOnly ? "" : ` · ${time}`}` : placeholder}
-            </span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="block-card max-w-[calc(100vw-2rem)] overflow-x-auto p-3" align="start">
-          <DayPicker
-            mode="single"
-            selected={date}
-            onSelect={(next) => commit(next)}
-            showOutsideDays
-            className="tms-daypicker"
-          />
-          {!dateOnly ? (
-            <div className="mt-3 border-t-2 border-ink pt-3">
-              <label htmlFor={`${id ?? name}-time`} className="eyebrow">Time</label>
-              <Input
-                id={`${id ?? name}-time`}
-                type="time"
-                value={time}
-                onChange={(event) => commit(date, event.target.value)}
-                compact
-                className="mt-1"
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              id={id ?? name}
+              type="button"
+              data-compact={compact}
+              className="block-input picker-trigger"
+            >
+              <CalendarDays
+                className={
+                  compact
+                    ? "size-3.5 shrink-0 text-primary"
+                    : "size-4 shrink-0 text-primary"
+                }
               />
-            </div>
-          ) : null}
-        </PopoverContent>
-      </Popover>
-      {date ? (
-        <button
-          type="button"
-          aria-label="Clear date"
-          onClick={() => commit(undefined)}
-          data-compact={compact}
-          className="block-input flex aspect-square shrink-0 items-center justify-center px-0 hover:bg-muted"
-        >
-          <X className="size-4" />
-        </button>
-      ) : null}
+              <span
+                className={cn("truncate", !date && "text-muted-foreground")}
+              >
+                {date
+                  ? `${format(date, "dd MMM yyyy")}${dateOnly ? "" : ` · ${time}`}`
+                  : placeholder}
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            className="block-card max-w-[calc(100vw-2rem)] overflow-x-auto p-3"
+            align="start"
+          >
+            <DayPicker
+              mode="single"
+              selected={date}
+              onSelect={(next) => commit(next)}
+              showOutsideDays
+              className="tms-daypicker"
+            />
+            {!dateOnly ? (
+              <div className="mt-3 border-t-2 border-ink pt-3">
+                <label htmlFor={`${id ?? name}-time`} className="eyebrow">
+                  Time
+                </label>
+                <Input
+                  id={`${id ?? name}-time`}
+                  type="time"
+                  value={time}
+                  onChange={(event) => commit(date, event.target.value)}
+                  compact
+                  className="mt-1"
+                />
+              </div>
+            ) : null}
+          </PopoverContent>
+        </Popover>
+        {date ? (
+          <button
+            type="button"
+            aria-label="Clear date"
+            onClick={() => commit(undefined)}
+            data-compact={compact}
+            className="block-input flex aspect-square shrink-0 items-center justify-center px-0 hover:bg-muted"
+          >
+            <X className="size-4" />
+          </button>
+        ) : null}
       </div>
     </div>
   );

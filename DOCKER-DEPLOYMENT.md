@@ -18,14 +18,14 @@ and creates the workspace; there is no seed script.
 
 Services:
 
-| Service | Purpose |
-|---|---|
-| `postgres` | PostgreSQL 16, named volume `pg_data` |
-| `migrate` | One-shot `prisma db push` (development); app waits for it to succeed |
-| `app` | Next.js standalone server (runtime image, non-root, healthcheck) |
-| `cron-alerts` | Every 15 min → `GET /api/cron/due-alerts` with `CRON_SECRET` |
-| `cron-backups` | Hourly → `GET /api/cron/backups` (app decides what is due) |
-| `cron-daily` | Hourly → `GET /api/cron/daily-digest` (deduped: one diary email per member per day) |
+| Service        | Purpose                                                                             |
+| -------------- | ----------------------------------------------------------------------------------- |
+| `postgres`     | PostgreSQL 16, named volume `pg_data`                                               |
+| `migrate`      | One-shot `prisma db push` (development); app waits for it to succeed                |
+| `app`          | Next.js standalone server (runtime image, non-root, healthcheck)                    |
+| `cron-alerts`  | Every 15 min → `GET /api/cron/due-alerts` with `CRON_SECRET`                        |
+| `cron-backups` | Hourly → `GET /api/cron/backups` (app decides what is due)                          |
+| `cron-daily`   | Hourly → `GET /api/cron/daily-digest` (deduped: one diary email per member per day) |
 
 Volumes: `pg_data` (database), `backup_data` (`/app/backups`, filesystem backup destination).
 
@@ -34,17 +34,17 @@ Volumes: `pg_data` (database), `backup_data` (`/app/backups`, filesystem backup 
 For a Portainer Git stack, enter the variables below in the stack's environment settings.
 For local Docker runs, keep the values in the gitignored `.env.docker` file.
 
-| Variable | Required | Notes |
-|---|---|---|
-| `POSTGRES_PASSWORD` | yes | Immutable after first start on a non-empty volume |
-| `POSTGRES_USER` / `POSTGRES_DB` | no | Defaults `consologist` / `consologist_tms` |
-| `JWT_SECRET` | yes | `openssl rand -hex 32` |
-| `APP_URL` | yes | Public URL; used for Drive OAuth and email links |
-| `CRON_SECRET` | yes | Bearer token for both cron endpoints |
-| `BACKUP_SCHEDULE_PASSWORD` | for scheduled backups | ≥ 8 chars |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | email | Verified sender domain required |
-| `GOOGLE_DRIVE_CLIENT_ID/SECRET/ENCRYPTION_KEY`, `GOOGLE_DRIVE_REDIRECT_URI` | file uploads | Redirect URI must be `{APP_URL}/api/google-drive/callback` |
-| `GOOGLE_CLIENT_ID/SECRET` | optional | Google login; redirect `{APP_URL}/api/auth/google/callback` |
+| Variable                                                                    | Required              | Notes                                                       |
+| --------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                                         | yes                   | Immutable after first start on a non-empty volume           |
+| `POSTGRES_USER` / `POSTGRES_DB`                                             | no                    | Defaults `consologist` / `consologist_tms`                  |
+| `JWT_SECRET`                                                                | yes                   | `openssl rand -hex 32`                                      |
+| `APP_URL`                                                                   | yes                   | Public URL; used for Drive OAuth and email links            |
+| `CRON_SECRET`                                                               | yes                   | Bearer token for both cron endpoints                        |
+| `BACKUP_SCHEDULE_PASSWORD`                                                  | for scheduled backups | ≥ 8 chars                                                   |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                                       | email                 | Verified sender domain required                             |
+| `GOOGLE_DRIVE_CLIENT_ID/SECRET/ENCRYPTION_KEY`, `GOOGLE_DRIVE_REDIRECT_URI` | file uploads          | Redirect URI must be `{APP_URL}/api/google-drive/callback`  |
+| `GOOGLE_CLIENT_ID/SECRET`                                                   | optional              | Google login; redirect `{APP_URL}/api/auth/google/callback` |
 
 `NEXT_PUBLIC_*` is not used by this app, so there are no build-time public args to pass.
 
@@ -92,14 +92,14 @@ docker compose --env-file .env.docker up -d --build
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| `Cannot find module 'effect'` / Prisma CLI errors in migrator | Cherry-picked node_modules | Keep the full `node_modules` copy in the migrator stage |
-| `#!/bin/sh\r: not found` | CRLF script | `.gitattributes` + `sed -i 's/\r$//'` in Dockerfile |
-| `JWT_SECRET is required` during build | Server module import at build time | Keep builder placeholder env |
-| Redirect to `0.0.0.0:3000` | `request.nextUrl.origin` behind proxy | Use `APP_URL` (already used in Drive OAuth) |
-| `password authentication failed` | PG creds changed after first start | Recreate the `pg_data` volume (destroys data) |
-| 502 from proxy | Forwarding to host port | Forward to container port 3000 |
-| Healthcheck failing | DB not reachable | Check `DATABASE_URL`, postgres health, migrate exit code |
-| File upload 413 | Body limit | `next.config.ts` server-action limit is 150 MB; proxy must allow it |
-| MCP 401 | Missing/revoked key | Create a new key in My Account → MCP access |
+| Symptom                                                       | Cause                                 | Fix                                                                 |
+| ------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------- |
+| `Cannot find module 'effect'` / Prisma CLI errors in migrator | Cherry-picked node_modules            | Keep the full `node_modules` copy in the migrator stage             |
+| `#!/bin/sh\r: not found`                                      | CRLF script                           | `.gitattributes` + `sed -i 's/\r$//'` in Dockerfile                 |
+| `JWT_SECRET is required` during build                         | Server module import at build time    | Keep builder placeholder env                                        |
+| Redirect to `0.0.0.0:3000`                                    | `request.nextUrl.origin` behind proxy | Use `APP_URL` (already used in Drive OAuth)                         |
+| `password authentication failed`                              | PG creds changed after first start    | Recreate the `pg_data` volume (destroys data)                       |
+| 502 from proxy                                                | Forwarding to host port               | Forward to container port 3000                                      |
+| Healthcheck failing                                           | DB not reachable                      | Check `DATABASE_URL`, postgres health, migrate exit code            |
+| File upload 413                                               | Body limit                            | `next.config.ts` server-action limit is 150 MB; proxy must allow it |
+| MCP 401                                                       | Missing/revoked key                   | Create a new key in My Account → MCP access                         |

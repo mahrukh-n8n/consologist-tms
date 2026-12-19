@@ -24,11 +24,21 @@ export function TagInput({
   const add = (raw: string) => {
     const title = raw.trim().replace(/,$/, "");
     if (!title) return;
-    setTags((current) => (current.some((tag) => tag.toLowerCase() === title.toLowerCase()) ? current : [...current, title]));
+    setTags((current) =>
+      current.some((tag) => tag.toLowerCase() === title.toLowerCase())
+        ? current
+        : [...current, title],
+    );
     setDraft("");
   };
-  const remove = (title: string) => setTags((current) => current.filter((tag) => tag !== title));
-  const unused = suggestions.filter((tag) => !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())).slice(0, 6);
+  const remove = (title: string) =>
+    setTags((current) => current.filter((tag) => tag !== title));
+  const unused = suggestions
+    .filter(
+      (tag) =>
+        !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase()),
+    )
+    .slice(0, 6);
 
   return (
     <div className="space-y-2">
@@ -37,7 +47,11 @@ export function TagInput({
         {tags.map((tag) => (
           <span key={tag} className="chip chip-cyan">
             {tag}
-            <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => remove(tag)}>
+            <button
+              type="button"
+              aria-label={`Remove tag ${tag}`}
+              onClick={() => remove(tag)}
+            >
               <X className="size-3" />
             </button>
           </span>
@@ -53,7 +67,8 @@ export function TagInput({
               event.preventDefault();
               add(draft);
             }
-            if (event.key === "Backspace" && draft === "" && tags.length > 0) remove(tags[tags.length - 1]!);
+            if (event.key === "Backspace" && draft === "" && tags.length > 0)
+              remove(tags[tags.length - 1]!);
           }}
           onBlur={() => add(draft)}
           placeholder={placeholder}
@@ -73,7 +88,14 @@ export function TagInput({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted-foreground">Reuse:</span>
           {unused.map((tag) => (
-            <button key={tag} type="button" className="chip chip-paper" onClick={() => add(tag)}>{tag}</button>
+            <button
+              key={tag}
+              type="button"
+              className="chip chip-paper"
+              onClick={() => add(tag)}
+            >
+              {tag}
+            </button>
           ))}
         </div>
       ) : null}

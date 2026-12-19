@@ -12,18 +12,24 @@ export type EffectiveProjectAccess = "READ" | "COMMENT" | "WRITE";
  * are a member of — project membership gates tasks, documents and files.
  */
 
-export async function canSeeAllProjects(db: Db, userId: number, companyId: number): Promise<boolean> {
+export async function canSeeAllProjects(
+  db: Db,
+  userId: number,
+  companyId: number,
+): Promise<boolean> {
   const membership = await db.userCompanyRole.findUnique({
     where: { userId_companyId: { userId, companyId } },
     select: { role: true },
   });
-  return membership?.role === Role.SUPER_ADMIN || membership?.role === Role.ADMIN;
+  return (
+    membership?.role === Role.SUPER_ADMIN || membership?.role === Role.ADMIN
+  );
 }
 
 export function projectVisibilityWhere(
   companyId: number,
   userId: number,
-  seeAll: boolean
+  seeAll: boolean,
 ): Prisma.ProjectWhereInput {
   return {
     group: { companyId },
@@ -36,7 +42,7 @@ export async function assertProjectMember(
   db: Db,
   companyId: number,
   userId: number,
-  projectId: number
+  projectId: number,
 ): Promise<void> {
   const seeAll = await canSeeAllProjects(db, userId, companyId);
   if (seeAll) return;
@@ -52,16 +58,18 @@ export async function assertProjectAccess(
   db: Db,
   companyId: number,
   userId: number,
-  projectId: number
+  projectId: number,
 ): Promise<void> {
   const seeAll = await canSeeAllProjects(db, userId, companyId);
   const project = await db.project.findFirst({
-    where: { id: projectId, ...projectVisibilityWhere(companyId, userId, seeAll) },
+    where: {
+      id: projectId,
+      ...projectVisibilityWhere(companyId, userId, seeAll),
+    },
     select: { id: true },
   });
   if (!project) throw new Error("Project not found in this workspace.");
 }
-
 
 /**
  * Effective project access.
@@ -73,7 +81,7 @@ export async function getProjectAccess(
   db: Db,
   companyId: number,
   userId: number,
-  projectId: number
+  projectId: number,
 ): Promise<EffectiveProjectAccess | null> {
   if (await canSeeAllProjects(db, userId, companyId)) return "WRITE";
 
@@ -108,20 +116,22 @@ export async function assertProjectWrite(
   db: Db,
   companyId: number,
   userId: number,
-  projectId: number
+  projectId: number,
 ): Promise<void> {
   const access = await getProjectAccess(db, companyId, userId, projectId);
   if (access === null) throw new Error("You are not a member of this project.");
-  if (access !== "WRITE") throw new Error("You have read-only access to this project.");
+  if (access !== "WRITE")
+    throw new Error("You have read-only access to this project.");
 }
 
 export async function assertProjectComment(
   db: Db,
   companyId: number,
   userId: number,
-  projectId: number
+  projectId: number,
 ): Promise<void> {
   const access = await getProjectAccess(db, companyId, userId, projectId);
   if (access === null) throw new Error("You are not a member of this project.");
-  if (access === "READ") throw new Error("You have read-only access to this project.");
+  if (access === "READ")
+    throw new Error("You have read-only access to this project.");
 }

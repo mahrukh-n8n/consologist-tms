@@ -13,14 +13,21 @@ describe("closed task visibility", () => {
   });
 
   it("shows closed work on request and keeps the archive filter independent", () => {
-    expect(where({ includeClosed: true })).toMatchObject({ status: undefined, archivedAt: null });
+    expect(where({ includeClosed: true })).toMatchObject({
+      status: undefined,
+      archivedAt: null,
+    });
     expect(where({ status: "CLOSED" }).status).toBe("CLOSED");
-    expect(where({ archived: true })).toMatchObject({ status: undefined, archivedAt: { not: null } });
+    expect(where({ archived: true })).toMatchObject({
+      status: undefined,
+      archivedAt: { not: null },
+    });
   });
 
   it("combines overdue with the selected workflow status", () => {
     expect(where({ due: "overdue", status: "IN_PROGRESS" })).toMatchObject({
-      status: "IN_PROGRESS", AND: { status: { not: "CLOSED" } },
+      status: "IN_PROGRESS",
+      AND: { status: { not: "CLOSED" } },
     });
   });
 });

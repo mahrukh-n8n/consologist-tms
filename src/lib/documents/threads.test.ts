@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { threadRootIds, unanchoredThreadRootIds } from "./threads";
 
-const note = (id: number, replyToId: number | null = null, passage: object | null = null) => ({
+const note = (
+  id: number,
+  replyToId: number | null = null,
+  passage: object | null = null,
+) => ({
   id,
   replyToId,
   passage,
@@ -9,12 +13,7 @@ const note = (id: number, replyToId: number | null = null, passage: object | nul
 
 describe("document note threads", () => {
   it("maps replies at any depth to their root note", () => {
-    const roots = threadRootIds([
-      note(1),
-      note(2, 1),
-      note(3, 2),
-      note(4, 1),
-    ]);
+    const roots = threadRootIds([note(1), note(2, 1), note(3, 2), note(4, 1)]);
     expect(roots.get(1)).toBe(1);
     expect(roots.get(2)).toBe(1);
     expect(roots.get(3)).toBe(1);

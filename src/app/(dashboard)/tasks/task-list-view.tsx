@@ -3,13 +3,29 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, CircleHelp, ExternalLink, ListChecks, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  CircleHelp,
+  ExternalLink,
+  ListChecks,
+  Trash2,
+} from "lucide-react";
 import { presentTask, type TaskWithRelations } from "@/lib/tasks/query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { notify } from "@/lib/notifications/client";
-import { InlineAssignees, InlineDue, InlinePriority, InlineQuadrant, InlineStatus, InlineTags, InlineTitle, type InlineTask } from "./task-inline";
+import {
+  InlineAssignees,
+  InlineDue,
+  InlinePriority,
+  InlineQuadrant,
+  InlineStatus,
+  InlineTags,
+  InlineTitle,
+  type InlineTask,
+} from "./task-inline";
 import type { TaskProjectOption } from "./task-editor";
 import { bulkDeleteTasksAction, bulkTaskAction } from "./actions";
 
@@ -20,7 +36,11 @@ export type TaskGroup = {
   tasks: TaskWithRelations[];
 };
 
-function toInline(task: TaskWithRelations, parentTitles: Record<string, string>, depth: number): InlineTask {
+function toInline(
+  task: TaskWithRelations,
+  parentTitles: Record<string, string>,
+  depth: number,
+): InlineTask {
   const row = presentTask(task);
   return {
     id: row.id,
@@ -36,7 +56,10 @@ function toInline(task: TaskWithRelations, parentTitles: Record<string, string>,
     assigneeIds: row.assignees.map((assignee) => assignee.id),
     tags: row.tags.map((tag) => tag.title),
     parentId: row.parentId,
-    parentTitle: row.parentId && depth === 0 ? parentTitles[String(row.parentId)] : undefined,
+    parentTitle:
+      row.parentId && depth === 0
+        ? parentTitles[String(row.parentId)]
+        : undefined,
     subtaskCount: row.subtaskCount,
     depth,
   };
@@ -47,7 +70,9 @@ function toInline(task: TaskWithRelations, parentTitles: Record<string, string>,
  * indented by depth. Children whose parent lives in another list stay top-level
  * and show the parent title instead.
  */
-function buildRows(tasks: TaskWithRelations[]): { task: TaskWithRelations; depth: number }[] {
+function buildRows(
+  tasks: TaskWithRelations[],
+): { task: TaskWithRelations; depth: number }[] {
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const children = new Map<number, TaskWithRelations[]>();
   const roots: TaskWithRelations[] = [];
@@ -106,9 +131,14 @@ export function TaskListView({
       const data = new FormData();
       data.set("payload", JSON.stringify(payload));
       const result = await bulkTaskAction({ success: false }, data);
-      if (result.error) notify.error(`${label} failed`, result.error, "task-bulk");
+      if (result.error)
+        notify.error(`${label} failed`, result.error, "task-bulk");
       else {
-        notify.success(label, `${result.updated ?? 0} task(s) updated.`, "task-bulk");
+        notify.success(
+          label,
+          `${result.updated ?? 0} task(s) updated.`,
+          "task-bulk",
+        );
         setSelected(new Set());
         router.refresh();
       }
@@ -125,9 +155,14 @@ export function TaskListView({
       data.set("taskIds", JSON.stringify([...selected]));
       data.set("reason", reason);
       const result = await bulkDeleteTasksAction({ success: false }, data);
-      if (result.error) notify.error("Delete failed", result.error, "task-bulk-delete");
+      if (result.error)
+        notify.error("Delete failed", result.error, "task-bulk-delete");
       else {
-        notify.success("Tasks deleted", `${result.updated ?? 0} task(s) deleted with an audit snapshot.`, "task-bulk-delete");
+        notify.success(
+          "Tasks deleted",
+          `${result.updated ?? 0} task(s) deleted with an audit snapshot.`,
+          "task-bulk-delete",
+        );
         setSelected(new Set());
         setReason("");
         router.refresh();
@@ -157,28 +192,68 @@ export function TaskListView({
     const taskId = Number(event.dataTransfer.getData("text/plain")) || dragId;
     setDragId(null);
     if (!taskId || taskId === parentId) return;
-    void runBulk({ taskIds: [taskId], action: "move", parentId }, "Subtask moved");
+    void runBulk(
+      { taskIds: [taskId], action: "move", parentId },
+      "Subtask moved",
+    );
   }
 
   const selectedIds = [...selected];
-  const destinations = projects.flatMap(project => project.lists.map(list => ({
-    value: String(list.id), label: `${project.name} / ${list.name}`, projectId: project.id,
-  })));
-  const target = destinations.find(option => option.value === moveListId);
-  const crossesProject = target && groups.some(group =>
-    group.tasks.some(task => selected.has(task.id) && task.projectId !== target.projectId)
+  const destinations = projects.flatMap((project) =>
+    project.lists.map((list) => ({
+      value: String(list.id),
+      label: `${project.name} / ${list.name}`,
+      projectId: project.id,
+    })),
   );
+  const target = destinations.find((option) => option.value === moveListId);
+  const crossesProject =
+    target &&
+    groups.some((group) =>
+      group.tasks.some(
+        (task) => selected.has(task.id) && task.projectId !== target.projectId,
+      ),
+    );
 
   return (
     <div className="space-y-4">
       {selectedIds.length > 0 ? (
         <div className="block-card grid grid-cols-2 items-center gap-2 p-3 sm:flex sm:flex-wrap">
-          <span className="chip chip-purple justify-self-start">{selectedIds.length} selected</span>
-          <Button size="sm" className="justify-self-end" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => runBulk({ taskIds: selectedIds, action: "archive" }, "Tasks archived")}>
+          <span className="chip chip-purple justify-self-start">
+            {selectedIds.length} selected
+          </span>
+          <Button
+            size="sm"
+            className="justify-self-end"
+            variant="ghost"
+            onClick={() => setSelected(new Set())}
+          >
+            Clear
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              runBulk(
+                { taskIds: selectedIds, action: "archive" },
+                "Tasks archived",
+              )
+            }
+          >
             <Archive className="size-3.5" /> Archive
           </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => runBulk({ taskIds: selectedIds, action: "unarchive" }, "Tasks restored")}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              runBulk(
+                { taskIds: selectedIds, action: "unarchive" },
+                "Tasks restored",
+              )
+            }
+          >
             <ArchiveRestore className="size-3.5" /> Unarchive
           </Button>
           <div className="col-span-full flex w-full items-center gap-2 sm:w-auto">
@@ -195,19 +270,61 @@ export function TaskListView({
               size="sm"
               variant="outline"
               disabled={busy || !moveListId}
-              onClick={() => runBulk({ taskIds: selectedIds, action: "move", listId: Number(moveListId) }, "Tasks moved")}
+              onClick={() =>
+                runBulk(
+                  {
+                    taskIds: selectedIds,
+                    action: "move",
+                    listId: Number(moveListId),
+                  },
+                  "Tasks moved",
+                )
+              }
             >
               Move
             </Button>
-            <Link href="/htmldocs/index.html#task-moves" aria-label="Help moving tasks" title="Help moving tasks"><CircleHelp className="size-4" /></Link>
+            <Link
+              href="/htmldocs/index.html#task-moves"
+              aria-label="Help moving tasks"
+              title="Help moving tasks"
+            >
+              <CircleHelp className="size-4" />
+            </Link>
           </div>
-          {crossesProject && <p className="col-span-full basis-full text-xs text-muted-foreground">Subtasks move too. Only destination project members stay assigned.</p>}
-          <Button size="sm" variant="outline" className="col-span-full" disabled={busy} onClick={() => runBulk({ taskIds: selectedIds, action: "move", parentId: null }, "Parent cleared")}>
+          {crossesProject && (
+            <p className="col-span-full basis-full text-xs text-muted-foreground">
+              Subtasks move too. Only destination project members stay assigned.
+            </p>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="col-span-full"
+            disabled={busy}
+            onClick={() =>
+              runBulk(
+                { taskIds: selectedIds, action: "move", parentId: null },
+                "Parent cleared",
+              )
+            }
+          >
             Detach parent
           </Button>
           <div className="col-span-full flex w-full items-center gap-2 sm:w-auto">
-            <Input compact className="flex-1 sm:w-36 sm:flex-none" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Delete reason" aria-label="Delete reason" />
-            <Button size="sm" variant="destructive" disabled={busy || !reason.trim()} onClick={deleteSelected}>
+            <Input
+              compact
+              className="flex-1 sm:w-36 sm:flex-none"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Delete reason"
+              aria-label="Delete reason"
+            />
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={busy || !reason.trim()}
+              onClick={deleteSelected}
+            >
               <Trash2 className="size-3.5" /> Delete
             </Button>
           </div>
@@ -215,7 +332,9 @@ export function TaskListView({
       ) : null}
 
       {groups.map((group) => {
-        const members = projects.find((project) => project.name === group.projectName)?.members ?? [];
+        const members =
+          projects.find((project) => project.name === group.projectName)
+            ?.members ?? [];
         const rows = buildRows(group.tasks);
         return (
           <section
@@ -226,17 +345,26 @@ export function TaskListView({
           >
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <p className="eyebrow text-muted-foreground">{group.projectName}</p>
+                <p className="eyebrow text-muted-foreground">
+                  {group.projectName}
+                </p>
                 <h3 className="flex items-center gap-2 font-heading text-lg font-extrabold uppercase">
-                  <ListChecks className="size-4 text-primary" /> {group.listName}
+                  <ListChecks className="size-4 text-primary" />{" "}
+                  {group.listName}
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Drop a task here to move it to this list. Indented rows are subtasks of the task above.
+                  Drop a task here to move it to this list. Indented rows are
+                  subtasks of the task above.
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="chip chip-paper">{group.tasks.length} tasks</span>
-                <Link href={`/tasks?listId=${group.listId}${includeClosed ? "&includeClosed=1" : ""}`} className="text-[11px] font-bold uppercase text-primary underline">
+                <span className="chip chip-paper">
+                  {group.tasks.length} tasks
+                </span>
+                <Link
+                  href={`/tasks?listId=${group.listId}${includeClosed ? "&includeClosed=1" : ""}`}
+                  className="text-[11px] font-bold uppercase text-primary underline"
+                >
                   Open list
                 </Link>
               </div>
@@ -259,18 +387,51 @@ export function TaskListView({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <label className="flex min-w-0 items-center gap-2">
-                            <input type="checkbox" checked={selected.has(task.id)} onChange={() => toggle(task.id)} aria-label={`Select ${task.title}`} />
+                            <input
+                              type="checkbox"
+                              checked={selected.has(task.id)}
+                              onChange={() => toggle(task.id)}
+                              aria-label={`Select ${task.title}`}
+                            />
                             <InlineTitle task={inline} scope="m" />
                           </label>
                         </div>
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 text-xs [&>div]:space-y-1">
-                          <div><p className="eyebrow text-muted-foreground">Status</p><InlineStatus task={inline} /></div>
-                          <div><p className="eyebrow text-muted-foreground">Priority</p><InlinePriority task={inline} /></div>
-                          <div><p className="eyebrow text-muted-foreground">Due</p><InlineDue task={inline} /></div>
-                          <div><p className="eyebrow text-muted-foreground">Assignees</p><InlineAssignees task={inline} members={members} /></div>
-                          <div><p className="eyebrow text-muted-foreground">Quadrant</p><InlineQuadrant task={inline} scope="m" /></div>
+                          <div>
+                            <p className="eyebrow text-muted-foreground">
+                              Status
+                            </p>
+                            <InlineStatus task={inline} />
+                          </div>
+                          <div>
+                            <p className="eyebrow text-muted-foreground">
+                              Priority
+                            </p>
+                            <InlinePriority task={inline} />
+                          </div>
+                          <div>
+                            <p className="eyebrow text-muted-foreground">Due</p>
+                            <InlineDue task={inline} />
+                          </div>
+                          <div>
+                            <p className="eyebrow text-muted-foreground">
+                              Assignees
+                            </p>
+                            <InlineAssignees task={inline} members={members} />
+                          </div>
+                          <div>
+                            <p className="eyebrow text-muted-foreground">
+                              Quadrant
+                            </p>
+                            <InlineQuadrant task={inline} scope="m" />
+                          </div>
                         </div>
-                        <div><p className="eyebrow mb-1 text-muted-foreground">Tags</p><InlineTags task={inline} scope="m" /></div>
+                        <div>
+                          <p className="eyebrow mb-1 text-muted-foreground">
+                            Tags
+                          </p>
+                          <InlineTags task={inline} scope="m" />
+                        </div>
                       </article>
                     );
                   })}
@@ -302,20 +463,48 @@ export function TaskListView({
                             onDragStart={(event) => dragStart(event, task.id)}
                             onDragOver={(event) => event.preventDefault()}
                             onDrop={(event) => dropOnTask(event, task.id)}
-                            className={dragId === task.id ? "opacity-50" : undefined}
+                            className={
+                              dragId === task.id ? "opacity-50" : undefined
+                            }
                           >
                             <td>
-                              <input type="checkbox" checked={selected.has(task.id)} onChange={() => toggle(task.id)} aria-label={`Select ${task.title}`} />
+                              <input
+                                type="checkbox"
+                                checked={selected.has(task.id)}
+                                onChange={() => toggle(task.id)}
+                                aria-label={`Select ${task.title}`}
+                              />
                             </td>
-                            <td className="min-w-56"><InlineTitle task={inline} href={false} /></td>
-                            <td><InlineStatus task={inline} /></td>
-                            <td><InlineAssignees task={inline} members={members} /></td>
-                            <td><InlineTags task={inline} /></td>
-                            <td><InlineQuadrant task={inline} /></td>
-                            <td><InlinePriority task={inline} /></td>
-                            <td><InlineDue task={inline} /></td>
+                            <td className="min-w-56">
+                              <InlineTitle task={inline} href={false} />
+                            </td>
                             <td>
-                              <a href={`/tasks/${task.id}`} aria-label={`Open ${task.title}`} className="text-muted-foreground hover:text-foreground">
+                              <InlineStatus task={inline} />
+                            </td>
+                            <td>
+                              <InlineAssignees
+                                task={inline}
+                                members={members}
+                              />
+                            </td>
+                            <td>
+                              <InlineTags task={inline} />
+                            </td>
+                            <td>
+                              <InlineQuadrant task={inline} />
+                            </td>
+                            <td>
+                              <InlinePriority task={inline} />
+                            </td>
+                            <td>
+                              <InlineDue task={inline} />
+                            </td>
+                            <td>
+                              <a
+                                href={`/tasks/${task.id}`}
+                                aria-label={`Open ${task.title}`}
+                                className="text-muted-foreground hover:text-foreground"
+                              >
                                 <ExternalLink className="size-3.5" />
                               </a>
                             </td>

@@ -9,11 +9,20 @@ import {
   updateTaskStatusSchema,
 } from "@/lib/tasks/schema";
 import { buildTaskWhere, presentTask, TASK_INCLUDE } from "@/lib/tasks/query";
-import { gkCreateTask, gkSetTaskArchived, gkBulkUpdateTasks, gkUpdateTaskDetails, gkUpdateTaskStatus } from "@/lib/mutations/tasks";
+import {
+  gkCreateTask,
+  gkSetTaskArchived,
+  gkBulkUpdateTasks,
+  gkUpdateTaskDetails,
+  gkUpdateTaskStatus,
+} from "@/lib/mutations/tasks";
 import { createTaskComment } from "@/lib/tasks/comments";
 import { createNotification } from "@/lib/notifications/service";
 import { canSeeAllProjects } from "@/lib/projects/access";
-import { deleteCommentWithAudit, deleteTaskWithAudit } from "@/lib/audit/delete-with-audit";
+import {
+  deleteCommentWithAudit,
+  deleteTaskWithAudit,
+} from "@/lib/audit/delete-with-audit";
 import { z } from "zod";
 import {
   archiveTaskList,
@@ -34,13 +43,20 @@ import type {
   UpdateTaskStatusInput,
 } from "@/lib/tasks/schema";
 
-const deleteTaskSchema = z.object({ taskId: z.coerce.number().int().positive(), reason: z.string().trim().min(1).max(500) });
-const deleteCommentSchema = z.object({ commentId: z.coerce.number().int().positive(), reason: z.string().trim().min(1).max(500) });
+const deleteTaskSchema = z.object({
+  taskId: z.coerce.number().int().positive(),
+  reason: z.string().trim().min(1).max(500),
+});
+const deleteCommentSchema = z.object({
+  commentId: z.coerce.number().int().positive(),
+  reason: z.string().trim().min(1).max(500),
+});
 
 export const taskTools: McpToolDefinition[] = [
   {
     name: "tasks.list",
-    description: "List open tasks, including Completed. Set includeClosed to include closed tasks, or status to CLOSED to list only closed tasks. Archived tasks have a separate filter.",
+    description:
+      "List open tasks, including Completed. Set includeClosed to include closed tasks, or status to CLOSED to list only closed tasks. Archived tasks have a separate filter.",
     inputSchema: listTasksSchema,
     requiredPageKey: "tasks",
     accessLevel: "READ",
@@ -48,27 +64,39 @@ export const taskTools: McpToolDefinition[] = [
       const query = input as ListTasksInput;
       const seeAll = await canSeeAllProjects(ctx.db, ctx.userId, ctx.companyId);
       const rows = await ctx.db.task.findMany({
-        where: buildTaskWhere(ctx.companyId, query, seeAll ? {} : { memberUserId: ctx.userId }),
+        where: buildTaskWhere(
+          ctx.companyId,
+          query,
+          seeAll ? {} : { memberUserId: ctx.userId },
+        ),
         include: TASK_INCLUDE,
         orderBy: { updatedAt: "desc" },
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       });
-      return dataResult({ tasks: rows.map(presentTask), page: query.page, pageSize: query.pageSize });
+      return dataResult({
+        tasks: rows.map(presentTask),
+        page: query.page,
+        pageSize: query.pageSize,
+      });
     },
   },
   {
     name: "tasks.create",
-    description: "Create a task with multiple assignees, status, priority, due date and create-on-the-go tags.",
+    description:
+      "Create a task with multiple assignees, status, priority, due date and create-on-the-go tags.",
     inputSchema: createTaskSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
       const data = input as CreateTaskInput;
       const created = await ctx.db.$transaction((tx) =>
-        gkCreateTask(tx, ctx.companyId, ctx.userId, data)
+        gkCreateTask(tx, ctx.companyId, ctx.userId, data),
       );
-      const task = await ctx.db.task.findUniqueOrThrow({ where: { id: created.id }, include: TASK_INCLUDE });
+      const task = await ctx.db.task.findUniqueOrThrow({
+        where: { id: created.id },
+        include: TASK_INCLUDE,
+      });
       await createNotification({
         companyId: ctx.companyId,
         userId: ctx.userId,
@@ -81,14 +109,21 @@ export const taskTools: McpToolDefinition[] = [
   },
   {
     name: "tasks.update",
-    description: "Update any task field: title, description, project, list, status, priority, due date, custom status, assignees and tags.",
+    description:
+      "Update any task field: title, description, project, list, status, priority, due date, custom status, assignees and tags.",
     inputSchema: updateTaskDetailsSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const updated = await ctx.db.$transaction((tx) =>
-        gkUpdateTaskDetails(tx, ctx.companyId, ctx.userId, input as never), { isolationLevel: "Serializable" });
-      const task = await ctx.db.task.findUniqueOrThrow({ where: { id: updated.id }, include: TASK_INCLUDE });
+      const updated = await ctx.db.$transaction(
+        (tx) =>
+          gkUpdateTaskDetails(tx, ctx.companyId, ctx.userId, input as never),
+        { isolationLevel: "Serializable" },
+      );
+      const task = await ctx.db.task.findUniqueOrThrow({
+        where: { id: updated.id },
+        include: TASK_INCLUDE,
+      });
       return commitResult(presentTask(task));
     },
   },
@@ -100,20 +135,34 @@ export const taskTools: McpToolDefinition[] = [
     accessLevel: "WRITE",
     async handler(ctx, input) {
       const updated = await ctx.db.$transaction((tx) =>
-        gkUpdateTaskStatus(tx, ctx.companyId, ctx.userId, input as UpdateTaskStatusInput)
+        gkUpdateTaskStatus(
+          tx,
+          ctx.companyId,
+          ctx.userId,
+          input as UpdateTaskStatusInput,
+        ),
       );
-      const task = await ctx.db.task.findUniqueOrThrow({ where: { id: updated.id }, include: TASK_INCLUDE });
+      const task = await ctx.db.task.findUniqueOrThrow({
+        where: { id: updated.id },
+        include: TASK_INCLUDE,
+      });
       return commitResult(presentTask(task));
     },
   },
   {
     name: "tasks.comment",
-    description: "Add a comment to a task. Assignees receive alerts; @email mentions notify tagged assignees.",
+    description:
+      "Add a comment to a task. Assignees receive alerts; @email mentions notify tagged assignees.",
     inputSchema: addCommentSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const comment = await createTaskComment(ctx.db, ctx.companyId, ctx.userId, input as AddCommentInput);
+      const comment = await createTaskComment(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input as AddCommentInput,
+      );
       return commitResult({
         id: comment.id,
         taskId: comment.itemId,
@@ -133,7 +182,14 @@ export const taskTools: McpToolDefinition[] = [
     async handler(ctx, input) {
       const projectId = (input as { projectId?: number }).projectId;
       const seeAll = await canSeeAllProjects(ctx.db, ctx.userId, ctx.companyId);
-      return dataResult({ lists: await listTaskLists(ctx.db, ctx.companyId, projectId, seeAll ? undefined : ctx.userId) });
+      return dataResult({
+        lists: await listTaskLists(
+          ctx.db,
+          ctx.companyId,
+          projectId,
+          seeAll ? undefined : ctx.userId,
+        ),
+      });
     },
   },
   {
@@ -143,13 +199,19 @@ export const taskTools: McpToolDefinition[] = [
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const row = await gkCreateTaskList(ctx.db, ctx.companyId, ctx.userId, input as never);
+      const row = await gkCreateTaskList(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input as never,
+      );
       return commitResult(row);
     },
   },
   {
     name: "task_lists.delete",
-    description: "Delete a task list with an audited snapshot of the list and all its tasks. A project must keep one list.",
+    description:
+      "Delete a task list with an audited snapshot of the list and all its tasks. A project must keep one list.",
     inputSchema: deleteTaskListSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
@@ -171,7 +233,9 @@ export const taskTools: McpToolDefinition[] = [
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await renameTaskList(ctx.db, ctx.companyId, input as never));
+      return commitResult(
+        await renameTaskList(ctx.db, ctx.companyId, input as never),
+      );
     },
   },
   {
@@ -181,12 +245,15 @@ export const taskTools: McpToolDefinition[] = [
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await archiveTaskList(ctx.db, ctx.companyId, input as never));
+      return commitResult(
+        await archiveTaskList(ctx.db, ctx.companyId, input as never),
+      );
     },
   },
   {
     name: "tasks.delete",
-    description: "Delete a task with an immutable audit snapshot. A reason is required.",
+    description:
+      "Delete a task with an immutable audit snapshot. A reason is required.",
     inputSchema: deleteTaskSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
@@ -203,7 +270,8 @@ export const taskTools: McpToolDefinition[] = [
   },
   {
     name: "tasks.delete_comment",
-    description: "Delete a task comment with an immutable audit snapshot. A reason is required.",
+    description:
+      "Delete a task comment with an immutable audit snapshot. A reason is required.",
     inputSchema: deleteCommentSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
@@ -220,23 +288,31 @@ export const taskTools: McpToolDefinition[] = [
   },
   {
     name: "tasks.archive",
-    description: "Archive or restore a task and its subtasks (archived tasks are hidden from default lists).",
+    description:
+      "Archive or restore a task and its subtasks (archived tasks are hidden from default lists).",
     inputSchema: archiveTaskSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const result = await ctx.db.$transaction((tx) => gkSetTaskArchived(tx, ctx.companyId, ctx.userId, input as never));
+      const result = await ctx.db.$transaction((tx) =>
+        gkSetTaskArchived(tx, ctx.companyId, ctx.userId, input as never),
+      );
       return commitResult(result);
     },
   },
   {
     name: "tasks.bulk",
-    description: "Archive, restore or move one or more tasks. Set listId to an active list in any writable project. Cross-project moves include descendants and retain assignments to destination members. Set parentId separately to reparent or detach.",
+    description:
+      "Archive, restore or move one or more tasks. Set listId to an active list in any writable project. Cross-project moves include descendants and retain assignments to destination members. Set parentId separately to reparent or detach.",
     inputSchema: bulkTaskActionSchema,
     requiredPageKey: "tasks",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const result = await ctx.db.$transaction((tx) => gkBulkUpdateTasks(tx, ctx.companyId, ctx.userId, input as never), { isolationLevel: "Serializable" });
+      const result = await ctx.db.$transaction(
+        (tx) =>
+          gkBulkUpdateTasks(tx, ctx.companyId, ctx.userId, input as never),
+        { isolationLevel: "Serializable" },
+      );
       return commitResult(result);
     },
   },

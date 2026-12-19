@@ -7,7 +7,13 @@ import { Label } from "@/components/ui/label";
 import { notify } from "@/lib/notifications/client";
 import { updateProfileNameAction } from "./actions";
 
-export function ProfileNameForm({ name, maxLength }: { name: string; maxLength: number }) {
+export function ProfileNameForm({
+  name,
+  maxLength,
+}: {
+  name: string;
+  maxLength: number;
+}) {
   const [draft, setDraft] = useState(name);
   const [pending, startTransition] = useTransition();
 
@@ -24,7 +30,11 @@ export function ProfileNameForm({ name, maxLength }: { name: string; maxLength: 
           notify.error("Could not save name", result.error, "profile-name");
         }
       } catch {
-        notify.error("Could not save name", "Check your connection and try again.", "profile-name");
+        notify.error(
+          "Could not save name",
+          "Check your connection and try again.",
+          "profile-name",
+        );
       }
     });
   }
@@ -33,11 +43,27 @@ export function ProfileNameForm({ name, maxLength }: { name: string; maxLength: 
     <form className="flex flex-wrap items-end gap-3" onSubmit={saveName}>
       <div className="w-full space-y-1 sm:max-w-sm">
         <Label htmlFor="profile-name">Full name</Label>
-        <Input id="profile-name" name="fullName" autoComplete="name" required maxLength={maxLength}
-          value={draft} disabled={pending} onChange={event => setDraft(event.target.value)}
-          onInvalid={event => notify.error("Could not save name", event.currentTarget.validationMessage, "profile-name")} />
+        <Input
+          id="profile-name"
+          name="fullName"
+          autoComplete="name"
+          required
+          maxLength={maxLength}
+          value={draft}
+          disabled={pending}
+          onChange={(event) => setDraft(event.target.value)}
+          onInvalid={(event) =>
+            notify.error(
+              "Could not save name",
+              event.currentTarget.validationMessage,
+              "profile-name",
+            )
+          }
+        />
       </div>
-      <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save name"}</Button>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save name"}
+      </Button>
     </form>
   );
 }

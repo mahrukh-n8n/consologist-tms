@@ -2,18 +2,35 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ReactFlow, Background, Controls, type Edge, type ReactFlowInstance } from "@xyflow/react";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  type Edge,
+  type ReactFlowInstance,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { mermaidDiagramKey, type MermaidFlow } from "@/lib/documents/mermaid-flow";
+import {
+  mermaidDiagramKey,
+  type MermaidFlow,
+} from "@/lib/documents/mermaid-flow";
 import type { DiagramAnchor } from "@/lib/documents/schema";
 import { threadEntries, threadRootIds } from "@/lib/documents/threads";
-import { useDiagramNotes, type DiagramNoteEntry } from "./diagram-notes-context";
+import {
+  useDiagramNotes,
+  type DiagramNoteEntry,
+} from "./diagram-notes-context";
 import { VoiceNoteRecorder } from "./voice-note-recorder";
-import { mermaidFlowToReactFlow, mermaidNodeTypes, type MermaidCanvasNode } from "./mermaid-flow-nodes";
+import {
+  mermaidEdgeTypes,
+  mermaidFlowToReactFlow,
+  mermaidNodeTypes,
+  type MermaidCanvasNode,
+} from "./mermaid-flow-nodes";
 
 function anchorKey(anchor: DiagramAnchor) {
   return `${anchor.entityType}:${anchor.entityId}`;
@@ -29,7 +46,19 @@ function noteAge(iso: string): string {
   return days < 7 ? `${days}d ago` : new Date(iso).toLocaleDateString();
 }
 
-function DiagramNotesRail({ notes, threadNotes, activeNoteIds, unreadNoteIds, selectedAnchor, canAddNote, pending, onViewNote, onAddNote, onReply, onReplyVoice }: {
+function DiagramNotesRail({
+  notes,
+  threadNotes,
+  activeNoteIds,
+  unreadNoteIds,
+  selectedAnchor,
+  canAddNote,
+  pending,
+  onViewNote,
+  onAddNote,
+  onReply,
+  onReplyVoice,
+}: {
   notes: DiagramNoteEntry[];
   threadNotes: Parameters<typeof threadEntries>[0];
   activeNoteIds: number[];
@@ -46,65 +75,214 @@ function DiagramNotesRail({ notes, threadNotes, activeNoteIds, unreadNoteIds, se
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState("");
   const unread = new Set(unreadNoteIds);
-  const roots = useMemo(() => new Map(notes.map(note => [note.id, note.anchor])), [notes]);
+  const roots = useMemo(
+    () => new Map(notes.map((note) => [note.id, note.anchor])),
+    [notes],
+  );
   const rootIds = useMemo(() => threadRootIds(threadNotes), [threadNotes]);
-  const entries = useMemo(() => threadEntries(threadNotes, notes.map(note => note.id)), [notes, threadNotes]);
-  return <section aria-label="Diagram notes" className="absolute right-3 top-14 z-20 flex max-h-[70%] w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-border bg-background/95 text-sm shadow-xl backdrop-blur">
-    <div className="border-b border-border px-3 py-2">
-      <p className="font-heading font-bold">Diagram notes ({notes.length})</p>
-      {selectedAnchor ? <p className="truncate text-xs text-muted-foreground">Selected {selectedAnchor.entityType}: {selectedAnchor.label}</p>
-        : <p className="text-xs text-muted-foreground">Select a node, group or edge to link a note.</p>}
-    </div>
-    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-      {!entries.length && <p className="text-xs text-muted-foreground">{selectedAnchor ? "No notes on this entity yet." : "No diagram notes yet."}</p>}
-      {entries.map(entry => {
-        const rootId = rootIds.get(entry.note.id) ?? entry.note.id;
-        const rootAnchor = roots.get(rootId);
-        const isNew = unread.has(entry.note.id);
-        const isActive = activeNoteIds.includes(rootId);
-        return <article key={entry.note.id} className={`space-y-2 rounded-md border p-2 ${isNew ? "border-pink-300 bg-pink-50/70" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}
-          style={entry.depth ? { marginInlineStart: `${Math.min(entry.depth, 3) * 0.6}rem` } : undefined}>
-          {entry.depth > 0 && <p className="text-[11px] text-muted-foreground">Reply to {entry.parentAuthor}</p>}
-          <button type="button" className="block w-full text-left" onClick={() => onViewNote(entry.note.id)}>
-            <span className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold">{entry.note.kind === "AUDIO" ? "Voice note" : "Text note"}</span>
-              {isNew ? <span className="chip chip-pink !text-[10px]">New</span> : null}
-            </span>
-            {rootAnchor && entry.depth === 0 ? <span className="block truncate text-[11px] text-muted-foreground">{rootAnchor.label} · {rootAnchor.entityType}</span>
-              : null}
-            <span className="block text-[11px] text-muted-foreground">{entry.note.authorName} · {noteAge(entry.note.createdAt)}</span>
-          </button>
-          {entry.note.kind === "AUDIO" ? <audio controls preload="none" className="w-full" src={`/api/documents/attachments/${entry.note.id}`} />
-            : <p className="whitespace-pre-wrap break-words text-xs">{entry.note.noteText}</p>}
-          {canAddNote && (replyTo === entry.note.id ? <div className="space-y-2">
-            <Textarea aria-label={`Reply to ${entry.note.authorName}`} placeholder="Write a reply…" maxLength={4000}
-              autoFocus value={replyText} disabled={pending} onChange={event => setReplyText(event.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" disabled={pending || !replyText.trim()} onClick={() => {
-                onReply(entry.note.id, replyText); setReplyTo(null); setReplyText("");
-              }}>Send reply</Button>
-              <VoiceNoteRecorder disabled={pending} onRecorded={file => { onReplyVoice(entry.note.id, file); setReplyTo(null); setReplyText(""); }} />
-              <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { setReplyTo(null); setReplyText(""); }}>Cancel</Button>
-            </div>
-          </div> : <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => { setReplyTo(entry.note.id); setReplyText(""); }}>Reply</Button>)}
-        </article>;
-      })}
-    </div>
-    {selectedAnchor && canAddNote && <div className="space-y-2 border-t border-border p-3">
-      <Textarea aria-label={`Note on ${selectedAnchor.label}`} placeholder="Write a note…" maxLength={4000} value={text} onChange={event => setText(event.target.value)} />
-      <Button type="button" size="sm" disabled={pending || !text.trim()} onClick={() => { onAddNote(text, selectedAnchor); setText(""); }}>Add note</Button>
-    </div>}
-  </section>;
+  const entries = useMemo(
+    () =>
+      threadEntries(
+        threadNotes,
+        notes.map((note) => note.id),
+      ),
+    [notes, threadNotes],
+  );
+  return (
+    <section
+      aria-label="Diagram notes"
+      className="absolute right-3 top-14 z-20 flex max-h-[70%] w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-border bg-background/95 text-sm shadow-xl backdrop-blur"
+    >
+      <div className="border-b border-border px-3 py-2">
+        <p className="font-heading font-bold">Diagram notes ({notes.length})</p>
+        {selectedAnchor ? (
+          <p className="truncate text-xs text-muted-foreground">
+            Selected {selectedAnchor.entityType}: {selectedAnchor.label}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Select a node, group or edge to link a note.
+          </p>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+        {!entries.length && (
+          <p className="text-xs text-muted-foreground">
+            {selectedAnchor
+              ? "No notes on this entity yet."
+              : "No diagram notes yet."}
+          </p>
+        )}
+        {entries.map((entry) => {
+          const rootId = rootIds.get(entry.note.id) ?? entry.note.id;
+          const rootAnchor = roots.get(rootId);
+          const isNew = unread.has(entry.note.id);
+          const isActive = activeNoteIds.includes(rootId);
+          return (
+            <article
+              key={entry.note.id}
+              className={`space-y-2 rounded-md border p-2 ${isNew ? "border-pink-300 bg-pink-50/70" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}
+              style={
+                entry.depth
+                  ? {
+                      marginInlineStart: `${Math.min(entry.depth, 3) * 0.6}rem`,
+                    }
+                  : undefined
+              }
+            >
+              {entry.depth > 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  Reply to {entry.parentAuthor}
+                </p>
+              )}
+              <button
+                type="button"
+                className="block w-full text-left"
+                onClick={() => onViewNote(entry.note.id)}
+              >
+                <span className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold">
+                    {entry.note.kind === "AUDIO" ? "Voice note" : "Text note"}
+                  </span>
+                  {isNew ? (
+                    <span className="chip chip-pink !text-[10px]">New</span>
+                  ) : null}
+                </span>
+                {rootAnchor && entry.depth === 0 ? (
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {rootAnchor.label} · {rootAnchor.entityType}
+                  </span>
+                ) : null}
+                <span className="block text-[11px] text-muted-foreground">
+                  {entry.note.authorName} · {noteAge(entry.note.createdAt)}
+                </span>
+              </button>
+              {entry.note.kind === "AUDIO" ? (
+                <audio
+                  controls
+                  preload="none"
+                  className="w-full"
+                  src={`/api/documents/attachments/${entry.note.id}`}
+                />
+              ) : (
+                <p className="whitespace-pre-wrap break-words text-xs">
+                  {entry.note.noteText}
+                </p>
+              )}
+              {canAddNote &&
+                (replyTo === entry.note.id ? (
+                  <div className="space-y-2">
+                    <Textarea
+                      aria-label={`Reply to ${entry.note.authorName}`}
+                      placeholder="Write a reply…"
+                      maxLength={4000}
+                      autoFocus
+                      value={replyText}
+                      disabled={pending}
+                      onChange={(event) => setReplyText(event.target.value)}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={pending || !replyText.trim()}
+                        onClick={() => {
+                          onReply(entry.note.id, replyText);
+                          setReplyTo(null);
+                          setReplyText("");
+                        }}
+                      >
+                        Send reply
+                      </Button>
+                      <VoiceNoteRecorder
+                        disabled={pending}
+                        onRecorded={(file) => {
+                          onReplyVoice(entry.note.id, file);
+                          setReplyTo(null);
+                          setReplyText("");
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={pending}
+                        onClick={() => {
+                          setReplyTo(null);
+                          setReplyText("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => {
+                      setReplyTo(entry.note.id);
+                      setReplyText("");
+                    }}
+                  >
+                    Reply
+                  </Button>
+                ))}
+            </article>
+          );
+        })}
+      </div>
+      {selectedAnchor && canAddNote && (
+        <div className="space-y-2 border-t border-border p-3">
+          <Textarea
+            aria-label={`Note on ${selectedAnchor.label}`}
+            placeholder="Write a note…"
+            maxLength={4000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={pending || !text.trim()}
+            onClick={() => {
+              onAddNote(text, selectedAnchor);
+              setText("");
+            }}
+          >
+            Add note
+          </Button>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
   const [expanded, setExpanded] = useState(false);
   const [notesVisible, setNotesVisible] = useState(true);
   const notesContext = useDiagramNotes();
-  const diagramKey = useMemo(() => mermaidDiagramKey(flow.source), [flow.source]);
-  const diagramNotes = useMemo(() => (notesContext?.notes ?? []).filter(entry => entry.anchor.diagramKey === diagramKey), [diagramKey, notesContext?.notes]);
-  const activeNoteIds = useMemo(() => notesContext?.activeNoteIds ?? [], [notesContext?.activeNoteIds]);
-  const selectedAnchor = notesContext?.selectedAnchor?.diagramKey === diagramKey ? notesContext.selectedAnchor : null;
+  const diagramKey = useMemo(
+    () => mermaidDiagramKey(flow.source),
+    [flow.source],
+  );
+  const diagramNotes = useMemo(
+    () =>
+      (notesContext?.notes ?? []).filter(
+        (entry) => entry.anchor.diagramKey === diagramKey,
+      ),
+    [diagramKey, notesContext?.notes],
+  );
+  const activeNoteIds = useMemo(
+    () => notesContext?.activeNoteIds ?? [],
+    [notesContext?.activeNoteIds],
+  );
+  const selectedAnchor =
+    notesContext?.selectedAnchor?.diagramKey === diagramKey
+      ? notesContext.selectedAnchor
+      : null;
   const view = useMemo(() => {
     const base = mermaidFlowToReactFlow(flow);
     if (!diagramNotes.length && !selectedAnchor) return base;
@@ -116,19 +294,23 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
       if (active.has(entry.id)) activeEntities.add(key);
     }
-    const isSelected = (type: DiagramAnchor["entityType"], id: string) => selectedAnchor?.entityType === type && selectedAnchor.entityId === id;
+    const isSelected = (type: DiagramAnchor["entityType"], id: string) =>
+      selectedAnchor?.entityType === type && selectedAnchor.entityId === id;
     return {
       ...base,
-      nodes: base.nodes.map<MermaidCanvasNode>(node => {
+      nodes: base.nodes.map<MermaidCanvasNode>((node) => {
         const type = node.type === "diagramGroup" ? "group" : "node";
         const key = `${type}:${node.id}`;
         const noteCount = counts.get(key) ?? 0;
         const noteActive = activeEntities.has(key);
         const noteSelected = isSelected(type, node.id);
         if (!noteCount && !noteActive && !noteSelected) return node;
-        return { ...node, data: { ...node.data, noteCount, noteActive, noteSelected } } as MermaidCanvasNode;
+        return {
+          ...node,
+          data: { ...node.data, noteCount, noteActive, noteSelected },
+        } as MermaidCanvasNode;
       }),
-      edges: base.edges.map(edge => {
+      edges: base.edges.map((edge) => {
         const key = `edge:${edge.id}`;
         const noteCount = counts.get(key) ?? 0;
         const noteActive = activeEntities.has(key);
@@ -136,16 +318,26 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
         if (!noteCount && !noteActive && !noteSelected) return edge;
         return {
           ...edge,
-          className: [edge.className, noteCount ? "diagram-edge-has-notes" : "", noteActive ? "diagram-edge-note-active" : "",
-            noteSelected ? "diagram-edge-note-selected" : ""].filter(Boolean).join(" "),
+          className: [
+            edge.className,
+            noteCount ? "diagram-edge-has-notes" : "",
+            noteActive ? "diagram-edge-note-active" : "",
+            noteSelected ? "diagram-edge-note-selected" : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
         };
       }),
     };
   }, [activeNoteIds, diagramNotes, flow, selectedAnchor]);
-  const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(null);
+  const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
+    null,
+  );
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => { void instance.current?.fitView({ padding: 0.15, maxZoom: 1 }); });
+    const frame = requestAnimationFrame(() => {
+      void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
+    });
     return () => cancelAnimationFrame(frame);
   }, [flow.source, flow.nodes.length, flow.groups?.length, expanded]);
 
@@ -155,53 +347,147 @@ export default function MermaidFlowCanvas({ flow }: { flow: MermaidFlow }) {
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      event.preventDefault(); event.stopPropagation(); setExpanded(false);
+      event.preventDefault();
+      event.stopPropagation();
+      setExpanded(false);
     };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKeyDown, true); };
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
   }, [expanded]);
 
-  function selectEntity(entityType: DiagramAnchor["entityType"], entityId: string, label: string) {
+  function selectEntity(
+    entityType: DiagramAnchor["entityType"],
+    entityId: string,
+    label: string,
+  ) {
     if (!notesContext) return;
-    notesContext.onSelectEntity({ diagramKey, entityType, entityId, label: label.trim().slice(0, 8000) || entityId });
+    notesContext.onSelectEntity({
+      diagramKey,
+      entityType,
+      entityId,
+      label: label.trim().slice(0, 8000) || entityId,
+    });
   }
 
   const content = (
-    <div data-theme={flow.theme ?? "default"} data-diagram-key={diagramKey} data-diagram-notes={notesContext ? "true" : undefined}
-      className={cn("document-diagram mermaid-flow-view overflow-hidden rounded-lg border border-border bg-card text-foreground",
-      expanded ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl" : "my-3")} data-document-diagram="true">
-      <div className={cn("diagram-surface relative w-full", expanded ? "min-h-0 flex-1" : "h-[360px]")} data-background="default" aria-label="Mermaid diagram">
+    <div
+      data-theme={flow.theme ?? "default"}
+      data-diagram-key={diagramKey}
+      data-diagram-notes={notesContext ? "true" : undefined}
+      className={cn(
+        "document-diagram mermaid-flow-view overflow-hidden rounded-lg border border-border bg-card text-foreground",
+        expanded
+          ? "fixed inset-0 z-[100] flex h-[100dvh] w-screen flex-col rounded-none border-0 shadow-2xl"
+          : "my-3",
+      )}
+      data-document-diagram="true"
+    >
+      <div
+        className={cn(
+          "diagram-surface relative w-full",
+          expanded ? "min-h-0 flex-1" : "h-[360px]",
+        )}
+        data-background="default"
+        aria-label="Mermaid diagram"
+      >
         <div className="absolute right-2 top-2 z-30 flex gap-2">
-          {expanded && notesContext && <Button type="button" size="sm" variant="outline" onClick={() => setNotesVisible(value => !value)}
-            aria-pressed={notesVisible} aria-label={notesVisible ? "Hide diagram notes" : "Show diagram notes"}>
-            <MessageSquare /><span>{notesVisible ? "Hide notes" : "Show notes"}</span>
-          </Button>}
-          <Button type="button" size="sm" variant="outline" onClick={() => setExpanded(value => !value)} aria-label={expanded ? "Exit full screen" : "Full screen diagram"}>
-            {expanded ? <Minimize2 /> : <Maximize2 />}<span>{expanded ? "Exit full screen" : "Full screen"}</span>
+          {expanded && notesContext && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setNotesVisible((value) => !value)}
+              aria-pressed={notesVisible}
+              aria-label={
+                notesVisible ? "Hide diagram notes" : "Show diagram notes"
+              }
+            >
+              <MessageSquare />
+              <span>{notesVisible ? "Hide notes" : "Show notes"}</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setExpanded((value) => !value)}
+            aria-label={expanded ? "Exit full screen" : "Full screen diagram"}
+          >
+            {expanded ? <Minimize2 /> : <Maximize2 />}
+            <span>{expanded ? "Exit full screen" : "Full screen"}</span>
           </Button>
         </div>
         <ReactFlow<MermaidCanvasNode, Edge>
-          nodes={view.nodes} edges={view.edges} nodeTypes={mermaidNodeTypes}
-          onInit={value => { instance.current = value; }}
+          nodes={view.nodes}
+          edges={view.edges}
+          nodeTypes={mermaidNodeTypes}
+          edgeTypes={mermaidEdgeTypes}
+          onInit={(value) => {
+            instance.current = value;
+          }}
           onNodeClick={(_, node) => {
             if (!notesContext) return;
-            const label = String((node.data as { label?: string }).label ?? node.id);
-            selectEntity(node.type === "diagramGroup" ? "group" : "node", node.id, label);
+            const label = String(
+              (node.data as { label?: string }).label ?? node.id,
+            );
+            selectEntity(
+              node.type === "diagramGroup" ? "group" : "node",
+              node.id,
+              label,
+            );
           }}
-          onEdgeClick={(_, edge) => selectEntity("edge", edge.id, edge.label ? String(edge.label) : `${edge.source} → ${edge.target}`)}
-          nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
-          onNodesChange={() => {}} onEdgesChange={() => {}}
-          fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }} panOnScroll={false} zoomOnScroll={false} minZoom={0.1} maxZoom={4}
+          onEdgeClick={(_, edge) =>
+            selectEntity(
+              "edge",
+              edge.id,
+              edge.label
+                ? String(edge.label)
+                : `${edge.source} → ${edge.target}`,
+            )
+          }
+          nodesDraggable={false}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          elementsSelectable={false}
+          onNodesChange={() => {}}
+          onEdgesChange={() => {}}
+          fitView
+          fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+          panOnScroll={false}
+          zoomOnScroll={false}
+          minZoom={0.1}
+          maxZoom={4}
         >
           <Background />
           <Controls showInteractive={false} />
         </ReactFlow>
-        {!flow.nodes.length && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">Empty diagram</div>}
-        {expanded && notesVisible && notesContext && (diagramNotes.length > 0 || selectedAnchor) && <DiagramNotesRail
-          notes={diagramNotes} threadNotes={notesContext.threadNotes} activeNoteIds={activeNoteIds}
-          unreadNoteIds={notesContext.unreadNoteIds} selectedAnchor={selectedAnchor} canAddNote={notesContext.canAddNote}
-          pending={notesContext.pending} onViewNote={notesContext.onViewNote} onAddNote={notesContext.onAddNote}
-          onReply={notesContext.onReply} onReplyVoice={notesContext.onReplyVoice} />}
+        {!flow.nodes.length && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
+            Empty diagram
+          </div>
+        )}
+        {expanded &&
+          notesVisible &&
+          notesContext &&
+          (diagramNotes.length > 0 || selectedAnchor) && (
+            <DiagramNotesRail
+              notes={diagramNotes}
+              threadNotes={notesContext.threadNotes}
+              activeNoteIds={activeNoteIds}
+              unreadNoteIds={notesContext.unreadNoteIds}
+              selectedAnchor={selectedAnchor}
+              canAddNote={notesContext.canAddNote}
+              pending={notesContext.pending}
+              onViewNote={notesContext.onViewNote}
+              onAddNote={notesContext.onAddNote}
+              onReply={notesContext.onReply}
+              onReplyVoice={notesContext.onReplyVoice}
+            />
+          )}
       </div>
     </div>
   );

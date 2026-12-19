@@ -25,10 +25,22 @@ export type DiagramNotesContextValue = {
   onReplyVoice: (parentId: number, file: File) => void;
 };
 
-const DiagramNotesContext = createContext<DiagramNotesContextValue | null>(null);
+const DiagramNotesContext = createContext<DiagramNotesContextValue | null>(
+  null,
+);
 
-export function DiagramNotesProvider({ value, children }: { value: DiagramNotesContextValue | null; children: React.ReactNode }) {
-  return <DiagramNotesContext.Provider value={value}>{children}</DiagramNotesContext.Provider>;
+export function DiagramNotesProvider({
+  value,
+  children,
+}: {
+  value: DiagramNotesContextValue | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <DiagramNotesContext.Provider value={value}>
+      {children}
+    </DiagramNotesContext.Provider>
+  );
 }
 
 export function useDiagramNotes() {

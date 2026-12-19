@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ExternalLink, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkdownView } from "@/components/documents/markdown-view";
@@ -20,7 +27,8 @@ const DrawerContext = createContext<DrawerContextValue | null>(null);
 
 export function useTaskDrawer() {
   const ctx = useContext(DrawerContext);
-  if (!ctx) throw new Error("useTaskDrawer must be used inside TaskDrawerProvider.");
+  if (!ctx)
+    throw new Error("useTaskDrawer must be used inside TaskDrawerProvider.");
   return ctx;
 }
 
@@ -48,7 +56,8 @@ export function TaskDrawerProvider({
       if (request === requestRef.current) setData(next);
     } catch (err) {
       if (request === requestRef.current) {
-        const message = err instanceof Error ? err.message : "Could not load the task.";
+        const message =
+          err instanceof Error ? err.message : "Could not load the task.";
         setError(message);
         notify.error("Task not loaded", message, "task-drawer");
       }
@@ -63,7 +72,7 @@ export function TaskDrawerProvider({
       setData(null);
       void load(taskId);
     },
-    [load]
+    [load],
   );
 
   const close = useCallback(() => {
@@ -105,13 +114,18 @@ export function TaskDrawerProvider({
           <section
             role="dialog"
             aria-modal="true"
-            aria-label={data?.task.title ? `Task details: ${data.task.title}` : "Task details"}
+            aria-label={
+              data?.task.title
+                ? `Task details: ${data.task.title}`
+                : "Task details"
+            }
             className="relative flex h-full w-full max-w-2xl flex-col border-l-2 border-ink bg-background shadow-[-8px_0_0_var(--ink)]"
           >
             <header className="flex items-start justify-between gap-3 border-b-2 border-ink bg-card px-4 py-3">
               <div className="min-w-0">
                 <p className="eyebrow text-muted-foreground">
-                  Task details · created {data?.task.createdAt.slice(0, 10) ?? "…"}
+                  Task details · created{" "}
+                  {data?.task.createdAt.slice(0, 10) ?? "…"}
                 </p>
                 <h2 className="truncate font-heading text-lg font-extrabold uppercase">
                   {data?.task.title ?? "Loading…"}
@@ -120,12 +134,20 @@ export function TaskDrawerProvider({
               <div className="flex shrink-0 items-center gap-1">
                 {openId !== null ? (
                   <Button asChild size="sm" variant="ghost">
-                    <Link href={`/tasks/${openId}`} aria-label="Open full task page">
+                    <Link
+                      href={`/tasks/${openId}`}
+                      aria-label="Open full task page"
+                    >
                       <ExternalLink className="size-4" />
                     </Link>
                   </Button>
                 ) : null}
-                <Button size="icon" variant="ghost" onClick={close} aria-label="Close">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={close}
+                  aria-label="Close"
+                >
                   <X className="size-4" />
                 </Button>
               </div>
@@ -139,7 +161,9 @@ export function TaskDrawerProvider({
               ) : error && !data ? (
                 <div className="space-y-3 p-2">
                   <p className="text-sm text-destructive">{error}</p>
-                  <Button size="sm" variant="outline" onClick={reload}>Try again</Button>
+                  <Button size="sm" variant="outline" onClick={reload}>
+                    Try again
+                  </Button>
                 </div>
               ) : data ? (
                 <div className="space-y-6">
@@ -159,7 +183,8 @@ export function TaskDrawerProvider({
                         <span className="chip chip-paper">Top-level task</span>
                       )}
                       <span className="chip chip-paper">
-                        {data.children.length} subtask{data.children.length === 1 ? "" : "s"}
+                        {data.children.length} subtask
+                        {data.children.length === 1 ? "" : "s"}
                       </span>
                     </div>
                     {data.children.length ? (
@@ -171,20 +196,32 @@ export function TaskDrawerProvider({
                               onClick={() => openTask(child.id)}
                               className="flex w-full items-center justify-between gap-2 rounded-lg border border-border px-2 py-1 text-left text-sm hover:bg-muted"
                             >
-                              <span className="truncate font-bold underline">{child.title}</span>
-                              <span className="chip chip-paper shrink-0">{child.status.replaceAll("_", " ")}</span>
+                              <span className="truncate font-bold underline">
+                                {child.title}
+                              </span>
+                              <span className="chip chip-paper shrink-0">
+                                {child.status.replaceAll("_", " ")}
+                              </span>
                             </button>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-sm text-muted-foreground">No subtasks yet.</p>
+                      <p className="text-sm text-muted-foreground">
+                        No subtasks yet.
+                      </p>
                     )}
                   </section>
 
                   <section className="space-y-2">
-                    <h3 className="eyebrow text-muted-foreground">Description</h3>
-                    <TaskDescription taskId={data.task.id} description={data.task.description} onSaved={reload} />
+                    <h3 className="eyebrow text-muted-foreground">
+                      Description
+                    </h3>
+                    <TaskDescription
+                      taskId={data.task.id}
+                      description={data.task.description}
+                      onSaved={reload}
+                    />
                   </section>
 
                   <section className="space-y-2">
@@ -218,17 +255,23 @@ export function TaskDrawerProvider({
                     <h3 className="eyebrow text-muted-foreground">Tags</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {data.task.tags.length === 0 ? (
-                        <span className="text-sm text-muted-foreground">No tags.</span>
+                        <span className="text-sm text-muted-foreground">
+                          No tags.
+                        </span>
                       ) : (
                         data.task.tags.map((tag) => (
-                          <span key={tag} className="chip chip-cyan">{tag}</span>
+                          <span key={tag} className="chip chip-cyan">
+                            {tag}
+                          </span>
                         ))
                       )}
                     </div>
                   </section>
 
                   <section className="space-y-3">
-                    <h3 className="eyebrow text-muted-foreground">Attachments ({data.files.length})</h3>
+                    <h3 className="eyebrow text-muted-foreground">
+                      Attachments ({data.files.length})
+                    </h3>
                     <TaskFiles
                       taskId={data.task.id}
                       driveConnected={data.driveConnected}
@@ -238,22 +281,40 @@ export function TaskDrawerProvider({
                   </section>
 
                   <section className="space-y-3">
-                    <h3 className="eyebrow text-muted-foreground">Comments ({data.comments.length})</h3>
+                    <h3 className="eyebrow text-muted-foreground">
+                      Comments ({data.comments.length})
+                    </h3>
                     <CommentForm taskId={data.task.id} onAdded={reload} />
                     <div className="space-y-2">
                       {data.comments.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No comments yet.</p>
+                        <p className="text-sm text-muted-foreground">
+                          No comments yet.
+                        </p>
                       ) : (
                         data.comments.map((comment) => (
-                          <div key={comment.id} className="rounded-xl border-2 border-ink bg-card p-3 shadow-[2px_2px_0_var(--ink)]">
+                          <div
+                            key={comment.id}
+                            className="rounded-xl border-2 border-ink bg-card p-3 shadow-[2px_2px_0_var(--ink)]"
+                          >
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-sm font-extrabold">{comment.authorName}</p>
+                              <p className="text-sm font-extrabold">
+                                {comment.authorName}
+                              </p>
                               <p className="text-xs text-muted-foreground">
-                                {comment.createdAt.slice(0, 16).replace("T", " ")}
+                                {comment.createdAt
+                                  .slice(0, 16)
+                                  .replace("T", " ")}
                               </p>
                             </div>
-                            <MarkdownView markdown={comment.body} className="mt-1 text-sm text-muted-foreground" />
-                            <DeleteCommentForm commentId={comment.id} taskId={data.task.id} onDeleted={reload} />
+                            <MarkdownView
+                              markdown={comment.body}
+                              className="mt-1 text-sm text-muted-foreground"
+                            />
+                            <DeleteCommentForm
+                              commentId={comment.id}
+                              taskId={data.task.id}
+                              onDeleted={reload}
+                            />
                           </div>
                         ))
                       )}

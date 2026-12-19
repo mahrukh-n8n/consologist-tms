@@ -76,9 +76,17 @@ export function TaskEditButton({
         onClick={() => setOpen(true)}
         aria-label={`Edit ${task.title}`}
       >
-        <Pencil className="size-3.5" />{compact ? null : "Edit"}
+        <Pencil className="size-3.5" />
+        {compact ? null : "Edit"}
       </Button>
-      {open ? <TaskEditDialog task={task} projects={projects} customStatuses={customStatuses} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <TaskEditDialog
+          task={task}
+          projects={projects}
+          customStatuses={customStatuses}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
     </>
   );
 }
@@ -95,7 +103,14 @@ export function TaskInlinePanel({
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <Button type="button" variant="outline" size="sm" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={`Edit ${task.title}`}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-label={`Edit ${task.title}`}
+      >
         <Pencil className="size-3.5" /> {open ? "Close editor" : "Edit"}
       </Button>
       {open ? (
@@ -126,19 +141,26 @@ function TaskEditDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [state, action, pending] = useActionState<TaskActionState, FormData>(updateTaskDetailsAction, { success: false });
+  const [state, action, pending] = useActionState<TaskActionState, FormData>(
+    updateTaskDetailsAction,
+    { success: false },
+  );
   const [projectId, setProjectId] = useState(String(task.projectId));
   const [listId, setListId] = useState(String(task.listId));
   const [status, setStatus] = useState(task.status);
   const [priority, setPriority] = useState(task.priority);
   const [quadrant, setQuadrant] = useState(task.quadrant ?? "");
-  const [customStatusId, setCustomStatusId] = useState(task.customStatusId ? String(task.customStatusId) : "");
+  const [customStatusId, setCustomStatusId] = useState(
+    task.customStatusId ? String(task.customStatusId) : "",
+  );
   const [assigneeIds, setAssigneeIds] = useState<number[]>(task.assigneeIds);
 
-  const project = projects.find((item) => String(item.id) === projectId) ?? projects[0];
+  const project =
+    projects.find((item) => String(item.id) === projectId) ?? projects[0];
 
   useEffect(() => {
-    if (state.error) notify.error("Task not saved", state.error, `edit-task-${task.id}`);
+    if (state.error)
+      notify.error("Task not saved", state.error, `edit-task-${task.id}`);
     if (state.success) {
       notify.success("Task updated", task.title, `edit-task-${task.id}`);
       router.refresh();
@@ -147,11 +169,29 @@ function TaskEditDialog({
   }, [state, task.id, task.title, router, onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label={`Edit ${task.title}`}>
-      <form action={action} className="block-card w-full max-w-3xl space-y-4 p-4 sm:p-6">
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Edit ${task.title}`}
+    >
+      <form
+        action={action}
+        className="block-card w-full max-w-3xl space-y-4 p-4 sm:p-6"
+      >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-heading text-xl font-extrabold uppercase">Edit task</h2>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label="Close editor"><X className="size-4" /></Button>
+          <h2 className="font-heading text-xl font-extrabold uppercase">
+            Edit task
+          </h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label="Close editor"
+          >
+            <X className="size-4" />
+          </Button>
         </div>
 
         <input type="hidden" name="taskId" value={task.id} />
@@ -160,11 +200,19 @@ function TaskEditDialog({
         <input type="hidden" name="status" value={status} />
         <input type="hidden" name="priority" value={priority} />
         <input type="hidden" name="quadrant" value={quadrant} />
-        {customStatusId ? <input type="hidden" name="customStatusId" value={customStatusId} /> : null}
+        {customStatusId ? (
+          <input type="hidden" name="customStatusId" value={customStatusId} />
+        ) : null}
 
         <div className="space-y-1.5">
           <Label htmlFor={`edit-title-${task.id}`}>Title</Label>
-          <Input id={`edit-title-${task.id}`} name="title" defaultValue={task.title} required maxLength={500} />
+          <Input
+            id={`edit-title-${task.id}`}
+            name="title"
+            defaultValue={task.title}
+            required
+            maxLength={500}
+          />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -176,11 +224,20 @@ function TaskEditDialog({
               value={projectId}
               onChange={(next) => {
                 setProjectId(next);
-                const nextProject = projects.find((item) => String(item.id) === next);
+                const nextProject = projects.find(
+                  (item) => String(item.id) === next,
+                );
                 setListId(String(nextProject?.lists[0]?.id ?? ""));
-                setAssigneeIds(ids => ids.filter(id => nextProject?.members.some(member => member.id === id)));
+                setAssigneeIds((ids) =>
+                  ids.filter((id) =>
+                    nextProject?.members.some((member) => member.id === id),
+                  ),
+                );
               }}
-              options={projects.map((item) => ({ value: String(item.id), label: item.name }))}
+              options={projects.map((item) => ({
+                value: String(item.id),
+                label: item.name,
+              }))}
             />
           </div>
           <div className="space-y-1.5">
@@ -190,24 +247,47 @@ function TaskEditDialog({
               noClear
               value={listId}
               onChange={setListId}
-              options={(project?.lists ?? []).map((list) => ({ value: String(list.id), label: list.name }))}
+              options={(project?.lists ?? []).map((list) => ({
+                value: String(list.id),
+                label: list.name,
+              }))}
             />
           </div>
           <div className="space-y-1.5">
             <Label>Status</Label>
-            <BlockSelect id={`edit-status-${task.id}`} value={status} onChange={setStatus} options={TASK_STATUS_OPTIONS} />
+            <BlockSelect
+              id={`edit-status-${task.id}`}
+              value={status}
+              onChange={setStatus}
+              options={TASK_STATUS_OPTIONS}
+            />
           </div>
           <div className="space-y-1.5">
             <Label>Priority</Label>
-            <BlockSelect id={`edit-priority-${task.id}`} value={priority} onChange={setPriority} options={PRIORITY_OPTIONS} />
+            <BlockSelect
+              id={`edit-priority-${task.id}`}
+              value={priority}
+              onChange={setPriority}
+              options={PRIORITY_OPTIONS}
+            />
           </div>
           <div className="space-y-1.5">
             <Label>Eisenhower quadrant</Label>
-            <BlockSelect id={`edit-quadrant-${task.id}`} value={quadrant} onChange={setQuadrant} options={QUADRANT_OPTIONS} />
+            <BlockSelect
+              id={`edit-quadrant-${task.id}`}
+              value={quadrant}
+              onChange={setQuadrant}
+              options={QUADRANT_OPTIONS}
+            />
           </div>
           <div className="space-y-1.5">
             <Label>Due date</Label>
-            <DateTimePicker id={`edit-due-${task.id}`} name="dueAt" defaultValue={task.dueAt} placeholder="No due date" />
+            <DateTimePicker
+              id={`edit-due-${task.id}`}
+              name="dueAt"
+              defaultValue={task.dueAt}
+              placeholder="No due date"
+            />
           </div>
           <div className="space-y-1.5">
             <Label>Custom status</Label>
@@ -215,7 +295,14 @@ function TaskEditDialog({
               id={`edit-custom-${task.id}`}
               value={customStatusId}
               onChange={setCustomStatusId}
-              options={[{ value: "", label: "No custom status", tone: "paper" }, ...customStatuses.map((item) => ({ value: String(item.id), label: item.name, tone: "purple" as const }))]}
+              options={[
+                { value: "", label: "No custom status", tone: "paper" },
+                ...customStatuses.map((item) => ({
+                  value: String(item.id),
+                  label: item.name,
+                  tone: "purple" as const,
+                })),
+              ]}
               placeholder="No custom status"
             />
           </div>
@@ -223,17 +310,44 @@ function TaskEditDialog({
 
         <div className="space-y-1.5">
           <Label>Assignees</Label>
-          {Number(projectId) !== task.projectId && <p className="text-xs text-muted-foreground">Subtasks move too. Only destination project members stay assigned.</p>}
-          <AssigneePicker id={`edit-assignees-${task.id}`} members={project?.members ?? []} value={assigneeIds} onChange={setAssigneeIds} />
+          {Number(projectId) !== task.projectId && (
+            <p className="text-xs text-muted-foreground">
+              Subtasks move too. Only destination project members stay assigned.
+            </p>
+          )}
+          <AssigneePicker
+            id={`edit-assignees-${task.id}`}
+            members={project?.members ?? []}
+            value={assigneeIds}
+            onChange={setAssigneeIds}
+          />
         </div>
 
-        <TagInput id={`edit-tags-${task.id}`} defaultValue={task.tags} suggestions={[...new Set(projects.flatMap((item) => item.lists.map((list) => list.name)))]} />
+        <TagInput
+          id={`edit-tags-${task.id}`}
+          defaultValue={task.tags}
+          suggestions={[
+            ...new Set(
+              projects.flatMap((item) => item.lists.map((list) => list.name)),
+            ),
+          ]}
+        />
 
-        <MarkdownField name="description" label="Description" defaultValue={task.description} id={`edit-description-${task.id}`} minHeight={180} />
+        <MarkdownField
+          name="description"
+          label="Description"
+          defaultValue={task.description}
+          id={`edit-description-${task.id}`}
+          minHeight={180}
+        />
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={pending || !listId}>{pending ? "Saving…" : "Save task"}</Button>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={pending || !listId}>
+            {pending ? "Saving…" : "Save task"}
+          </Button>
         </div>
       </form>
     </div>

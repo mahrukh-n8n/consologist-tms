@@ -4,12 +4,21 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
-import { requirePageAccess, requirePageWrite, requireWriteGate } from "@/modules/auth-rbac/middleware/page-access";
+import {
+  requirePageAccess,
+  requirePageWrite,
+  requireWriteGate,
+} from "@/modules/auth-rbac/middleware/page-access";
 import { TASK_INCLUDE, presentTask } from "@/lib/tasks/query";
 import { listTaskFiles } from "@/lib/files/service";
 import { isConnected } from "@/modules/google-drive";
 import { assertProjectMember } from "@/lib/projects/access";
-import { deleteSavedFilter, deleteSavedFilterSchema, saveSavedFilter, saveSavedFilterSchema } from "@/lib/tasks/saved-filters";
+import {
+  deleteSavedFilter,
+  deleteSavedFilterSchema,
+  saveSavedFilter,
+  saveSavedFilterSchema,
+} from "@/lib/tasks/saved-filters";
 import {
   archiveTaskList,
   archiveTaskListSchema,
@@ -20,18 +29,34 @@ import {
   renameTaskList,
   renameTaskListSchema,
 } from "@/lib/tasks/lists";
-import { gkCreateTask, gkSetTaskArchived, gkBulkUpdateTasks, gkUpdateTaskDetails } from "@/lib/mutations/tasks";
-import { archiveTaskSchema, bulkTaskActionSchema, createTaskSchema, updateTaskStatusSchema, addCommentSchema, updateTaskDetailsSchema } from "@/lib/tasks/schema";
-import { gkUpdateTaskStatus } from "@/lib/mutations/tasks";
+import {
+  gkCreateTask,
+  gkSetTaskArchived,
+  gkBulkUpdateTasks,
+  gkUpdateTaskDetails,
+  gkUpdateTaskStatus,
+} from "@/lib/mutations/tasks";
+import {
+  archiveTaskSchema,
+  bulkTaskActionSchema,
+  createTaskSchema,
+  updateTaskStatusSchema,
+  addCommentSchema,
+  updateTaskDetailsSchema,
+} from "@/lib/tasks/schema";
 import { createTaskComment } from "@/lib/tasks/comments";
 import { deleteTaskWithAudit } from "@/lib/audit/delete-with-audit";
 import { createNotification } from "@/lib/notifications/service";
 
-export type TaskActionState = { success: boolean; error?: string; approvalRequired?: boolean };
+export type TaskActionState = {
+  success: boolean;
+  error?: string;
+  approvalRequired?: boolean;
+};
 
 export async function createTaskAction(
   _prev: TaskActionState,
-  formData: FormData
+  formData: FormData,
 ): Promise<TaskActionState> {
   const { user, company } = await requireCompany();
   const gate = await requireWriteGate(user.id, company.id, "tasks");
@@ -44,14 +69,22 @@ export async function createTaskAction(
     status: formData.get("status") ?? "NO_PROGRESS",
     priority: formData.get("priority") ?? "NONE",
     quadrant: formData.get("quadrant") || undefined,
-    dueAt: formData.get("dueAt") ? new Date(String(formData.get("dueAt"))).toISOString() : undefined,
+    dueAt: formData.get("dueAt")
+      ? new Date(String(formData.get("dueAt"))).toISOString()
+      : undefined,
     assigneeIds: formData.getAll("assigneeIds").map(String),
-    tags: String(formData.get("tags") ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+    tags: String(formData.get("tags") ?? "")
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean),
     customStatusId: formData.get("customStatusId") || undefined,
   });
 
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid task." };
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid task.",
+    };
   }
 
   if (gate.needsApproval) {
@@ -70,7 +103,7 @@ export async function createTaskAction(
 
   try {
     const task = await prisma.$transaction((tx) =>
-      gkCreateTask(tx, company.id, user.id, parsed.data)
+      gkCreateTask(tx, company.id, user.id, parsed.data),
     );
     await createNotification({
       companyId: company.id,
@@ -85,13 +118,17 @@ export async function createTaskAction(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "The task could not be created.",
+      error:
+        error instanceof Error
+          ? error.message
+          : "The task could not be created.",
     };
   }
 }
 
-
-export async function updateTaskStatusAction(formData: FormData): Promise<void> {
+export async function updateTaskStatusAction(
+  formData: FormData,
+): Promise<void> {
   const { user, company } = await requireCompany();
   await requirePageWrite(user.id, company.id, "tasks");
   const parsed = updateTaskStatusSchema.safeParse({
@@ -99,7 +136,9 @@ export async function updateTaskStatusAction(formData: FormData): Promise<void> 
     status: formData.get("status"),
   });
   if (!parsed.success) throw new Error("Choose a valid task status.");
-  await prisma.$transaction((tx) => gkUpdateTaskStatus(tx, company.id, user.id, parsed.data));
+  await prisma.$transaction((tx) =>
+    gkUpdateTaskStatus(tx, company.id, user.id, parsed.data),
+  );
   revalidatePath("/tasks");
   revalidatePath("/dashboard/tasks");
   revalidatePath(`/tasks/${parsed.data.taskId}`);
@@ -107,7 +146,7 @@ export async function updateTaskStatusAction(formData: FormData): Promise<void> 
 
 export async function addTaskCommentAction(
   _prev: { success: boolean; error?: string },
-  formData: FormData
+  formData: FormData,
 ): Promise<{ success: boolean; error?: string }> {
   const { user, company } = await requireCompany();
   const gate = await requireWriteGate(user.id, company.id, "tasks");
@@ -115,7 +154,11 @@ export async function addTaskCommentAction(
     taskId: formData.get("taskId"),
     body: formData.get("body"),
   });
-  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid comment." };
+  if (!parsed.success)
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid comment.",
+    };
 
   if (gate.needsApproval) {
     await prisma.pendingApproval.create({
@@ -135,57 +178,107 @@ export async function addTaskCommentAction(
     revalidatePath(`/tasks/${parsed.data.taskId}`);
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Comment failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Comment failed.",
+    };
   }
 }
 
-
 export type ListActionState = { success: boolean; error?: string };
 
-export async function createTaskListAction(_prev: ListActionState, formData: FormData): Promise<ListActionState> {
+export async function createTaskListAction(
+  _prev: ListActionState,
+  formData: FormData,
+): Promise<ListActionState> {
   const { user, company } = await requireCompany();
   try {
     const gate = await requireWriteGate(user.id, company.id, "tasks");
-    const parsed = createTaskListSchema.safeParse({ projectId: formData.get("projectId"), name: formData.get("name") });
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid list." };
+    const parsed = createTaskListSchema.safeParse({
+      projectId: formData.get("projectId"),
+      name: formData.get("name"),
+    });
+    if (!parsed.success)
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid list.",
+      };
     if (gate.needsApproval) {
       await prisma.pendingApproval.create({
-        data: { companyId: company.id, entityType: "TaskList", pageKey: "tasks", payload: parsed.data, submittedBy: user.id },
+        data: {
+          companyId: company.id,
+          entityType: "TaskList",
+          pageKey: "tasks",
+          payload: parsed.data,
+          submittedBy: user.id,
+        },
       });
       return { success: true };
     }
     await gkCreateTaskList(prisma, company.id, user.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
-  } catch (error) { return { success: false, error: error instanceof Error ? error.message : "List creation failed." }; }
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "List creation failed.",
+    };
+  }
 }
 
-export async function renameTaskListAction(_prev: ListActionState, formData: FormData): Promise<ListActionState> {
+export async function renameTaskListAction(
+  _prev: ListActionState,
+  formData: FormData,
+): Promise<ListActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
-    const parsed = renameTaskListSchema.safeParse({ listId: formData.get("listId"), name: formData.get("name") });
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid list." };
+    const parsed = renameTaskListSchema.safeParse({
+      listId: formData.get("listId"),
+      name: formData.get("name"),
+    });
+    if (!parsed.success)
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid list.",
+      };
     await renameTaskList(prisma, company.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
-  } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Rename failed." }; }
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Rename failed.",
+    };
+  }
 }
 
-export async function archiveTaskListAction(_prev: ListActionState, formData: FormData): Promise<ListActionState> {
+export async function archiveTaskListAction(
+  _prev: ListActionState,
+  formData: FormData,
+): Promise<ListActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
-    const parsed = archiveTaskListSchema.safeParse({ listId: formData.get("listId") });
+    const parsed = archiveTaskListSchema.safeParse({
+      listId: formData.get("listId"),
+    });
     if (!parsed.success) return { success: false, error: "Invalid list." };
     await archiveTaskList(prisma, company.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
-  } catch (error) { return { success: false, error: error instanceof Error ? error.message : "Archive failed." }; }
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Archive failed.",
+    };
+  }
 }
 
-
-export async function updateTaskDetailsAction(_prev: TaskActionState, formData: FormData): Promise<TaskActionState> {
+export async function updateTaskDetailsAction(
+  _prev: TaskActionState,
+  formData: FormData,
+): Promise<TaskActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
@@ -198,22 +291,36 @@ export async function updateTaskDetailsAction(_prev: TaskActionState, formData: 
       status: formData.get("status"),
       priority: formData.get("priority"),
       quadrant: formData.get("quadrant") || undefined,
-      parentId: formData.has("parentId") ? (String(formData.get("parentId")) || null) : undefined,
+      parentId: formData.has("parentId")
+        ? String(formData.get("parentId")) || null
+        : undefined,
       progress: formData.get("progress") ?? undefined,
       dueAt: String(formData.get("dueAt") ?? "") || undefined,
       customStatusId: String(formData.get("customStatusId") ?? "") || undefined,
       assigneeIds: formData.getAll("assigneeIds").map(String),
-      tags: String(formData.get("tags") ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+      tags: String(formData.get("tags") ?? "")
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
     });
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid task." };
-    await prisma.$transaction((tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data), { isolationLevel: "Serializable" });
+    if (!parsed.success)
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid task.",
+      };
+    await prisma.$transaction(
+      (tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data),
+      { isolationLevel: "Serializable" },
+    );
     refreshTaskLocations();
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Save failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Save failed.",
+    };
   }
 }
-
 
 export type InlinePatch = {
   title?: string;
@@ -231,13 +338,14 @@ export type InlinePatch = {
 
 export async function updateTaskInlineAction(
   _prev: TaskActionState,
-  formData: FormData
+  formData: FormData,
 ): Promise<TaskActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
     const taskId = Number(formData.get("taskId"));
-    if (!Number.isInteger(taskId) || taskId <= 0) return { success: false, error: "Invalid task." };
+    if (!Number.isInteger(taskId) || taskId <= 0)
+      return { success: false, error: "Invalid task." };
 
     let patch: InlinePatch;
     try {
@@ -247,9 +355,19 @@ export async function updateTaskInlineAction(
     }
 
     // The inline list and project pickers only change location.
-    if (patch.listId && Object.keys(patch).every(key => key === "listId" || key === "projectId")) {
-      const move = bulkTaskActionSchema.parse({ action: "move", taskIds: [taskId], listId: patch.listId });
-      await prisma.$transaction(tx => gkBulkUpdateTasks(tx, company.id, user.id, move), { isolationLevel: "Serializable" });
+    if (
+      patch.listId &&
+      Object.keys(patch).every((key) => key === "listId" || key === "projectId")
+    ) {
+      const move = bulkTaskActionSchema.parse({
+        action: "move",
+        taskIds: [taskId],
+        listId: patch.listId,
+      });
+      await prisma.$transaction(
+        (tx) => gkBulkUpdateTasks(tx, company.id, user.id, move),
+        { isolationLevel: "Serializable" },
+      );
       refreshTaskLocations();
       return { success: true };
     }
@@ -261,7 +379,8 @@ export async function updateTaskInlineAction(
         tags: { select: { tag: { select: { title: true } } } },
       },
     });
-    if (!current) return { success: false, error: "Task not found in this workspace." };
+    if (!current)
+      return { success: false, error: "Task not found in this workspace." };
 
     const parsed = updateTaskDetailsSchema.safeParse({
       taskId,
@@ -271,21 +390,43 @@ export async function updateTaskInlineAction(
       description: current.description,
       status: patch.status ?? current.status,
       priority: patch.priority ?? current.priority,
-      quadrant: patch.quadrant === undefined ? (current.quadrant ?? undefined) : (patch.quadrant ?? undefined),
+      quadrant:
+        patch.quadrant === undefined
+          ? (current.quadrant ?? undefined)
+          : (patch.quadrant ?? undefined),
       progress: patch.progress,
-      dueAt: patch.dueAt === undefined ? (current.dueAt ? current.dueAt.toISOString() : undefined) : (patch.dueAt ?? undefined),
-      customStatusId: patch.customStatusId === undefined ? (current.customStatusId ?? undefined) : (patch.customStatusId ?? undefined),
-      assigneeIds: patch.assigneeIds ?? current.assignees.map((row) => row.userId),
+      dueAt:
+        patch.dueAt === undefined
+          ? current.dueAt
+            ? current.dueAt.toISOString()
+            : undefined
+          : (patch.dueAt ?? undefined),
+      customStatusId:
+        patch.customStatusId === undefined
+          ? (current.customStatusId ?? undefined)
+          : (patch.customStatusId ?? undefined),
+      assigneeIds:
+        patch.assigneeIds ?? current.assignees.map((row) => row.userId),
       tags: patch.tags ?? current.tags.map((row) => row.tag.title),
     });
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid task." };
+    if (!parsed.success)
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid task.",
+      };
 
-    await prisma.$transaction((tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data), { isolationLevel: "Serializable" });
+    await prisma.$transaction(
+      (tx) => gkUpdateTaskDetails(tx, company.id, user.id, parsed.data),
+      { isolationLevel: "Serializable" },
+    );
     revalidatePath("/tasks");
     revalidatePath(`/tasks/${taskId}`);
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Update failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Update failed.",
+    };
   }
 }
 
@@ -312,16 +453,31 @@ export type TaskDrawerData = {
   parent: { id: number; title: string } | null;
   children: { id: number; title: string; status: string }[];
   parentOptions: { id: number; title: string }[];
-  comments: { id: number; body: string; authorName: string; createdAt: string }[];
-  files: { id: number; name: string; mimeType: string; size: number; webViewLink: string; createdAt: string }[];
+  comments: {
+    id: number;
+    body: string;
+    authorName: string;
+    createdAt: string;
+  }[];
+  files: {
+    id: number;
+    name: string;
+    mimeType: string;
+    size: number;
+    webViewLink: string;
+    createdAt: string;
+  }[];
   driveConnected: boolean;
 };
 
 /** Load everything the task drawer shows. Read-only; scoped to the active workspace. */
-export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawerData> {
+export async function getTaskDrawerDataAction(
+  taskId: number,
+): Promise<TaskDrawerData> {
   const { user, company } = await requireCompany();
   await requirePageAccess(user.id, company.id, "tasks");
-  if (!Number.isInteger(taskId) || taskId <= 0) throw new Error("Invalid task.");
+  if (!Number.isInteger(taskId) || taskId <= 0)
+    throw new Error("Invalid task.");
 
   const task = await prisma.task.findFirst({
     where: { id: taskId, project: { group: { companyId: company.id } } },
@@ -330,32 +486,40 @@ export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawe
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectMember(prisma, company.id, user.id, task.projectId);
 
-  const [comments, files, driveConnected, parent, children, parentOptions] = await Promise.all([
-    prisma.comment.findMany({
-      where: { itemType: "task", itemId: taskId, projectId: task.projectId },
-      include: { user: { select: { fullName: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    listTaskFiles(prisma, company.id, taskId),
-    isConnected(prisma, company.id),
-    task.parentId
-      ? prisma.task.findFirst({
-          where: { id: task.parentId, project: { group: { companyId: company.id } } },
-          select: { id: true, title: true },
-        })
-      : Promise.resolve(null),
-    prisma.task.findMany({
-      where: { parentId: task.id, archivedAt: null },
-      select: { id: true, title: true, status: true },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.task.findMany({
-      where: { projectId: task.projectId, archivedAt: null, id: { not: task.id } },
-      select: { id: true, title: true },
-      orderBy: { updatedAt: "desc" },
-      take: 200,
-    }),
-  ]);
+  const [comments, files, driveConnected, parent, children, parentOptions] =
+    await Promise.all([
+      prisma.comment.findMany({
+        where: { itemType: "task", itemId: taskId, projectId: task.projectId },
+        include: { user: { select: { fullName: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+      listTaskFiles(prisma, company.id, taskId),
+      isConnected(prisma, company.id),
+      task.parentId
+        ? prisma.task.findFirst({
+            where: {
+              id: task.parentId,
+              project: { group: { companyId: company.id } },
+            },
+            select: { id: true, title: true },
+          })
+        : Promise.resolve(null),
+      prisma.task.findMany({
+        where: { parentId: task.id, archivedAt: null },
+        select: { id: true, title: true, status: true },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.task.findMany({
+        where: {
+          projectId: task.projectId,
+          archivedAt: null,
+          id: { not: task.id },
+        },
+        select: { id: true, title: true },
+        orderBy: { updatedAt: "desc" },
+        take: 200,
+      }),
+    ]);
 
   const row = presentTask(task);
   return {
@@ -387,12 +551,19 @@ export async function getTaskDrawerDataAction(taskId: number): Promise<TaskDrawe
       authorName: comment.user.fullName,
       createdAt: comment.createdAt.toISOString(),
     })),
-    files: files.map((file) => ({ ...file, createdAt: file.createdAt.toISOString() })),
+    files: files.map((file) => ({
+      ...file,
+      createdAt: file.createdAt.toISOString(),
+    })),
     driveConnected,
   };
 }
 
-export type BulkActionState = { success: boolean; error?: string; updated?: number };
+export type BulkActionState = {
+  success: boolean;
+  error?: string;
+  updated?: number;
+};
 
 function refreshTaskLocations() {
   revalidatePath("/tasks");
@@ -401,7 +572,10 @@ function refreshTaskLocations() {
 }
 
 /** Archive / unarchive / move one or many tasks (drag-drop and selection bar). */
-export async function bulkTaskAction(_prev: BulkActionState, formData: FormData): Promise<BulkActionState> {
+export async function bulkTaskAction(
+  _prev: BulkActionState,
+  formData: FormData,
+): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
@@ -412,16 +586,29 @@ export async function bulkTaskAction(_prev: BulkActionState, formData: FormData)
       return { success: false, error: "Invalid bulk request." };
     }
     const parsed = bulkTaskActionSchema.safeParse(payload);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid bulk request." };
-    const result = await prisma.$transaction((tx) => gkBulkUpdateTasks(tx, company.id, user.id, parsed.data), { isolationLevel: "Serializable" });
+    if (!parsed.success)
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid bulk request.",
+      };
+    const result = await prisma.$transaction(
+      (tx) => gkBulkUpdateTasks(tx, company.id, user.id, parsed.data),
+      { isolationLevel: "Serializable" },
+    );
     refreshTaskLocations();
     return { success: true, updated: result.updated };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Bulk action failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Bulk action failed.",
+    };
   }
 }
 
-export async function setTaskArchivedAction(_prev: BulkActionState, formData: FormData): Promise<BulkActionState> {
+export async function setTaskArchivedAction(
+  _prev: BulkActionState,
+  formData: FormData,
+): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
@@ -430,16 +617,24 @@ export async function setTaskArchivedAction(_prev: BulkActionState, formData: Fo
       archived: formData.get("archived") ?? "true",
     });
     if (!parsed.success) return { success: false, error: "Invalid task." };
-    const result = await prisma.$transaction((tx) => gkSetTaskArchived(tx, company.id, user.id, parsed.data));
+    const result = await prisma.$transaction((tx) =>
+      gkSetTaskArchived(tx, company.id, user.id, parsed.data),
+    );
     revalidatePath("/tasks");
     revalidatePath(`/tasks/${parsed.data.taskId}`);
     return { success: true, updated: result.updated };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Archive failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Archive failed.",
+    };
   }
 }
 
-export async function deleteTaskListAction(_prev: BulkActionState, formData: FormData): Promise<BulkActionState> {
+export async function deleteTaskListAction(
+  _prev: BulkActionState,
+  formData: FormData,
+): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
@@ -447,7 +642,12 @@ export async function deleteTaskListAction(_prev: BulkActionState, formData: For
       listId: formData.get("listId"),
       reason: formData.get("reason"),
     });
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "A deletion reason is required." };
+    if (!parsed.success)
+      return {
+        success: false,
+        error:
+          parsed.error.issues[0]?.message ?? "A deletion reason is required.",
+      };
     await deleteTaskListWithAudit(prisma, {
       companyId: company.id,
       actorId: user.id,
@@ -457,13 +657,19 @@ export async function deleteTaskListAction(_prev: BulkActionState, formData: For
     revalidatePath("/tasks");
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "List deletion failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "List deletion failed.",
+    };
   }
 }
 
 export type SavedFilterState = { success: boolean; error?: string };
 
-export async function saveTaskFilterAction(_prev: SavedFilterState, formData: FormData): Promise<SavedFilterState> {
+export async function saveTaskFilterAction(
+  _prev: SavedFilterState,
+  formData: FormData,
+): Promise<SavedFilterState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageAccess(user.id, company.id, "tasks");
@@ -471,47 +677,77 @@ export async function saveTaskFilterAction(_prev: SavedFilterState, formData: Fo
       title: formData.get("title"),
       filter: JSON.parse(String(formData.get("filter") ?? "{}")),
     });
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid filter." };
+    if (!parsed.success)
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid filter.",
+      };
     await saveSavedFilter(prisma, user.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Filter not saved." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Filter not saved.",
+    };
   }
 }
 
-export async function deleteSavedFilterAction(formData: FormData): Promise<void> {
+export async function deleteSavedFilterAction(
+  formData: FormData,
+): Promise<void> {
   const { user } = await requireCompany();
-  const parsed = deleteSavedFilterSchema.safeParse({ savedFilterId: formData.get("savedFilterId") });
+  const parsed = deleteSavedFilterSchema.safeParse({
+    savedFilterId: formData.get("savedFilterId"),
+  });
   if (!parsed.success) return;
   await deleteSavedFilter(prisma, user.id, parsed.data.savedFilterId);
   revalidatePath("/tasks");
 }
-export async function bulkDeleteTasksAction(_prev: BulkActionState, formData: FormData): Promise<BulkActionState> {
+export async function bulkDeleteTasksAction(
+  _prev: BulkActionState,
+  formData: FormData,
+): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
     const reason = String(formData.get("reason") ?? "").trim();
-    if (!reason) return { success: false, error: "A deletion reason is required." };
+    if (!reason)
+      return { success: false, error: "A deletion reason is required." };
     let taskIds: unknown;
     try {
       taskIds = JSON.parse(String(formData.get("taskIds") ?? "[]"));
     } catch {
       return { success: false, error: "Invalid selection." };
     }
-    const parsed = z.array(z.coerce.number().int().positive()).min(1).max(500).safeParse(taskIds);
+    const parsed = z
+      .array(z.coerce.number().int().positive())
+      .min(1)
+      .max(500)
+      .safeParse(taskIds);
     if (!parsed.success) return { success: false, error: "Invalid selection." };
     for (const taskId of parsed.data) {
-      await deleteTaskWithAudit(prisma, { companyId: company.id, actorId: user.id, taskId, reason });
+      await deleteTaskWithAudit(prisma, {
+        companyId: company.id,
+        actorId: user.id,
+        taskId,
+        reason,
+      });
     }
     revalidatePath("/tasks");
     return { success: true, updated: parsed.data.length };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Bulk delete failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Bulk delete failed.",
+    };
   }
 }
 
-export async function setTaskListArchivedAction(_prev: BulkActionState, formData: FormData): Promise<BulkActionState> {
+export async function setTaskListArchivedAction(
+  _prev: BulkActionState,
+  formData: FormData,
+): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
     await requirePageWrite(user.id, company.id, "tasks");
@@ -524,6 +760,9 @@ export async function setTaskListArchivedAction(_prev: BulkActionState, formData
     revalidatePath("/tasks");
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "List archive failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "List archive failed.",
+    };
   }
 }

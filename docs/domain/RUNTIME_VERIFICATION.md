@@ -13,35 +13,35 @@ Auth accounts: `tms.owner@example.com` (SUPER_ADMIN), `tms.member@example.com` (
 
 ## Browser-verified flows (real UI, real DB)
 
-| Flow | Result | Evidence |
-|---|---|---|
-| Register user + workspace | ✅ dashboard with starter project | `/dashboard` |
-| Login, logout, re-login | ✅ session cookie honored | `/login` |
-| Workspace switcher | ✅ rendered with membership | header |
-| Plan tiers | ~~Removed~~ personal edition: no tiers, no billing, no gating | schema + UI |
-| Create group + project | ✅ project with list/apps | `/projects` |
-| Invite user + accept invite | ✅ membership + WRITE template assigned | `/manage-system/users`, `/accept-invite` |
-| RBAC template assignment | ✅ member moved WRITE → READ_ONLY | `/manage-system/permissions` |
-| Custom status creation | ✅ available to all members | `/manage-system/statuses` |
-| Task create with 2 assignees, tags, custom status | ✅ all persisted | `/tasks` |
-| Inline status change | ✅ `AuditLog` STATUS_CHANGE row | `/tasks` |
-| Comment with `@mention` | ✅ comment stored; mention alert row | `/tasks/3` |
-| Tag attach/detach | ✅ join rows; detach button | `/tasks/3` |
-| Approval flow | ✅ member create → PENDING; owner approve → task created, APPROVED | `/manage-system/approvals` |
-| Task delete with reason | ✅ task removed + `DeletionAudit` | task detail |
-| Comment delete with reason | ✅ comment removed + `DeletionAudit` | task detail |
-| Tag rename/delete | ✅ renamed `extra` → `extras` | `/manage-system/tags` |
-| Backup create | ✅ 37 sources, DB + filesystem, 2.9 KB | `/manage-system/backups` |
-| Backup preview | ✅ source/row counts, missing/extra sources | `/manage-system/backups` |
-| Backup restore (full) | ✅ task/list/assignee/tag/comment recreated with remapped IDs; safety backup created first | `/manage-system/backups` |
-| Backup schedule save | ✅ interval/retention persisted | `/manage-system/backups` |
-| Scheduled backup cron | ✅ `backups:schedule` created backup #9, advanced `next_run_at` | script |
-| Notifications list + mark read | ✅ unread → 0 | `/notifications` |
-| Discussions create/list | ✅ discussion row | `/discussions` |
-| Calendar create/list | ✅ event row (UTC-normalized) | `/dashboard/calendar` |
-| Time create/list | ✅ 45m record, totals | `/dashboard/time` |
-| Chat send/list | ✅ message row | `/chat` |
-| Widgets / Daily recap / Manage / Audit / Drive pages | ✅ render with real data | multiple |
+| Flow                                                 | Result                                                                                     | Evidence                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Register user + workspace                            | ✅ dashboard with starter project                                                          | `/dashboard`                             |
+| Login, logout, re-login                              | ✅ session cookie honored                                                                  | `/login`                                 |
+| Workspace switcher                                   | ✅ rendered with membership                                                                | header                                   |
+| Plan tiers                                           | ~~Removed~~ personal edition: no tiers, no billing, no gating                              | schema + UI                              |
+| Create group + project                               | ✅ project with list/apps                                                                  | `/projects`                              |
+| Invite user + accept invite                          | ✅ membership + WRITE template assigned                                                    | `/manage-system/users`, `/accept-invite` |
+| RBAC template assignment                             | ✅ member moved WRITE → READ_ONLY                                                          | `/manage-system/permissions`             |
+| Custom status creation                               | ✅ available to all members                                                                | `/manage-system/statuses`                |
+| Task create with 2 assignees, tags, custom status    | ✅ all persisted                                                                           | `/tasks`                                 |
+| Inline status change                                 | ✅ `AuditLog` STATUS_CHANGE row                                                            | `/tasks`                                 |
+| Comment with `@mention`                              | ✅ comment stored; mention alert row                                                       | `/tasks/3`                               |
+| Tag attach/detach                                    | ✅ join rows; detach button                                                                | `/tasks/3`                               |
+| Approval flow                                        | ✅ member create → PENDING; owner approve → task created, APPROVED                         | `/manage-system/approvals`               |
+| Task delete with reason                              | ✅ task removed + `DeletionAudit`                                                          | task detail                              |
+| Comment delete with reason                           | ✅ comment removed + `DeletionAudit`                                                       | task detail                              |
+| Tag rename/delete                                    | ✅ renamed `extra` → `extras`                                                              | `/manage-system/tags`                    |
+| Backup create                                        | ✅ 37 sources, DB + filesystem, 2.9 KB                                                     | `/manage-system/backups`                 |
+| Backup preview                                       | ✅ source/row counts, missing/extra sources                                                | `/manage-system/backups`                 |
+| Backup restore (full)                                | ✅ task/list/assignee/tag/comment recreated with remapped IDs; safety backup created first | `/manage-system/backups`                 |
+| Backup schedule save                                 | ✅ interval/retention persisted                                                            | `/manage-system/backups`                 |
+| Scheduled backup cron                                | ✅ `backups:schedule` created backup #9, advanced `next_run_at`                            | script                                   |
+| Notifications list + mark read                       | ✅ unread → 0                                                                              | `/notifications`                         |
+| Discussions create/list                              | ✅ discussion row                                                                          | `/discussions`                           |
+| Calendar create/list                                 | ✅ event row (UTC-normalized)                                                              | `/dashboard/calendar`                    |
+| Time create/list                                     | ✅ 45m record, totals                                                                      | `/dashboard/time`                        |
+| Chat send/list                                       | ✅ message row                                                                             | `/chat`                                  |
+| Widgets / Daily recap / Manage / Audit / Drive pages | ✅ render with real data                                                                   | multiple                                 |
 
 ## MCP stdio verification (real subprocess, real DB)
 
@@ -87,14 +87,14 @@ Auth accounts: `tms.owner@example.com` (SUPER_ADMIN), `tms.member@example.com` (
 
 ## Public domain and Cloudflare tunnel (2026-11-20)
 
-| Item | Value |
-|---|---|
-| Public URL | `https://tms.consologist.com` |
-| Tunnel | `tms-consologist` (`f5849aa5-d146-4833-b4f4-8737cfa9201d`) |
-| Config | `~/.cloudflared/tms-config.yml` |
-| Origin | `http://127.0.0.1:3000` |
-| DNS | CNAME `tms.consologist.com` → tunnel |
-| App env | `APP_URL=https://tms.consologist.com`, Drive callback on the same host |
+| Item       | Value                                                                  |
+| ---------- | ---------------------------------------------------------------------- |
+| Public URL | `https://tms.consologist.com`                                          |
+| Tunnel     | `tms-consologist` (`f5849aa5-d146-4833-b4f4-8737cfa9201d`)             |
+| Config     | `~/.cloudflared/tms-config.yml`                                        |
+| Origin     | `http://127.0.0.1:3000`                                                |
+| DNS        | CNAME `tms.consologist.com` → tunnel                                   |
+| App env    | `APP_URL=https://tms.consologist.com`, Drive callback on the same host |
 
 Verified: `curl` returns 200 with Next.js headers; headless Chromium loads the login page from the public hostname and renders the expected controls.
 
@@ -125,48 +125,47 @@ Google Drive OAuth still needs `https://tms.consologist.com/api/google-drive/cal
 
 ## Themes, task lists, board (2026-11-20)
 
-| Check | Result |
-|---|---|
-| Default theme | ✅ Flat Design (token set on load; no block flash) |
-| Theme switch | ✅ top-right Flat / Block toggle; persists in `localStorage` (`tms-theme`) |
-| Block theme retained | ✅ Vibrant & Block-based tokens/overrides |
-| Create task list | ✅ "Sprint Backlog" created under a project (DB row + toast) |
-| Rename/archive list | ✅ actions wired; archive blocks non-empty lists |
-| Board view | ✅ `/tasks?view=board` renders No Progress / In Progress / Completed columns |
-| List view | ✅ default `/tasks`, **grouped by task list** (project + list heading, count, Open list); filters via `projectId` / `listId` |
-| MCP parity | ✅ `task_lists.list/create/rename/archive`; approval handler for `TaskList` |
-| Verification | ✅ tsc, eslint, 9 tests, next build |
+| Check                | Result                                                                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Default theme        | ✅ Flat Design (token set on load; no block flash)                                                                           |
+| Theme switch         | ✅ top-right Flat / Block toggle; persists in `localStorage` (`tms-theme`)                                                   |
+| Block theme retained | ✅ Vibrant & Block-based tokens/overrides                                                                                    |
+| Create task list     | ✅ "Sprint Backlog" created under a project (DB row + toast)                                                                 |
+| Rename/archive list  | ✅ actions wired; archive blocks non-empty lists                                                                             |
+| Board view           | ✅ `/tasks?view=board` renders No Progress / In Progress / Completed columns                                                 |
+| List view            | ✅ default `/tasks`, **grouped by task list** (project + list heading, count, Open list); filters via `projectId` / `listId` |
+| MCP parity           | ✅ `task_lists.list/create/rename/archive`; approval handler for `TaskList`                                                  |
+| Verification         | ✅ tsc, eslint, 9 tests, next build                                                                                          |
 
 Evidence: `/home/mahrukh/rea-analysis/freedcamp/ui-theme/flat.png`, `block.png`, `list-settle.png`, `board-settle.png`.
 
 ## Documents (MDX editor, outline, voice) — 2026-11-20
 
-| Check | Result |
-|---|---|
-| Project documents entity | ✅ `ProjectDocument` + `DocumentAttachment` models, migration applied |
-| Documents page | ✅ `/documents`, create "Verification Doc" from UI |
-| Drawer | ✅ opens; MDXEditor loads; title/content save |
-| Outline | ✅ headings detected (`Details`, `Deep section`); panel toggle and heading scroll wired |
-| Attachments | ✅ MCP attach `note.txt`; listed with size; download route `/api/documents/attachments/:id` |
-| Voice note | ✅ recorder/player UI wired; microphone capture not exercised in headless test |
-| Versioning | ✅ save bumped v2→v3; stale version rejected |
-| Delete | ✅ MCP delete “Disposable Doc” created `DeletionAudit` `ProjectDocument` |
-| MCP parity | ✅ `documents.list/get/create/update/delete/add_attachment/delete_attachment` |
+| Check                       | Result                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| Project documents entity    | ✅ `ProjectDocument` + `DocumentAttachment` models, migration applied                         |
+| Documents page              | ✅ `/documents`, create "Verification Doc" from UI                                            |
+| Drawer                      | ✅ opens; MDXEditor loads; title/content save                                                 |
+| Outline                     | ✅ headings detected (`Details`, `Deep section`); panel toggle and heading scroll wired       |
+| Attachments                 | ✅ MCP attach `note.txt`; listed with size; download route `/api/documents/attachments/:id`   |
+| Voice note                  | ✅ recorder/player UI wired; microphone capture not exercised in headless test                |
+| Versioning                  | ✅ save bumped v2→v3; stale version rejected                                                  |
+| Delete                      | ✅ MCP delete “Disposable Doc” created `DeletionAudit` `ProjectDocument`                      |
+| MCP parity                  | ✅ `documents.list/get/create/update/delete/add_attachment/delete_attachment`                 |
 | Markdown description fields | ✅ Task description, discussion body, project description, calendar description, task comment |
-| Verification | ✅ tsc, eslint, 9 tests, next build |
-
+| Verification                | ✅ tsc, eslint, 9 tests, next build                                                           |
 
 ## Document note selection and unread replies — 2026-12-09
 
-| Check | Result |
-|---|---|
-| Active passage | ✅ selected note's `mark` gets `data-note-active`; pink style in `document-style.css`; replies highlight the root note's passage |
-| Selection wiring | ✅ clicking a note, its mark, "Show passage" or "Show parent passage" sets the active note and scrolls the passage into view |
-| Read marker | ✅ explicit **Mark all read** button upserts `DocumentNoteRead` per document/user; `db push` applied locally |
-| Unread computation | ✅ notes by other users after `lastSeenAt` are returned as `unreadNoteIds`; own notes excluded (verified against dev Postgres) |
-| New-reply UI | ✅ New chip per unread note/reply, count on the Notes button, "Jump to first new" scrolls note + passage, Mark all read clears badges after the server confirms |
-| Backup | ✅ `document-note-reads` source registered; restore remaps document and user IDs |
-| Checks | ✅ `npm run typecheck`, `npm run lint`, 5 document tests |
+| Check              | Result                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active passage     | ✅ selected note's `mark` gets `data-note-active`; pink style in `document-style.css`; replies highlight the root note's passage                                |
+| Selection wiring   | ✅ clicking a note, its mark, "Show passage" or "Show parent passage" sets the active note and scrolls the passage into view                                    |
+| Read marker        | ✅ explicit **Mark all read** button upserts `DocumentNoteRead` per document/user; `db push` applied locally                                                    |
+| Unread computation | ✅ notes by other users after `lastSeenAt` are returned as `unreadNoteIds`; own notes excluded (verified against dev Postgres)                                  |
+| New-reply UI       | ✅ New chip per unread note/reply, count on the Notes button, "Jump to first new" scrolls note + passage, Mark all read clears badges after the server confirms |
+| Backup             | ✅ `document-note-reads` source registered; restore remaps document and user IDs                                                                                |
+| Checks             | ✅ `npm run typecheck`, `npm run lint`, 5 document tests                                                                                                        |
 
 ## Personal edition (no tiers or billing)
 
@@ -174,66 +173,66 @@ The app is a personal tool: the `Plan` enum/column, feature gates, plan page and
 
 ## Markdown/Formatted toggle, multi-level outline, task table (2026-11-20)
 
-| Check | Result |
-|---|---|
-| Markdown / Formatted toggle | ✅ editor header toggle; source textarea shows raw markdown, formatted view restores editor |
-| Toggle on description fields | ✅ same component used by task/discussion/project/calendar/comment fields |
-| Multi-level outline | ✅ headings at every level (Verification → Details → Deep section → Deeper level) each get a collapse control |
-| Collapse individual | ✅ collapsing Deep section hides only its subtree; sibling headings remain |
-| Collapse / Expand all | ✅ full tree collapses and restores |
-| Table view | ✅ `/tasks?view=table`; column picker saved in `localStorage`; Project column persisted after reload |
-| Search/filters | ✅ search + project/list/status/priority/assignee/due filters; URL-persisted across List/Board/Table |
-| All task lists | ✅ empty lists shown with “No tasks in this list yet.” |
-| Personal edition | ✅ plan enum/column, gates, plan page and upgrade prompts removed; no billing |
+| Check                        | Result                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Markdown / Formatted toggle  | ✅ editor header toggle; source textarea shows raw markdown, formatted view restores editor                   |
+| Toggle on description fields | ✅ same component used by task/discussion/project/calendar/comment fields                                     |
+| Multi-level outline          | ✅ headings at every level (Verification → Details → Deep section → Deeper level) each get a collapse control |
+| Collapse individual          | ✅ collapsing Deep section hides only its subtree; sibling headings remain                                    |
+| Collapse / Expand all        | ✅ full tree collapses and restores                                                                           |
+| Table view                   | ✅ `/tasks?view=table`; column picker saved in `localStorage`; Project column persisted after reload          |
+| Search/filters               | ✅ search + project/list/status/priority/assignee/due filters; URL-persisted across List/Board/Table          |
+| All task lists               | ✅ empty lists shown with “No tasks in this list yet.”                                                        |
+| Personal edition             | ✅ plan enum/column, gates, plan page and upgrade prompts removed; no billing                                 |
 
 ## Task inline editing, preview folding, toolbar dropdown (2026-11-20)
 
-| Check | Result |
-|---|---|
-| Edit from table | ✅ pencil opens full editor; title changed and persisted |
-| Edit from list/board/detail | ✅ same `TaskEditButton` wired in every view |
-| Editable fields | ✅ title, description, project, list, status, priority, due, custom status, assignees, tags |
-| MCP parity | ✅ `tasks.update` with the same gatekeeper + approval handler |
-| Heading dropdown | ✅ Block type combobox shows Paragraph/Quote/Heading 1–6 |
-| Preview mode | ✅ formatted, collapsible preview with per-heading and all-level folding |
-| Preview collapse | ✅ collapsing Verification hides Details/Deep/Another; Expand all restores |
+| Check                       | Result                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| Edit from table             | ✅ pencil opens full editor; title changed and persisted                                    |
+| Edit from list/board/detail | ✅ same `TaskEditButton` wired in every view                                                |
+| Editable fields             | ✅ title, description, project, list, status, priority, due, custom status, assignees, tags |
+| MCP parity                  | ✅ `tasks.update` with the same gatekeeper + approval handler                               |
+| Heading dropdown            | ✅ Block type combobox shows Paragraph/Quote/Heading 1–6                                    |
+| Preview mode                | ✅ formatted, collapsible preview with per-heading and all-level folding                    |
+| Preview collapse            | ✅ collapsing Verification hides Details/Deep/Another; Expand all restores                  |
 
 ## Task editing all views + dropdown visibility (2026-11-20)
 
-| Check | Result |
-|---|---|
-| Edit button visible | ✅ list, board, table, task detail (“Edit” label / pencil) |
-| Detail edit | ✅ `tasks/9` edited as its workspace owner |
-| Assignee change | ✅ picker option selected, `task_assignees` row created |
-| All task fields | ✅ title, description, project, list, status, priority, due, custom status, assignees, tags |
-| MCP parity | ✅ `tasks.update` |
-| Block-type dropdown | ✅ visible above content (popup z-index 200); options Paragraph/Quote/Heading 1–6 |
+| Check               | Result                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| Edit button visible | ✅ list, board, table, task detail (“Edit” label / pencil)                                  |
+| Detail edit         | ✅ `tasks/9` edited as its workspace owner                                                  |
+| Assignee change     | ✅ picker option selected, `task_assignees` row created                                     |
+| All task fields     | ✅ title, description, project, list, status, priority, due, custom status, assignees, tags |
+| MCP parity          | ✅ `tasks.update`                                                                           |
+| Block-type dropdown | ✅ visible above content (popup z-index 200); options Paragraph/Quote/Heading 1–6           |
 
 ## Inline task editing (2026-11-20)
 
-| Check | Result |
-|---|---|
-| Detail Overview inline | ✅ all fields are inputs/selects with Save changes |
-| Editable fields | title, project, list, status, priority, due, progress %, custom status, assignees, tags |
-| Table row inline | ✅ Edit expands an inline editor row; saved |
-| List / board | ✅ same inline editor component |
-| Progress | ✅ manual 0–100 value persisted (65) |
-| Block-type dropdown | ✅ visible (screenshot `dropdown-fixed.png`) |
+| Check                  | Result                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| Detail Overview inline | ✅ all fields are inputs/selects with Save changes                                      |
+| Editable fields        | title, project, list, status, priority, due, progress %, custom status, assignees, tags |
+| Table row inline       | ✅ Edit expands an inline editor row; saved                                             |
+| List / board           | ✅ same inline editor component                                                         |
+| Progress               | ✅ manual 0–100 value persisted (65)                                                    |
+| Block-type dropdown    | ✅ visible (screenshot `dropdown-fixed.png`)                                            |
 
 ## Lean tasks page + full inline editing (2026-11-20)
 
-| Check | Result |
-|---|---|
-| Lean layout | ✅ no large create/list cards; toolbar only (Filters / Lists / New task) |
-| Filters hidden by default | ✅ open on demand |
-| New task | ✅ right drawer |
-| Lists manager | ✅ on-demand panel (create/rename/archive) |
-| Inline title | ✅ edited, persisted |
-| Inline status | ✅ Completed → In Progress, persisted |
-| Inline tags | ✅ `inline-tag` added, persisted |
-| Inline progress | ✅ 40% persisted |
-| Inline assignees/due/priority/custom status/project/list | ✅ same components in list, board, table |
-| Empty lists | ✅ compact heading only |
+| Check                                                    | Result                                                                   |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Lean layout                                              | ✅ no large create/list cards; toolbar only (Filters / Lists / New task) |
+| Filters hidden by default                                | ✅ open on demand                                                        |
+| New task                                                 | ✅ right drawer                                                          |
+| Lists manager                                            | ✅ on-demand panel (create/rename/archive)                               |
+| Inline title                                             | ✅ edited, persisted                                                     |
+| Inline status                                            | ✅ Completed → In Progress, persisted                                    |
+| Inline tags                                              | ✅ `inline-tag` added, persisted                                         |
+| Inline progress                                          | ✅ 40% persisted                                                         |
+| Inline assignees/due/priority/custom status/project/list | ✅ same components in list, board, table                                 |
+| Empty lists                                              | ✅ compact heading only                                                  |
 
 ### Document list management (2026-11-25)
 

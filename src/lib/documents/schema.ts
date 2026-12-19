@@ -13,13 +13,24 @@ export const getDocumentSchema = z.object({
 });
 
 export const readDocumentSchema = getDocumentSchema.extend({
-  audioAttachmentId: z.coerce.number().int().positive().max(2147483647).optional()
+  audioAttachmentId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .optional()
     .describe("ID of a voice note on this document to return as audio."),
-  includeDiagramAnchors: z.boolean().optional()
-    .describe("Include each Mermaid diagram's stable key and node/group/edge IDs and labels for creating entity-anchored notes."),
+  includeDiagramAnchors: z
+    .boolean()
+    .optional()
+    .describe(
+      "Include each Mermaid diagram's stable key and node/group/edge IDs and labels for creating entity-anchored notes.",
+    ),
 });
 
-export const setDocumentArchivedSchema = getDocumentSchema.extend({ archived: z.boolean() });
+export const setDocumentArchivedSchema = getDocumentSchema.extend({
+  archived: z.boolean(),
+});
 
 export const createDocumentSchema = z.object({
   projectId: z.coerce.number().int().positive(),
@@ -44,9 +55,17 @@ export const deleteDocumentSchema = z.object({
 });
 
 export const diagramAnchorSchema = z.object({
-  diagramKey: z.string().min(1).max(64).regex(/^[a-z0-9-]+$/),
+  diagramKey: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9-]+$/),
   entityType: z.enum(["node", "group", "edge"]),
-  entityId: z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/),
+  entityId: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[A-Za-z0-9_-]+$/),
   label: z.string().min(1).max(8000),
 });
 export type DiagramAnchor = z.infer<typeof diagramAnchorSchema>;
@@ -61,15 +80,25 @@ export const passageSchema = z.object({
 });
 export type Passage = z.infer<typeof passageSchema>;
 
-const replyTarget = z.coerce.number().int().positive().max(2147483647).optional()
-  .describe("ID of a text or voice note on this document to reply to. Omit passage when replying.");
+const replyTarget = z.coerce
+  .number()
+  .int()
+  .positive()
+  .max(2147483647)
+  .optional()
+  .describe(
+    "ID of a text or voice note on this document to reply to. Omit passage when replying.",
+  );
 
 export const attachmentSchema = z.object({
   documentId: z.coerce.number().int().positive(),
   kind: z.enum(["AUDIO", "IMAGE", "FILE"]).default("FILE"),
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.string().trim().min(1).max(150),
-  base64: z.string().min(1).max(Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4),
+  base64: z
+    .string()
+    .min(1)
+    .max(Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4),
   passage: passageSchema.optional(),
   replyToId: replyTarget,
 });

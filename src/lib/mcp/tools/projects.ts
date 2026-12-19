@@ -1,5 +1,11 @@
 import type { McpToolDefinition } from "@/lib/mcp/types";
-import { createProjectSchema, createGroupSchema, createGroupAndNotify, gkCreateProject, listGroups } from "@/lib/projects/service";
+import {
+  createProjectSchema,
+  createGroupSchema,
+  createGroupAndNotify,
+  gkCreateProject,
+  listGroups,
+} from "@/lib/projects/service";
 import {
   addProjectMemberSchema,
   gkAddProjectMember,
@@ -23,7 +29,13 @@ export const projectTools: McpToolDefinition[] = [
     accessLevel: "READ",
     async handler(ctx) {
       const seeAll = await canSeeAllProjects(ctx.db, ctx.userId, ctx.companyId);
-      return dataResult({ groups: await listGroups(ctx.db, ctx.companyId, seeAll ? undefined : ctx.userId) });
+      return dataResult({
+        groups: await listGroups(
+          ctx.db,
+          ctx.companyId,
+          seeAll ? undefined : ctx.userId,
+        ),
+      });
     },
   },
   {
@@ -33,7 +45,12 @@ export const projectTools: McpToolDefinition[] = [
     requiredPageKey: "projects",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const group = await createGroupAndNotify(ctx.db, ctx.companyId, ctx.userId, (input as { name: string }).name);
+      const group = await createGroupAndNotify(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        (input as { name: string }).name,
+      );
       return commitResult(group);
     },
   },
@@ -44,7 +61,12 @@ export const projectTools: McpToolDefinition[] = [
     requiredPageKey: "projects",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const project = await gkCreateProject(ctx.db, ctx.companyId, ctx.userId, input as never);
+      const project = await gkCreateProject(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input as never,
+      );
       return commitResult(project);
     },
   },
@@ -66,32 +88,56 @@ export const projectTools: McpToolDefinition[] = [
   },
   {
     name: "projects.add_member",
-    description: "Add a workspace member to a project. Project membership controls who can see its tasks, documents and files.",
+    description:
+      "Add a workspace member to a project. Project membership controls who can see its tasks, documents and files.",
     inputSchema: addProjectMemberSchema,
     requiredPageKey: "projects",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await gkAddProjectMember(ctx.db, ctx.companyId, ctx.userId, input as never));
+      return commitResult(
+        await gkAddProjectMember(
+          ctx.db,
+          ctx.companyId,
+          ctx.userId,
+          input as never,
+        ),
+      );
     },
   },
   {
     name: "projects.set_member_access",
-    description: "Override a project member's access: INHERIT, READ_ONLY, COMMENT or READ_WRITE.",
+    description:
+      "Override a project member's access: INHERIT, READ_ONLY, COMMENT or READ_WRITE.",
     inputSchema: setProjectMemberAccessSchema,
     requiredPageKey: "projects",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await gkSetProjectMemberAccess(ctx.db, ctx.companyId, ctx.userId, input as never));
+      return commitResult(
+        await gkSetProjectMemberAccess(
+          ctx.db,
+          ctx.companyId,
+          ctx.userId,
+          input as never,
+        ),
+      );
     },
   },
   {
     name: "projects.remove_member",
-    description: "Remove a member from a project. The project owner cannot be removed.",
+    description:
+      "Remove a member from a project. The project owner cannot be removed.",
     inputSchema: removeProjectMemberSchema,
     requiredPageKey: "projects",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await gkRemoveProjectMember(ctx.db, ctx.companyId, ctx.userId, input as never));
+      return commitResult(
+        await gkRemoveProjectMember(
+          ctx.db,
+          ctx.companyId,
+          ctx.userId,
+          input as never,
+        ),
+      );
     },
   },
 ];

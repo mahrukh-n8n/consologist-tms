@@ -8,13 +8,19 @@ import type {
   McpAuditWriter,
   McpPermissionChecker,
 } from "@/modules/mcp/types";
-import { requirePageAccess, requireWriteGate } from "@/modules/auth-rbac/middleware/page-access";
+import {
+  requirePageAccess,
+  requireWriteGate,
+} from "@/modules/auth-rbac/middleware/page-access";
 
 export function createApiKeyValidator(db: PrismaClient): McpApiKeyValidator {
   return async (rawKey, companyId) => {
     if (!rawKey?.trim()) throw new Error("MCP_API_KEY is required.");
 
-    const company = await db.company.findUnique({ where: { id: companyId }, select: { id: true } });
+    const company = await db.company.findUnique({
+      where: { id: companyId },
+      select: { id: true },
+    });
     if (!company) throw new Error(`Unknown workspace ${companyId}.`);
 
     const prefix = rawKey.length >= 4 ? rawKey.slice(-4) : rawKey;
@@ -26,7 +32,10 @@ export function createApiKeyValidator(db: PrismaClient): McpApiKeyValidator {
     for (const key of keys) {
       if (key.revokedAt) continue;
       if (await bcrypt.compare(rawKey, key.keyHash)) {
-        await db.mcpApiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
+        await db.mcpApiKey.update({
+          where: { id: key.id },
+          data: { lastUsedAt: new Date() },
+        });
         return { userId: key.userId, companyId, apiKeyId: key.id };
       }
     }
@@ -34,7 +43,10 @@ export function createApiKeyValidator(db: PrismaClient): McpApiKeyValidator {
   };
 }
 
-export function createPermissionChecker(db: PrismaClient, apiKeyId: number): McpPermissionChecker {
+export function createPermissionChecker(
+  db: PrismaClient,
+  apiKeyId: number,
+): McpPermissionChecker {
   return async (userId, companyId, pageKey, level: McpAccessLevel) => {
     if (level === "READ") {
       await requirePageAccess(userId, companyId, pageKey);
@@ -45,14 +57,22 @@ export function createPermissionChecker(db: PrismaClient, apiKeyId: number): Mcp
       select: { writesEnabled: true },
     });
     if (!key?.writesEnabled) {
-      throw new Error("MCP writes are not enabled for this key. Check My Account.");
+      throw new Error(
+        "MCP writes are not enabled for this key. Check My Account.",
+      );
     }
     const gate = await requireWriteGate(userId, companyId, pageKey);
     return { needsApproval: gate.needsApproval };
   };
 }
 
-export const approvalRouter: McpApprovalRouter = async (userId, companyId, requiredPageKey, toolName, input) => {
+export const approvalRouter: McpApprovalRouter = async (
+  userId,
+  companyId,
+  requiredPageKey,
+  toolName,
+  input,
+) => {
   const pending = await prisma.pendingApproval.create({
     data: {
       companyId,

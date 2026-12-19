@@ -18,7 +18,11 @@ export const setProjectMemberAccessSchema = z.object({
   accessOverride: z.nativeEnum(ProjectAccess),
 });
 
-export function listProjectMembers(db: Db, companyId: number, projectId: number) {
+export function listProjectMembers(
+  db: Db,
+  companyId: number,
+  projectId: number,
+) {
   return db.projectMember.findMany({
     where: { projectId, project: { group: { companyId } } },
     select: {
@@ -33,7 +37,11 @@ export function listProjectMembers(db: Db, companyId: number, projectId: number)
 }
 
 /** Workspace members who are not yet on the project. */
-export async function listAddableMembers(db: Db, companyId: number, projectId: number) {
+export async function listAddableMembers(
+  db: Db,
+  companyId: number,
+  projectId: number,
+) {
   const existing = await db.projectMember.findMany({
     where: { projectId, project: { group: { companyId } } },
     select: { userId: true },
@@ -52,7 +60,7 @@ export async function gkAddProjectMember(
   db: Db,
   companyId: number,
   actorId: number,
-  input: z.infer<typeof addProjectMemberSchema>
+  input: z.infer<typeof addProjectMemberSchema>,
 ) {
   const project = await db.project.findFirst({
     where: { id: input.projectId, group: { companyId }, archivedAt: null },
@@ -64,16 +72,25 @@ export async function gkAddProjectMember(
     where: { userId_companyId: { userId: input.userId, companyId } },
     select: { userId: true },
   });
-  if (!workspaceMember) throw new Error("That user is not a member of this workspace. Invite them first.");
+  if (!workspaceMember)
+    throw new Error(
+      "That user is not a member of this workspace. Invite them first.",
+    );
 
   const existing = await db.projectMember.findUnique({
-    where: { projectId_userId: { projectId: project.id, userId: input.userId } },
+    where: {
+      projectId_userId: { projectId: project.id, userId: input.userId },
+    },
     select: { id: true },
   });
   if (existing) return { id: existing.id, alreadyMember: true };
 
   const member = await db.projectMember.create({
-    data: { projectId: project.id, userId: input.userId, role: ProjectRole.MEMBER },
+    data: {
+      projectId: project.id,
+      userId: input.userId,
+      role: ProjectRole.MEMBER,
+    },
     select: { id: true, userId: true, role: true },
   });
   await db.auditLog.create({
@@ -83,7 +100,11 @@ export async function gkAddProjectMember(
       tableName: "project_members",
       recordId: member.id,
       action: "CREATE",
-      newValues: { projectId: project.id, userId: input.userId, role: member.role },
+      newValues: {
+        projectId: project.id,
+        userId: input.userId,
+        role: member.role,
+      },
     },
   });
   return { id: member.id, alreadyMember: false };
@@ -94,17 +115,20 @@ export async function gkRemoveProjectMember(
   db: Db,
   companyId: number,
   actorId: number,
-  input: z.infer<typeof removeProjectMemberSchema>
+  input: z.infer<typeof removeProjectMemberSchema>,
 ) {
   const project = await db.project.findFirst({
     where: { id: input.projectId, group: { companyId } },
     select: { id: true, ownerId: true },
   });
   if (!project) throw new Error("Project not found in this workspace.");
-  if (project.ownerId === input.userId) throw new Error("The project owner cannot be removed.");
+  if (project.ownerId === input.userId)
+    throw new Error("The project owner cannot be removed.");
 
   const member = await db.projectMember.findUnique({
-    where: { projectId_userId: { projectId: project.id, userId: input.userId } },
+    where: {
+      projectId_userId: { projectId: project.id, userId: input.userId },
+    },
     select: { id: true, role: true },
   });
   if (!member) throw new Error("That user is not a member of this project.");
@@ -117,7 +141,11 @@ export async function gkRemoveProjectMember(
       tableName: "project_members",
       recordId: member.id,
       action: "DELETE",
-      oldValues: { projectId: project.id, userId: input.userId, role: member.role },
+      oldValues: {
+        projectId: project.id,
+        userId: input.userId,
+        role: member.role,
+      },
     },
   });
   return { id: member.id };
@@ -129,13 +157,12 @@ export async function projectScope(db: Db, companyId: number, userId: number) {
   return projectVisibilityWhere(companyId, userId, seeAll);
 }
 
-
 /** Change a member's per-project access override. Owner/admin workspace or project OWNER only. */
 export async function gkSetProjectMemberAccess(
   db: Db,
   companyId: number,
   actorId: number,
-  input: z.infer<typeof setProjectMemberAccessSchema>
+  input: z.infer<typeof setProjectMemberAccessSchema>,
 ) {
   const project = await db.project.findFirst({
     where: { id: input.projectId, group: { companyId } },
@@ -155,14 +182,22 @@ export async function gkSetProjectMemberAccess(
     ["ADMIN", "SUPER_ADMIN"].includes(actorIsAdmin?.role ?? "") ||
     actor?.role === ProjectRole.OWNER ||
     actor?.role === ProjectRole.ADMIN;
-  if (!canManage) throw new Error("Only project owners or workspace admins can change project access.");
+  if (!canManage)
+    throw new Error(
+      "Only project owners or workspace admins can change project access.",
+    );
 
   const member = await db.projectMember.findUnique({
-    where: { projectId_userId: { projectId: project.id, userId: input.userId } },
+    where: {
+      projectId_userId: { projectId: project.id, userId: input.userId },
+    },
     select: { id: true, role: true },
   });
   if (!member) throw new Error("That user is not a member of this project.");
-  if (member.role === ProjectRole.OWNER && input.accessOverride !== ProjectAccess.INHERIT) {
+  if (
+    member.role === ProjectRole.OWNER &&
+    input.accessOverride !== ProjectAccess.INHERIT
+  ) {
     throw new Error("The project owner always has full access.");
   }
 
@@ -178,7 +213,11 @@ export async function gkSetProjectMemberAccess(
       tableName: "project_members",
       recordId: member.id,
       action: "UPDATE",
-      newValues: { projectId: project.id, userId: input.userId, accessOverride: input.accessOverride },
+      newValues: {
+        projectId: project.id,
+        userId: input.userId,
+        accessOverride: input.accessOverride,
+      },
     },
   });
   return updated;

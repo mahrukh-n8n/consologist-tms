@@ -1,7 +1,16 @@
 "use client";
 
 import { TASK_STATUS_OPTIONS } from "@/lib/tasks/status";
-import { InlineAssignees, InlineDue, InlinePriority, InlineQuadrant, InlineStatus, InlineTags, InlineTitle, type InlineTask } from "./task-inline";
+import {
+  InlineAssignees,
+  InlineDue,
+  InlinePriority,
+  InlineQuadrant,
+  InlineStatus,
+  InlineTags,
+  InlineTitle,
+  type InlineTask,
+} from "./task-inline";
 import { presentTask, type TaskWithRelations } from "@/lib/tasks/query";
 import type { TaskProjectOption } from "./task-editor";
 
@@ -12,7 +21,10 @@ const COLUMN_BORDERS = {
   CLOSED: "border-t-purple-400",
 };
 
-function toInline(task: TaskWithRelations, parentTitles: Record<string, string>): InlineTask {
+function toInline(
+  task: TaskWithRelations,
+  parentTitles: Record<string, string>,
+): InlineTask {
   const row = presentTask(task);
   return {
     id: row.id,
@@ -44,36 +56,63 @@ export function TaskBoard({
   projects: TaskProjectOption[];
   parentTitles: Record<string, string>;
 }) {
-  const rows = tasks.map((task) => ({ inline: toInline(task, parentTitles), task }));
+  const rows = tasks.map((task) => ({
+    inline: toInline(task, parentTitles),
+    task,
+  }));
   return (
-    <div className={includeClosed ? "grid gap-4 md:grid-cols-2 2xl:grid-cols-4" : "grid gap-4 lg:grid-cols-3"}>
-      {TASK_STATUS_OPTIONS.filter((column) => includeClosed || column.value !== "CLOSED").map((column) => {
-        const items = rows.filter((entry) => entry.inline.status === column.value);
+    <div
+      className={
+        includeClosed
+          ? "grid gap-4 md:grid-cols-2 2xl:grid-cols-4"
+          : "grid gap-4 lg:grid-cols-3"
+      }
+    >
+      {TASK_STATUS_OPTIONS.filter(
+        (column) => includeClosed || column.value !== "CLOSED",
+      ).map((column) => {
+        const items = rows.filter(
+          (entry) => entry.inline.status === column.value,
+        );
         return (
-          <section key={column.value} className={`block-card border-t-4 ${COLUMN_BORDERS[column.value]} p-3`}>
+          <section
+            key={column.value}
+            className={`block-card border-t-4 ${COLUMN_BORDERS[column.value]} p-3`}
+          >
             <header className="mb-3 flex items-center justify-between px-1">
-              <h2 className="text-sm font-extrabold uppercase tracking-wide">{column.label}</h2>
+              <h2 className="text-sm font-extrabold uppercase tracking-wide">
+                {column.label}
+              </h2>
               <span className="chip chip-paper">{items.length}</span>
             </header>
             <div className="space-y-2">
               {items.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Nothing here.</p>
-              ) : items.map(({ inline, task }) => {
-                const members = projects.find((project) => project.id === inline.projectId)?.members ?? [];
-                return (
-                  <article key={task.id} className="space-y-2 rounded-xl border border-border bg-card p-3 shadow-sm">
-                    <InlineTitle task={inline} />
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
-                      <InlineStatus task={inline} />
-                      <InlinePriority task={inline} />
-                      <InlineDue task={inline} />
-                      <InlineAssignees task={inline} members={members} />
-                      <InlineQuadrant task={inline} />
-                    </div>
-                    <InlineTags task={inline} />
-                  </article>
-                );
-              })}
+                <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                  Nothing here.
+                </p>
+              ) : (
+                items.map(({ inline, task }) => {
+                  const members =
+                    projects.find((project) => project.id === inline.projectId)
+                      ?.members ?? [];
+                  return (
+                    <article
+                      key={task.id}
+                      className="space-y-2 rounded-xl border border-border bg-card p-3 shadow-sm"
+                    >
+                      <InlineTitle task={inline} />
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
+                        <InlineStatus task={inline} />
+                        <InlinePriority task={inline} />
+                        <InlineDue task={inline} />
+                        <InlineAssignees task={inline} members={members} />
+                        <InlineQuadrant task={inline} />
+                      </div>
+                      <InlineTags task={inline} />
+                    </article>
+                  );
+                })
+              )}
             </div>
           </section>
         );

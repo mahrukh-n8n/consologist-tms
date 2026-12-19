@@ -1,16 +1,17 @@
 # MCP Module Rules
 
 ## Module Location
+
 `src/modules/mcp/` — zero runtime imports from app business logic. Extractable by copy.
 
 ## Barrel Boundary (CRITICAL)
 
 Two entry points exist. Never mix them up.
 
-| Entry Point | Safe In | Exports |
-|---|---|---|
-| `@/modules/mcp/client` | `"use client"` components (API key UI, admin pages) | Types only: `McpTool`, `ToolDefinition`, `SessionContext`, `McpApiKeyRecord`, `ToolInvocationStatus` |
-| `@/modules/mcp` (index.ts) | Server components, server actions, subprocess entry | Everything above + `ToolRegistry`, `createMcpServer`, `createMcpToolRegistry` |
+| Entry Point                | Safe In                                             | Exports                                                                                              |
+| -------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@/modules/mcp/client`     | `"use client"` components (API key UI, admin pages) | Types only: `McpTool`, `ToolDefinition`, `SessionContext`, `McpApiKeyRecord`, `ToolInvocationStatus` |
+| `@/modules/mcp` (index.ts) | Server components, server actions, subprocess entry | Everything above + `ToolRegistry`, `createMcpServer`, `createMcpToolRegistry`                        |
 
 **Rule:** Any `"use client"` file that needs MCP types must import from `@/modules/mcp/client` — never from the root barrel.
 
@@ -19,6 +20,7 @@ Two entry points exist. Never mix them up.
 Unlike auth-rbac and backup, the MCP module runs as a **subprocess** (`scripts/mcp-server.ts`) spawned by Claude Desktop over stdio. This adds a second import constraint on top of the client/server barrel boundary:
 
 **Forbidden in `src/modules/mcp/**` and all its transitive imports:**
+
 - `next/headers` — crashes the subprocess (no Next.js runtime)
 - `server-only` — subprocess is not a Next.js app
 - `cookies()` — same
@@ -55,11 +57,11 @@ toolRegistry.freeze();
 
 ```ts
 type ToolDefinition = {
-  name: string;                      // "{domain}.{action}" — e.g. "po.create"
-  description: string;               // User-facing, appears in Claude's tool list
-  inputSchema: ZodSchema;            // Reused from existing server action Zod schema
-  requiredPageKey: string;           // pageRegistry key — e.g. "purchase-orders"
-  accessLevel: "READ" | "WRITE";     // READ uses requirePageAccess; WRITE uses requireWriteGate
+  name: string; // "{domain}.{action}" — e.g. "po.create"
+  description: string; // User-facing, appears in Claude's tool list
+  inputSchema: ZodSchema; // Reused from existing server action Zod schema
+  requiredPageKey: string; // pageRegistry key — e.g. "purchase-orders"
+  accessLevel: "READ" | "WRITE"; // READ uses requirePageAccess; WRITE uses requireWriteGate
   handler: (ctx: ToolContext, input: unknown) => Promise<ToolResult>;
 };
 
@@ -81,12 +83,12 @@ The portable module accepts all app-specific behavior via callbacks. No concrete
 
 ```ts
 createMcpServer({
-  db,               // PrismaClient — injected by subprocess entry
-  toolRegistry,     // frozen ToolRegistry — injected by subprocess entry
-  apiKeyValidator,  // (rawKey, companyId) => Promise<{ userId, companyId, apiKeyId }> — app-side
-  permissionChecker,// (userId, companyId, pageKey, level) => Promise<void> — app-side, wraps requirePageAccess/requireWriteGate
-  approvalRouter,   // (gate, toolName, input) => Promise<{ pendingApprovalId }> — app-side, wraps submitForApprovalIfNeeded
-  auditWriter,      // (entry: AuditEntry) => Promise<void> — app-side, writes to WriteAuditLog
+  db, // PrismaClient — injected by subprocess entry
+  toolRegistry, // frozen ToolRegistry — injected by subprocess entry
+  apiKeyValidator, // (rawKey, companyId) => Promise<{ userId, companyId, apiKeyId }> — app-side
+  permissionChecker, // (userId, companyId, pageKey, level) => Promise<void> — app-side, wraps requirePageAccess/requireWriteGate
+  approvalRouter, // (gate, toolName, input) => Promise<{ pendingApprovalId }> — app-side, wraps submitForApprovalIfNeeded
+  auditWriter, // (entry: AuditEntry) => Promise<void> — app-side, writes to WriteAuditLog
 });
 ```
 
@@ -99,6 +101,7 @@ The HTTP transport at `src/app/api/mcp/route.ts` must follow the MCP Streamable 
 ### Rule 1: JSON-RPC Notifications → HTTP 202, empty body
 
 Any request with no `id` field, or a method starting with `notifications/` (e.g. `notifications/initialized`, `notifications/cancelled`), is a **notification**. The server MUST:
+
 - Return **HTTP 202 Accepted**
 - Send **empty body** (no JSON-RPC response — not even `{"result":null}`)
 
@@ -111,6 +114,7 @@ The `initialize` response must echo the client's requested `protocolVersion` if 
 ### Rule 3: GET must accept pre-initialize requests
 
 The MCP client may open the SSE channel via GET **before** `initialize` (no `Mcp-Session-Id` yet). The GET handler must:
+
 - Accept GET with API key only (no session) → validate key exists, open SSE stream
 - Accept GET with API key + session → validate both match, open SSE stream
 - Return `text/event-stream` with initial `event: connected` and a 30s ping
@@ -167,13 +171,14 @@ registerMcpTools(); // idempotent — guarded by isFrozen() check
 
 The gatekeeper alone is not enough. GUI server actions run additional orchestration before and after the transaction. The MCP handler for the same operation MUST call the same orchestration.
 
-| Orchestration layer | Where it lives | Called by |
-|---|---|---|
-| Pre-creation rule engine gate | `src/lib/journal/journal-create-service.ts` → `preflightJournalCreate` | GUI `journal/actions.ts` + MCP `journal-write.ts` |
-| Post-creation integrity validation | `src/lib/journal/journal-create-service.ts` → `postflightJournalCreate` | GUI `journal/actions.ts` + MCP `journal-write.ts` |
-| Purchase Entry inventory-only gate | `src/lib/mutations/purchase-entry.ts` → `gkCreatePurchaseEntry` | GUI `journal/purchase/actions.ts` + MCP `purchase.create_entry` |
+| Orchestration layer                | Where it lives                                                          | Called by                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Pre-creation rule engine gate      | `src/lib/journal/journal-create-service.ts` → `preflightJournalCreate`  | GUI `journal/actions.ts` + MCP `journal-write.ts`               |
+| Post-creation integrity validation | `src/lib/journal/journal-create-service.ts` → `postflightJournalCreate` | GUI `journal/actions.ts` + MCP `journal-write.ts`               |
+| Purchase Entry inventory-only gate | `src/lib/mutations/purchase-entry.ts` → `gkCreatePurchaseEntry`         | GUI `journal/purchase/actions.ts` + MCP `purchase.create_entry` |
 
 **Pattern for new write tools:**
+
 1. Identify what the GUI server action does BEFORE calling the gatekeeper (rule engines, preflight checks)
 2. Identify what it does AFTER the transaction (post-validation, derived side-effects)
 3. Extract both into a `src/lib/{domain}/{domain}-create-service.ts` file
@@ -191,6 +196,7 @@ Any `get_create_context` tool that returns reference data for a mutation **must*
 - Never use generator functions (e.g. `generatePONumber`) inline in an MCP handler — always call the same shared generator the GUI uses.
 
 **Existing shared loaders:**
+
 - `src/lib/grn/grn-create-context.ts` — `getGrnCreateContext(db, companyId)` — GRN form + `grn.get_create_context`
 - `src/lib/shipments/shipment-create-context.ts` — `getShipmentCreateContext(db, companyId)` — shipment form + `shipment.get_create_context`
 
@@ -198,22 +204,23 @@ Any `get_create_context` tool that returns reference data for a mutation **must*
 
 Duplicated WHERE clauses and response-shape mappings are parity drift waiting to happen. Extract to shared modules the moment the same logic appears in both a GUI action and an MCP handler.
 
-| Shared module | Exports | Callers |
-|---|---|---|
-| `src/lib/accounts/account-query.ts` | `buildAccountWhere`, `ACCOUNT_BASE_INCLUDE` | `accounts/actions.ts` + `mcp/tools/accounts.ts` |
-| `src/lib/accounts/account-balance-query.ts` | `computeAccountBalances` | `accounts/actions.ts` + `mcp/tools/accounts.ts` |
-| `src/lib/grn/grn-presenters.ts` | `deriveGrnDestination`, `presentGrnLines` | `goods-receipt/actions.ts` + `mcp/tools/grn-read.ts` |
-| `src/lib/fbm-orders/fbm-detail-loader.ts` | `computeFbmDetailFields` | `record-sale/[id]/page.tsx` + `mcp/tools/commercial-master-read.ts` |
-| `src/lib/fbm-orders/` (index) | `buildFbmWhere`, `presentFbmList` | `record-sale/page.tsx` + `mcp/tools/commercial-master-read.ts` |
-| `src/lib/purchase-orders/po-list-query.ts` | `buildPoWhere`, `presentPoList` | PO GUI page + `mcp/tools/purchase-orders-read.ts` |
-| `src/lib/shipments/shipment-list-query.ts` | `buildShipmentWhere`, `presentShipmentList` | Shipment GUI page + `mcp/tools/shipments-read.ts` |
-| `src/lib/journal/journal-list-query.ts` | `buildJournalWhere`, `JOURNAL_LIST_SELECT` | `journal/actions.ts` + `mcp/tools/journal-read.ts` |
+| Shared module                               | Exports                                     | Callers                                                             |
+| ------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
+| `src/lib/accounts/account-query.ts`         | `buildAccountWhere`, `ACCOUNT_BASE_INCLUDE` | `accounts/actions.ts` + `mcp/tools/accounts.ts`                     |
+| `src/lib/accounts/account-balance-query.ts` | `computeAccountBalances`                    | `accounts/actions.ts` + `mcp/tools/accounts.ts`                     |
+| `src/lib/grn/grn-presenters.ts`             | `deriveGrnDestination`, `presentGrnLines`   | `goods-receipt/actions.ts` + `mcp/tools/grn-read.ts`                |
+| `src/lib/fbm-orders/fbm-detail-loader.ts`   | `computeFbmDetailFields`                    | `record-sale/[id]/page.tsx` + `mcp/tools/commercial-master-read.ts` |
+| `src/lib/fbm-orders/` (index)               | `buildFbmWhere`, `presentFbmList`           | `record-sale/page.tsx` + `mcp/tools/commercial-master-read.ts`      |
+| `src/lib/purchase-orders/po-list-query.ts`  | `buildPoWhere`, `presentPoList`             | PO GUI page + `mcp/tools/purchase-orders-read.ts`                   |
+| `src/lib/shipments/shipment-list-query.ts`  | `buildShipmentWhere`, `presentShipmentList` | Shipment GUI page + `mcp/tools/shipments-read.ts`                   |
+| `src/lib/journal/journal-list-query.ts`     | `buildJournalWhere`, `JOURNAL_LIST_SELECT`  | `journal/actions.ts` + `mcp/tools/journal-read.ts`                  |
 
 **Extraction trigger:** If you see the same `where` builder, `include`/`select` shape, or `.map()` presenter in both a GUI server action and an MCP tool handler → stop and extract immediately before adding more callers.
 
 ### Parity verification checklist (run before marking any MCP work done)
 
 For each domain touched:
+
 - [ ] GUI write path pre-/post-gatekeeper orchestration → same orchestration called by MCP handler?
 - [ ] GUI create-context query → same shared loader called by MCP `get_create_context`?
 - [ ] GUI list WHERE clause → same `buildXWhere` function used by MCP list handler?
@@ -247,13 +254,13 @@ The parity matrix is generated from the live `toolRegistry` and diffs against th
 
 All handler responses must serialize types that don't cross JSON cleanly:
 
-| Type | Serialization |
-|---|---|
-| `Decimal` | `.toString()` |
-| `BigInt` | `.toString()` |
-| `Date` | `.toISOString()` |
-| `null` | `null` (pass through) |
-| `undefined` | omit the field |
+| Type        | Serialization         |
+| ----------- | --------------------- |
+| `Decimal`   | `.toString()`         |
+| `BigInt`    | `.toString()`         |
+| `Date`      | `.toISOString()`      |
+| `null`      | `null` (pass through) |
+| `undefined` | omit the field        |
 
 Never return raw Prisma model objects — always map to a typed response shape that applies these conversions. Same discipline as server actions returning to the client.
 
@@ -294,6 +301,7 @@ Mutation handlers never branch on `needsApproval` themselves. The module's dispa
 Audit entries are emitted by the module's dispatch loop, not by individual handlers. Handlers do not call `auditWriter` themselves.
 
 Every tool invocation emits one audit entry with:
+
 - `userId`, `companyId`, `toolName`, `args` (serialized input)
 - `status`: `"success"` | `"error"` | `"pending-approval"`
 - `durationMs`: measured around handler + gatekeeper execution
@@ -306,31 +314,31 @@ Failed permission checks, write-toggle blocks, and auth errors are also logged (
 
 Gatekeeper errors must be mapped to structured MCP error responses — the actual error message is forwarded, but stack traces are never leaked.
 
-| Gatekeeper Error Pattern | MCP Error Code | User-visible message |
-|---|---|---|
-| `PermissionError` | `PERMISSION_DENIED` | Gatekeeper message passed through |
-| `"MCP writes are not enabled"` | `WRITE_DISABLED` | Full message passed through |
-| `ReadOnlyToolError` | `PERMISSION_DENIED` | READ tool attempted a database mutation |
-| Account subtype mismatch | `VALIDATION_ERROR` | Gatekeeper message passed through |
-| Balance equation failure | `VALIDATION_ERROR` | Gatekeeper message passed through |
-| Status transition violation | `INVALID_STATE` | Gatekeeper message passed through |
-| Prisma `P2002` unique constraint | `CONFLICT` | "A record with these details already exists." |
-| Prisma `P2025` not found | `NOT_FOUND` | "The requested record was not found." |
-| Any other error (unmatched domain rule or unexpected failure) | `INTERNAL_ERROR` | Actual error message passed through (no stack trace) |
+| Gatekeeper Error Pattern                                      | MCP Error Code      | User-visible message                                 |
+| ------------------------------------------------------------- | ------------------- | ---------------------------------------------------- |
+| `PermissionError`                                             | `PERMISSION_DENIED` | Gatekeeper message passed through                    |
+| `"MCP writes are not enabled"`                                | `WRITE_DISABLED`    | Full message passed through                          |
+| `ReadOnlyToolError`                                           | `PERMISSION_DENIED` | READ tool attempted a database mutation              |
+| Account subtype mismatch                                      | `VALIDATION_ERROR`  | Gatekeeper message passed through                    |
+| Balance equation failure                                      | `VALIDATION_ERROR`  | Gatekeeper message passed through                    |
+| Status transition violation                                   | `INVALID_STATE`     | Gatekeeper message passed through                    |
+| Prisma `P2002` unique constraint                              | `CONFLICT`          | "A record with these details already exists."        |
+| Prisma `P2025` not found                                      | `NOT_FOUND`         | "The requested record was not found."                |
+| Any other error (unmatched domain rule or unexpected failure) | `INTERNAL_ERROR`    | Actual error message passed through (no stack trace) |
 
 **Message forwarding is the default.** Domain gatekeeper messages are authored for humans (the GUI returns them verbatim to users), so the MCP path forwards them too. Only the `P2002`/`P2025` Prisma cases and the two permission cases replace the text. The fall-through keeps the `INTERNAL_ERROR` code but forwards `msg` — never the stack. If you add a new structured category, add its pattern to `mapGatekeeperError` in `src/modules/mcp/services/create-mcp-server.ts`; the message itself does not need to change.
 
 ## Anti-Patterns
 
-| Anti-Pattern | Why It's Wrong | Correct Approach |
-|---|---|---|
-| Import `@/lib/` in `src/modules/mcp/**` | Breaks portability, may pull in Next.js runtime | Tool handlers live in `src/lib/mcp/tools/` (app-side) |
-| Per-request auth validation | Subprocess resolves session once at boot | Session context held for subprocess lifetime |
-| Handler branches on `needsApproval` | Duplicates dispatch loop logic | Module handles approval — handler only executes on normal path |
-| Handler calls `auditWriter` | Duplicates dispatch loop logic | Module handles all audit emission |
-| Raw Prisma write in handler | Bypasses gatekeeper | Handler calls gatekeeper; gatekeeper owns DB write |
-| New Zod schema for existing operation | Drift between MCP and server action | Reuse the server action's existing Zod schema |
-| `no-restricted-imports` rule removed or weakened | Silent portability loss | Rule is permanent; never weaken it |
-| Gatekeeper validation duplicated in handler | Double maintenance burden, can diverge | Call the gatekeeper; trust its invariant checks |
-| Forgetting `register-tools.ts` when adding a feature | MCP tool silently missing | Follow new feature checklist; parity matrix flags gaps |
-| Tool with wrong `requiredPageKey` | Wrong permission check applied | Grep `requirePageWrite(` in the corresponding server action |
+| Anti-Pattern                                         | Why It's Wrong                                  | Correct Approach                                               |
+| ---------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| Import `@/lib/` in `src/modules/mcp/**`              | Breaks portability, may pull in Next.js runtime | Tool handlers live in `src/lib/mcp/tools/` (app-side)          |
+| Per-request auth validation                          | Subprocess resolves session once at boot        | Session context held for subprocess lifetime                   |
+| Handler branches on `needsApproval`                  | Duplicates dispatch loop logic                  | Module handles approval — handler only executes on normal path |
+| Handler calls `auditWriter`                          | Duplicates dispatch loop logic                  | Module handles all audit emission                              |
+| Raw Prisma write in handler                          | Bypasses gatekeeper                             | Handler calls gatekeeper; gatekeeper owns DB write             |
+| New Zod schema for existing operation                | Drift between MCP and server action             | Reuse the server action's existing Zod schema                  |
+| `no-restricted-imports` rule removed or weakened     | Silent portability loss                         | Rule is permanent; never weaken it                             |
+| Gatekeeper validation duplicated in handler          | Double maintenance burden, can diverge          | Call the gatekeeper; trust its invariant checks                |
+| Forgetting `register-tools.ts` when adding a feature | MCP tool silently missing                       | Follow new feature checklist; parity matrix flags gaps         |
+| Tool with wrong `requiredPageKey`                    | Wrong permission check applied                  | Grep `requirePageWrite(` in the corresponding server action    |

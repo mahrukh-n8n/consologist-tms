@@ -1,5 +1,15 @@
-import { Prisma, type PrismaClient, type Task } from "@/generated/prisma/client";
-import type { ArchiveTaskInput, BulkTaskActionInput, CreateTaskInput, UpdateTaskDetailsInput, UpdateTaskStatusInput } from "@/lib/tasks/schema";
+import {
+  Prisma,
+  type PrismaClient,
+  type Task,
+} from "@/generated/prisma/client";
+import type {
+  ArchiveTaskInput,
+  BulkTaskActionInput,
+  CreateTaskInput,
+  UpdateTaskDetailsInput,
+  UpdateTaskStatusInput,
+} from "@/lib/tasks/schema";
 import { TaskStatus } from "@/generated/prisma/enums";
 import { assertProjectWrite } from "@/lib/projects/access";
 
@@ -13,7 +23,7 @@ export async function gkCreateTask(
   tx: Tx,
   companyId: number,
   userId: number,
-  input: CreateTaskInput
+  input: CreateTaskInput,
 ): Promise<Task> {
   const project = await tx.project.findFirst({
     where: { id: input.projectId, group: { companyId } },
@@ -33,10 +43,15 @@ export async function gkCreateTask(
       where: { id: input.parentId, projectId: input.projectId },
       select: { id: true },
     });
-    if (!parent) throw new Error("Parent task does not belong to this project.");
+    if (!parent)
+      throw new Error("Parent task does not belong to this project.");
   }
 
-  if (input.startAt && input.dueAt && new Date(input.startAt) > new Date(input.dueAt)) {
+  if (
+    input.startAt &&
+    input.dueAt &&
+    new Date(input.startAt) > new Date(input.dueAt)
+  ) {
     throw new Error("Start date cannot be after the due date.");
   }
 
@@ -84,11 +99,16 @@ export async function gkCreateTask(
 
   if (assigneeIds.length > 0) {
     await tx.taskAssignee.createMany({
-      data: assigneeIds.map((assigneeId) => ({ taskId: task.id, userId: assigneeId })),
+      data: assigneeIds.map((assigneeId) => ({
+        taskId: task.id,
+        userId: assigneeId,
+      })),
     });
   }
 
-  const titles = [...new Set(input.tags.map((tag) => tag.trim()).filter(Boolean))];
+  const titles = [
+    ...new Set(input.tags.map((tag) => tag.trim()).filter(Boolean)),
+  ];
   for (const title of titles) {
     const tag = await tx.tag.upsert({
       where: { companyId_title: { companyId, title } },
@@ -102,8 +122,13 @@ export async function gkCreateTask(
 }
 
 /** All built-in states can transition to one another. Closing preserves completion history and stamps it when absent. */
-function taskStatusFields(status: TaskStatus, previous?: Pick<Task, "status" | "progress" | "completedAt">, progress?: number) {
-  if (!Object.values(TaskStatus).includes(status)) throw new Error("Invalid task status.");
+function taskStatusFields(
+  status: TaskStatus,
+  previous?: Pick<Task, "status" | "progress" | "completedAt">,
+  progress?: number,
+) {
+  if (!Object.values(TaskStatus).includes(status))
+    throw new Error("Invalid task status.");
   if (status === TaskStatus.CLOSED) {
     return {
       status,
@@ -116,7 +141,7 @@ function taskStatusFields(status: TaskStatus, previous?: Pick<Task, "status" | "
   return {
     status,
     progress: progress ?? (completed ? 100 : previousProgress),
-    completedAt: completed ? previous?.completedAt ?? new Date() : null,
+    completedAt: completed ? (previous?.completedAt ?? new Date()) : null,
   };
 }
 
@@ -124,11 +149,17 @@ export async function gkUpdateTaskStatus(
   tx: Tx,
   companyId: number,
   actorId: number,
-  input: UpdateTaskStatusInput
+  input: UpdateTaskStatusInput,
 ): Promise<Task> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
-    select: { id: true, status: true, progress: true, completedAt: true, projectId: true },
+    select: {
+      id: true,
+      status: true,
+      progress: true,
+      completedAt: true,
+      projectId: true,
+    },
   });
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectWrite(tx, companyId, actorId, task.projectId);
@@ -154,7 +185,6 @@ export async function gkUpdateTaskStatus(
   return updated;
 }
 
-
 /** Full task edit used by GUI list/board/table/detail and MCP. */
 /**
  * Description-only update. Full-detail edits keep using gkUpdateTaskDetails.
@@ -164,7 +194,7 @@ export async function gkUpdateTaskDescription(
   tx: Tx,
   companyId: number,
   actorId: number,
-  input: { taskId: number; description: string }
+  input: { taskId: number; description: string },
 ): Promise<Task> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
@@ -172,7 +202,8 @@ export async function gkUpdateTaskDescription(
   });
   if (!task) throw new Error("Task not found in this workspace.");
   const description = input.description ?? "";
-  if (description.length > 100_000) throw new Error("Description is limited to 100,000 characters.");
+  if (description.length > 100_000)
+    throw new Error("Description is limited to 100,000 characters.");
 
   const updated = await tx.task.update({
     where: { id: task.id },
@@ -199,11 +230,20 @@ export async function gkUpdateTaskDetails(
   tx: Tx,
   companyId: number,
   actorId: number,
-  input: UpdateTaskDetailsInput
+  input: UpdateTaskDetailsInput,
 ): Promise<Task> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
-    select: { id: true, projectId: true, listId: true, parentId: true, status: true, progress: true, completedAt: true, title: true },
+    select: {
+      id: true,
+      projectId: true,
+      listId: true,
+      parentId: true,
+      status: true,
+      progress: true,
+      completedAt: true,
+      title: true,
+    },
   });
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectWrite(tx, companyId, actorId, task.projectId);
@@ -227,12 +267,20 @@ export async function gkUpdateTaskDetails(
       where: { projectId: input.projectId, userId: { in: assigneeIds } },
       select: { userId: true },
     });
-    if (members.length !== assigneeIds.length) throw new Error("Every assignee must be a member of the project.");
+    if (members.length !== assigneeIds.length)
+      throw new Error("Every assignee must be a member of the project.");
   }
 
-  if (task.projectId !== input.projectId || task.listId !== input.listId || (input.parentId !== undefined && input.parentId !== task.parentId)) {
+  if (
+    task.projectId !== input.projectId ||
+    task.listId !== input.listId ||
+    (input.parentId !== undefined && input.parentId !== task.parentId)
+  ) {
     await gkBulkUpdateTasks(tx, companyId, actorId, {
-      action: "move", taskIds: [task.id], listId: input.listId, parentId: input.parentId,
+      action: "move",
+      taskIds: [task.id],
+      listId: input.listId,
+      parentId: input.parentId,
     });
   }
 
@@ -245,7 +293,8 @@ export async function gkUpdateTaskDetails(
   }
 
   const dueAt = input.dueAt ? new Date(input.dueAt) : null;
-  if (dueAt && Number.isNaN(dueAt.getTime())) throw new Error("A valid due date is required.");
+  if (dueAt && Number.isNaN(dueAt.getTime()))
+    throw new Error("A valid due date is required.");
 
   const updated = await tx.task.update({
     where: { id: task.id },
@@ -262,14 +311,26 @@ export async function gkUpdateTaskDetails(
 
   await tx.taskAssignee.deleteMany({ where: { taskId: task.id } });
   if (assigneeIds.length > 0) {
-    await tx.taskAssignee.createMany({ data: assigneeIds.map((userId) => ({ taskId: task.id, userId })) });
+    await tx.taskAssignee.createMany({
+      data: assigneeIds.map((userId) => ({ taskId: task.id, userId })),
+    });
   }
 
-  const titles = [...new Set(input.tags.map((tag) => tag.trim()).filter(Boolean))];
-  const existing = await tx.taskTag.findMany({ where: { taskId: task.id }, include: { tag: true } });
+  const titles = [
+    ...new Set(input.tags.map((tag) => tag.trim()).filter(Boolean)),
+  ];
+  const existing = await tx.taskTag.findMany({
+    where: { taskId: task.id },
+    include: { tag: true },
+  });
   const keep = new Set(titles.map((title) => title.toLowerCase()));
-  const toRemove = existing.filter((link) => !keep.has(link.tag.title.toLowerCase())).map((link) => link.tagId);
-  if (toRemove.length > 0) await tx.taskTag.deleteMany({ where: { taskId: task.id, tagId: { in: toRemove } } });
+  const toRemove = existing
+    .filter((link) => !keep.has(link.tag.title.toLowerCase()))
+    .map((link) => link.tagId);
+  if (toRemove.length > 0)
+    await tx.taskTag.deleteMany({
+      where: { taskId: task.id, tagId: { in: toRemove } },
+    });
   for (const title of titles) {
     const tag = await tx.tag.upsert({
       where: { companyId_title: { companyId, title } },
@@ -290,22 +351,42 @@ export async function gkUpdateTaskDetails(
       tableName: "tasks",
       recordId: task.id,
       action: "UPDATE",
-      oldValues: { title: task.title, status: task.status, projectId: task.projectId, listId: task.listId },
-      newValues: { title: updated.title, status: updated.status, projectId: updated.projectId, listId: updated.listId },
-      changedFields: ["title", "description", "status", "priority", "dueAt", "customStatusId", "assignees", "tags", "projectId", "listId"],
+      oldValues: {
+        title: task.title,
+        status: task.status,
+        projectId: task.projectId,
+        listId: task.listId,
+      },
+      newValues: {
+        title: updated.title,
+        status: updated.status,
+        projectId: updated.projectId,
+        listId: updated.listId,
+      },
+      changedFields: [
+        "title",
+        "description",
+        "status",
+        "priority",
+        "dueAt",
+        "customStatusId",
+        "assignees",
+        "tags",
+        "projectId",
+        "listId",
+      ],
     },
   });
 
   return updated;
 }
 
-
 /** Archive or restore a task and its whole subtask subtree. */
 export async function gkSetTaskArchived(
   tx: Tx,
   companyId: number,
   actorId: number,
-  input: ArchiveTaskInput
+  input: ArchiveTaskInput,
 ): Promise<{ updated: number }> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
@@ -342,7 +423,10 @@ export async function gkSetTaskArchived(
 }
 
 /** Collect a task plus every descendant id. */
-async function collectSubtreeIds(tx: Tx, roots: number[]): Promise<Set<number>> {
+async function collectSubtreeIds(
+  tx: Tx,
+  roots: number[],
+): Promise<Set<number>> {
   const ids = new Set<number>(roots);
   let frontier = [...roots];
   while (frontier.length > 0) {
@@ -364,14 +448,15 @@ export async function gkBulkUpdateTasks(
   tx: Tx,
   companyId: number,
   actorId: number,
-  input: BulkTaskActionInput
+  input: BulkTaskActionInput,
 ): Promise<{ updated: number }> {
   const ids = [...new Set(input.taskIds)];
   const tasks = await tx.task.findMany({
     where: { id: { in: ids }, project: { group: { companyId } } },
     select: { id: true, projectId: true, listId: true, parentId: true },
   });
-  if (tasks.length !== ids.length) throw new Error("Some selected tasks were not found in this workspace.");
+  if (tasks.length !== ids.length)
+    throw new Error("Some selected tasks were not found in this workspace.");
   for (const projectId of new Set(tasks.map((task) => task.projectId))) {
     await assertProjectWrite(tx, companyId, actorId, projectId);
   }
@@ -396,29 +481,52 @@ export async function gkBulkUpdateTasks(
   }
 
   // move
-  if (!input.listId && input.parentId === undefined) throw new Error("Choose a target list or parent task.");
-  const destination = input.listId ? await tx.taskList.findFirst({
-    where: { id: input.listId, archived: false, project: { archivedAt: null, group: { companyId } } },
-    select: { id: true, projectId: true },
-  }) : null;
-  if (input.listId && !destination) throw new Error("Choose an active destination list in this workspace.");
-  if (destination) await assertProjectWrite(tx, companyId, actorId, destination.projectId);
+  if (!input.listId && input.parentId === undefined)
+    throw new Error("Choose a target list or parent task.");
+  const destination = input.listId
+    ? await tx.taskList.findFirst({
+        where: {
+          id: input.listId,
+          archived: false,
+          project: { archivedAt: null, group: { companyId } },
+        },
+        select: { id: true, projectId: true },
+      })
+    : null;
+  if (input.listId && !destination)
+    throw new Error("Choose an active destination list in this workspace.");
+  if (destination)
+    await assertProjectWrite(tx, companyId, actorId, destination.projectId);
 
   if (input.parentId) {
     const parent = await tx.task.findFirst({
-      where: { id: input.parentId, archivedAt: null, project: { group: { companyId } } },
+      where: {
+        id: input.parentId,
+        archivedAt: null,
+        project: { group: { companyId } },
+      },
       select: { projectId: true },
     });
-    if (!parent || tasks.some(task => (destination?.projectId ?? task.projectId) !== parent.projectId)) {
-      throw new Error("Parent task must be an active task in the destination project.");
+    if (
+      !parent ||
+      tasks.some(
+        (task) =>
+          (destination?.projectId ?? task.projectId) !== parent.projectId,
+      )
+    ) {
+      throw new Error(
+        "Parent task must be an active task in the destination project.",
+      );
     }
     const visited = new Set(ids);
     let cursor: number | null = input.parentId;
     while (cursor !== null) {
-      if (visited.has(cursor)) throw new Error("Cannot move a task under itself or its own subtask.");
+      if (visited.has(cursor))
+        throw new Error("Cannot move a task under itself or its own subtask.");
       visited.add(cursor);
       const row: { parentId: number | null } | null = await tx.task.findUnique({
-        where: { id: cursor }, select: { parentId: true },
+        where: { id: cursor },
+        select: { parentId: true },
       });
       cursor = row?.parentId ?? null;
     }
@@ -426,19 +534,27 @@ export async function gkBulkUpdateTasks(
 
   let updated = ids.length;
   if (destination) {
-    const crossing = tasks.filter(task => task.projectId !== destination.projectId);
+    const crossing = tasks.filter(
+      (task) => task.projectId !== destination.projectId,
+    );
     if (crossing.length) {
       const count = await transferTaskTrees(tx, crossing, destination);
       updated += count - crossing.length;
     }
-    const localIds = tasks.filter(task => task.projectId === destination.projectId).map(task => task.id);
-    if (localIds.length) await tx.task.updateMany({
-      where: { id: { in: localIds } }, data: { listId: destination.id },
-    });
+    const localIds = tasks
+      .filter((task) => task.projectId === destination.projectId)
+      .map((task) => task.id);
+    if (localIds.length)
+      await tx.task.updateMany({
+        where: { id: { in: localIds } },
+        data: { listId: destination.id },
+      });
   }
-  if (input.parentId !== undefined) await tx.task.updateMany({
-    where: { id: { in: ids } }, data: { parentId: input.parentId },
-  });
+  if (input.parentId !== undefined)
+    await tx.task.updateMany({
+      where: { id: { in: ids } },
+      data: { parentId: input.parentId },
+    });
   await tx.auditLog.create({
     data: {
       companyId,
@@ -447,7 +563,13 @@ export async function gkBulkUpdateTasks(
       recordId: ids[0] ?? 0,
       action: "BULK_MOVE",
       oldValues: { selected: tasks },
-      newValues: { taskIds: ids, updated, listId: destination?.id, projectId: destination?.projectId, parentId: input.parentId },
+      newValues: {
+        taskIds: ids,
+        updated,
+        listId: destination?.id,
+        projectId: destination?.projectId,
+        parentId: input.parentId,
+      },
     },
   });
   return { updated };
@@ -465,7 +587,7 @@ async function transferTaskTrees(
   const [result] = await tx.$queryRaw<{ count: number }[]>(Prisma.sql`
     WITH RECURSIVE tree(id, source) AS (
       SELECT id, project_id FROM tasks WHERE (id, project_id) IN (
-        ${Prisma.join(roots.map(root => Prisma.sql`(${root.id}::int, ${root.projectId}::int)`))}
+        ${Prisma.join(roots.map((root) => Prisma.sql`(${root.id}::int, ${root.projectId}::int)`))}
       )
       UNION
       SELECT child.id, child.project_id FROM tasks child

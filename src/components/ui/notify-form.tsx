@@ -10,10 +10,46 @@ import { MarkdownField } from "@/components/documents/markdown-field";
 import { notify } from "@/lib/notifications/client";
 
 export type FormField =
-  | { kind: "text" | "email" | "password" | "number" | "datetime-local" | "color" | "hidden"; name: string; label?: string; required?: boolean; defaultValue?: string; placeholder?: string; className?: string }
-  | { kind: "textarea"; name: string; label: string; required?: boolean; placeholder?: string }
-  | { kind: "markdown"; name: string; label: string; defaultValue?: string; placeholder?: string }
-  | { kind: "select"; name: string; label: string; options: { value: string; label: string }[]; required?: boolean; defaultValue?: string; noClear?: boolean; className?: string };
+  | {
+      kind:
+        | "text"
+        | "email"
+        | "password"
+        | "number"
+        | "datetime-local"
+        | "color"
+        | "hidden";
+      name: string;
+      label?: string;
+      required?: boolean;
+      defaultValue?: string;
+      placeholder?: string;
+      className?: string;
+    }
+  | {
+      kind: "textarea";
+      name: string;
+      label: string;
+      required?: boolean;
+      placeholder?: string;
+    }
+  | {
+      kind: "markdown";
+      name: string;
+      label: string;
+      defaultValue?: string;
+      placeholder?: string;
+    }
+  | {
+      kind: "select";
+      name: string;
+      label: string;
+      options: { value: string; label: string }[];
+      required?: boolean;
+      defaultValue?: string;
+      noClear?: boolean;
+      className?: string;
+    };
 
 type State = { success: boolean; error?: string };
 
@@ -36,7 +72,9 @@ export function NotifyForm({
   actionId: string;
   className?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, { success: false });
+  const [state, formAction, pending] = useActionState(action, {
+    success: false,
+  });
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -48,7 +86,11 @@ export function NotifyForm({
   }, [state, actionId, errorTitle, successDetail, successTitle]);
 
   return (
-    <form ref={formRef} action={formAction} className={className ?? "flex flex-wrap items-end gap-3"}>
+    <form
+      ref={formRef}
+      action={formAction}
+      className={className ?? "flex flex-wrap items-end gap-3"}
+    >
       {fields.map((field) =>
         field.kind === "select" ? (
           <SelectField key={field.name} field={field} idPrefix={actionId} />
@@ -73,10 +115,17 @@ export function NotifyForm({
             />
           </div>
         ) : field.kind === "hidden" ? (
-          <input key={field.name} type="hidden" name={field.name} defaultValue={field.defaultValue} />
+          <input
+            key={field.name}
+            type="hidden"
+            name={field.name}
+            defaultValue={field.defaultValue}
+          />
         ) : (
           <div key={field.name} className={field.className ?? "space-y-1"}>
-            {field.label ? <Label htmlFor={`${actionId}-${field.name}`}>{field.label}</Label> : null}
+            {field.label ? (
+              <Label htmlFor={`${actionId}-${field.name}`}>{field.label}</Label>
+            ) : null}
             <Input
               id={`${actionId}-${field.name}`}
               name={field.name}
@@ -86,9 +135,11 @@ export function NotifyForm({
               placeholder={field.placeholder}
             />
           </div>
-        )
+        ),
       )}
-      <Button id={`${actionId}-submit`} type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</Button>
+      <Button id={`${actionId}-submit`} type="submit" disabled={pending}>
+        {pending ? "Saving…" : submitLabel}
+      </Button>
     </form>
   );
 }
@@ -100,7 +151,9 @@ function SelectField({
   field: Extract<FormField, { kind: "select" }>;
   idPrefix: string;
 }) {
-  const [value, setValue] = useState(field.defaultValue ?? field.options[0]?.value ?? "");
+  const [value, setValue] = useState(
+    field.defaultValue ?? field.options[0]?.value ?? "",
+  );
   return (
     <div className={field.className ?? "space-y-1"}>
       <Label htmlFor={`${idPrefix}-${field.name}`}>{field.label}</Label>

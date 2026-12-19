@@ -7,7 +7,10 @@ import {
   sendTaskMentionEmail,
   sendTaskOverdueEmail,
 } from "@/lib/email/alerts";
-import { canSeeAllProjects, projectVisibilityWhere } from "@/lib/projects/access";
+import {
+  canSeeAllProjects,
+  projectVisibilityWhere,
+} from "@/lib/projects/access";
 
 type Db = PrismaClient;
 
@@ -23,7 +26,7 @@ async function canSeeTaskProject(
   db: Db,
   companyId: number,
   userId: number,
-  members: { userId: number }[]
+  members: { userId: number }[],
 ): Promise<boolean> {
   if (members.some((member) => member.userId === userId)) return true;
   return canSeeAllProjects(db, userId, companyId);
@@ -46,22 +49,42 @@ const MAX_ATTEMPTS = 5;
 const RETRY_BACKOFF_MS = 5 * 60 * 1000;
 
 /** Claim a dedupe key for delivery. Reclaims FAILED rows after backoff. */
-async function claim(db: Db, input: {
-  companyId: number;
-  userId: number;
-  taskId: number | null;
-  kind: string;
-  dedupeKey: string;
-}): Promise<boolean> {
+async function claim(
+  db: Db,
+  input: {
+    companyId: number;
+    userId: number;
+    taskId: number | null;
+    kind: string;
+    dedupeKey: string;
+  },
+): Promise<boolean> {
   try {
     await db.emailAlert.create({ data: { ...input, status: "PENDING" } });
     return true;
   } catch (error) {
-    if (!(typeof error === "object" && error && "code" in error && error.code === "P2002")) throw error;
-    const existing = await db.emailAlert.findUnique({ where: { dedupeKey: input.dedupeKey } });
-    if (!existing || existing.status === "SENT" || existing.status === "PENDING") return false;
+    if (
+      !(
+        typeof error === "object" &&
+        error &&
+        "code" in error &&
+        error.code === "P2002"
+      )
+    )
+      throw error;
+    const existing = await db.emailAlert.findUnique({
+      where: { dedupeKey: input.dedupeKey },
+    });
+    if (
+      !existing ||
+      existing.status === "SENT" ||
+      existing.status === "PENDING"
+    )
+      return false;
     if (existing.attempts >= MAX_ATTEMPTS) return false;
-    const cutoff = new Date(Date.now() - RETRY_BACKOFF_MS * Math.max(1, existing.attempts));
+    const cutoff = new Date(
+      Date.now() - RETRY_BACKOFF_MS * Math.max(1, existing.attempts),
+    );
     if (existing.lastAttemptAt && existing.lastAttemptAt > cutoff) return false;
     const updated = await db.emailAlert.updateMany({
       where: { id: existing.id, status: "FAILED", attempts: existing.attempts },
@@ -71,33 +94,47 @@ async function claim(db: Db, input: {
   }
 }
 
-async function deliver(db: Db, key: {
-  companyId: number;
-  userId: number;
-  taskId: number | null;
-  kind: string;
-  dedupeKey: string;
-}, send: () => Promise<void>): Promise<boolean> {
+async function deliver(
+  db: Db,
+  key: {
+    companyId: number;
+    userId: number;
+    taskId: number | null;
+    kind: string;
+    dedupeKey: string;
+  },
+  send: () => Promise<void>,
+): Promise<boolean> {
   if (!(await claim(db, key))) return false;
   try {
     await send();
     await db.emailAlert.update({
       where: { dedupeKey: key.dedupeKey },
-      data: { status: "SENT", lastAttemptAt: new Date(), lastError: null, attempts: { increment: 1 } },
+      data: {
+        status: "SENT",
+        lastAttemptAt: new Date(),
+        lastError: null,
+        attempts: { increment: 1 },
+      },
     });
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`Email alert ${key.kind} failed for user ${key.userId}:`, error);
-    await db.emailAlert.update({
-      where: { dedupeKey: key.dedupeKey },
-      data: {
-        status: "FAILED",
-        lastError: message.slice(0, 500),
-        lastAttemptAt: new Date(),
-        attempts: { increment: 1 },
-      },
-    }).catch(() => undefined);
+    console.error(
+      `Email alert ${key.kind} failed for user ${key.userId}:`,
+      error,
+    );
+    await db.emailAlert
+      .update({
+        where: { dedupeKey: key.dedupeKey },
+        data: {
+          status: "FAILED",
+          lastError: message.slice(0, 500),
+          lastAttemptAt: new Date(),
+          attempts: { increment: 1 },
+        },
+      })
+      .catch(() => undefined);
     return false;
   }
 }
@@ -108,10 +145,19 @@ const MENTION_RE = /@([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
  * Comment + mention alerts. Recipients are always current assignees.
  * Mentioned assignees get the mention alert; other assignees get the comment alert.
  */
-export async function notifyTaskComment(db: Db, commentId: number): Promise<void> {
+export async function notifyTaskComment(
+  db: Db,
+  commentId: number,
+): Promise<void> {
   const comment = await db.comment.findUnique({
     where: { id: commentId },
-    select: { id: true, itemId: true, itemType: true, userId: true, body: true },
+    select: {
+      id: true,
+      itemId: true,
+      itemType: true,
+      userId: true,
+      body: true,
+    },
   });
   if (!comment || comment.itemType !== "task") return;
 
@@ -120,8 +166,16 @@ export async function notifyTaskComment(db: Db, commentId: number): Promise<void
     select: {
       id: true,
       title: true,
-      project: { select: { name: true, group: { select: { companyId: true } }, members: { select: { userId: true } } } },
-      assignees: { select: { user: { select: { id: true, email: true, fullName: true } } } },
+      project: {
+        select: {
+          name: true,
+          group: { select: { companyId: true } },
+          members: { select: { userId: true } },
+        },
+      },
+      assignees: {
+        select: { user: { select: { id: true, email: true, fullName: true } } },
+      },
     },
   });
   if (!task) return;
@@ -130,50 +184,75 @@ export async function notifyTaskComment(db: Db, commentId: number): Promise<void
   const assignees: Assignee[] = task.assignees.map((a) => a.user);
   if (assignees.length === 0) return;
 
-  const actor = await db.user.findUnique({ where: { id: comment.userId }, select: { fullName: true } });
+  const actor = await db.user.findUnique({
+    where: { id: comment.userId },
+    select: { fullName: true },
+  });
   const mentionedEmails = new Set(
-    [...comment.body.matchAll(MENTION_RE)].map((m) => m[1]!.toLowerCase())
+    [...comment.body.matchAll(MENTION_RE)].map((m) => m[1]!.toLowerCase()),
   );
-  const mentionedAssignees = assignees.filter((u) => mentionedEmails.has(u.email.toLowerCase()));
+  const mentionedAssignees = assignees.filter((u) =>
+    mentionedEmails.has(u.email.toLowerCase()),
+  );
 
   for (const user of mentionedAssignees) {
     if (user.id === comment.userId) continue;
-    if (!(await canSeeTaskProject(db, companyId, user.id, task.project.members))) continue;
+    if (
+      !(await canSeeTaskProject(db, companyId, user.id, task.project.members))
+    )
+      continue;
     const prefs = await preferences(db, user.id, companyId);
     if (!prefs.mention) continue;
     await deliver(
       db,
-      { companyId, userId: user.id, taskId: task.id, kind: "mention", dedupeKey: `mention:${commentId}:${user.id}` },
-      () => sendTaskMentionEmail({
-        to: user.email,
-        recipientName: user.fullName,
-        taskTitle: task.title,
-        projectName: task.project.name,
+      {
+        companyId,
+        userId: user.id,
         taskId: task.id,
-        actorName: actor?.fullName,
-        detail: comment.body,
-      })
+        kind: "mention",
+        dedupeKey: `mention:${commentId}:${user.id}`,
+      },
+      () =>
+        sendTaskMentionEmail({
+          to: user.email,
+          recipientName: user.fullName,
+          taskTitle: task.title,
+          projectName: task.project.name,
+          taskId: task.id,
+          actorName: actor?.fullName,
+          detail: comment.body,
+        }),
     );
   }
 
   for (const user of assignees) {
     if (user.id === comment.userId) continue;
-    if (!(await canSeeTaskProject(db, companyId, user.id, task.project.members))) continue;
+    if (
+      !(await canSeeTaskProject(db, companyId, user.id, task.project.members))
+    )
+      continue;
     if (mentionedAssignees.some((m) => m.id === user.id)) continue;
     const prefs = await preferences(db, user.id, companyId);
     if (!prefs.comment) continue;
     await deliver(
       db,
-      { companyId, userId: user.id, taskId: task.id, kind: "comment", dedupeKey: `comment:${commentId}:${user.id}` },
-      () => sendTaskCommentEmail({
-        to: user.email,
-        recipientName: user.fullName,
-        taskTitle: task.title,
-        projectName: task.project.name,
+      {
+        companyId,
+        userId: user.id,
         taskId: task.id,
-        actorName: actor?.fullName,
-        detail: comment.body,
-      })
+        kind: "comment",
+        dedupeKey: `comment:${commentId}:${user.id}`,
+      },
+      () =>
+        sendTaskCommentEmail({
+          to: user.email,
+          recipientName: user.fullName,
+          taskTitle: task.title,
+          projectName: task.project.name,
+          taskId: task.id,
+          actorName: actor?.fullName,
+          detail: comment.body,
+        }),
     );
   }
 }
@@ -181,7 +260,10 @@ export async function notifyTaskComment(db: Db, commentId: number): Promise<void
 export type DueAlertRun = { dueSoon: number; overdue: number; scanned: number };
 
 /** Due-soon and overdue alerts. Recipients are current assignees; dedupe prevents repeats. */
-export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRun> {
+export async function runDueAlerts(
+  db: Db,
+  now = new Date(),
+): Promise<DueAlertRun> {
   const soonCutoff = new Date(now.getTime() + DUE_SOON_WINDOW_MS);
   let dueSoon = 0;
   let overdue = 0;
@@ -203,8 +285,18 @@ export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRu
         id: true,
         title: true,
         dueAt: true,
-        project: { select: { name: true, group: { select: { companyId: true } }, members: { select: { userId: true } } } },
-        assignees: { select: { user: { select: { id: true, email: true, fullName: true } } } },
+        project: {
+          select: {
+            name: true,
+            group: { select: { companyId: true } },
+            members: { select: { userId: true } },
+          },
+        },
+        assignees: {
+          select: {
+            user: { select: { id: true, email: true, fullName: true } },
+          },
+        },
       },
       orderBy: { id: "asc" },
       take: 200,
@@ -221,33 +313,48 @@ export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRu
       const dueKey = task.dueAt.toISOString();
 
       for (const { user } of task.assignees) {
-        if (!(await canSeeTaskProject(db, companyId, user.id, task.project.members))) continue;
+        if (
+          !(await canSeeTaskProject(
+            db,
+            companyId,
+            user.id,
+            task.project.members,
+          ))
+        )
+          continue;
         const prefs = await preferences(db, user.id, companyId);
         // When the daily diary is on, it carries due-soon/overdue instead of per-task mail.
         if (prefs.digest) continue;
         if (overdueNow ? !prefs.overdue : !prefs.dueSoon) continue;
 
         const sent = await deliver(
-        db,
-        { companyId, userId: user.id, taskId: task.id, kind, dedupeKey: `${kind}:${task.id}:${user.id}:${dueKey}` },
-        () => overdueNow
-          ? sendTaskOverdueEmail({
-              to: user.email,
-              recipientName: user.fullName,
-              taskTitle: task.title,
-              projectName: task.project.name,
-              taskId: task.id,
-              dueAt: task.dueAt,
-            })
-          : sendTaskDueSoonEmail({
-              to: user.email,
-              recipientName: user.fullName,
-              taskTitle: task.title,
-              projectName: task.project.name,
-              taskId: task.id,
-              dueAt: task.dueAt,
-            })
-      );
+          db,
+          {
+            companyId,
+            userId: user.id,
+            taskId: task.id,
+            kind,
+            dedupeKey: `${kind}:${task.id}:${user.id}:${dueKey}`,
+          },
+          () =>
+            overdueNow
+              ? sendTaskOverdueEmail({
+                  to: user.email,
+                  recipientName: user.fullName,
+                  taskTitle: task.title,
+                  projectName: task.project.name,
+                  taskId: task.id,
+                  dueAt: task.dueAt,
+                })
+              : sendTaskDueSoonEmail({
+                  to: user.email,
+                  recipientName: user.fullName,
+                  taskTitle: task.title,
+                  projectName: task.project.name,
+                  taskId: task.id,
+                  dueAt: task.dueAt,
+                }),
+        );
         if (sent) {
           if (overdueNow) overdue++;
           else dueSoon++;
@@ -262,7 +369,6 @@ export async function runDueAlerts(db: Db, now = new Date()): Promise<DueAlertRu
   return { dueSoon, overdue, scanned };
 }
 
-
 export type DailyDigestRun = { sent: number; skipped: number; scanned: number };
 
 /**
@@ -272,7 +378,10 @@ export type DailyDigestRun = { sent: number; skipped: number; scanned: number };
  * active task list and project. Custom statuses are labels and never close a task;
  * deleted tasks are hard-deleted through the audited path and cannot appear.
  */
-export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDigestRun> {
+export async function runDailyDigests(
+  db: Db,
+  now = new Date(),
+): Promise<DailyDigestRun> {
   const date = now.toISOString().slice(0, 10);
   const soonCutoff = new Date(now.getTime() + DUE_SOON_WINDOW_MS);
   const members = await db.userCompanyRole.findMany({
@@ -301,10 +410,18 @@ export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDi
         archivedAt: null,
         status: OPEN_TASK_STATUS_FILTER,
         assignees: { some: { userId: member.userId } },
-        project: { ...projectVisibilityWhere(member.companyId, member.userId, seeAll), archivedAt: null },
+        project: {
+          ...projectVisibilityWhere(member.companyId, member.userId, seeAll),
+          archivedAt: null,
+        },
         list: { archived: false },
       },
-      select: { id: true, title: true, dueAt: true, project: { select: { name: true } } },
+      select: {
+        id: true,
+        title: true,
+        dueAt: true,
+        project: { select: { name: true } },
+      },
       orderBy: { dueAt: "asc" },
       take: 200,
     });
@@ -314,13 +431,30 @@ export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDi
       continue;
     }
 
-    const overdue: { title: string; projectName: string; dueAt: Date | null }[] = [];
-    const dueSoon: { title: string; projectName: string; dueAt: Date | null }[] = [];
-    const assigned: { title: string; projectName: string; dueAt: Date | null }[] = [];
+    const overdue: {
+      title: string;
+      projectName: string;
+      dueAt: Date | null;
+    }[] = [];
+    const dueSoon: {
+      title: string;
+      projectName: string;
+      dueAt: Date | null;
+    }[] = [];
+    const assigned: {
+      title: string;
+      projectName: string;
+      dueAt: Date | null;
+    }[] = [];
     for (const task of tasks) {
-      const row = { title: task.title, projectName: task.project.name, dueAt: task.dueAt };
+      const row = {
+        title: task.title,
+        projectName: task.project.name,
+        dueAt: task.dueAt,
+      };
       if (task.dueAt && task.dueAt.getTime() < now.getTime()) overdue.push(row);
-      else if (task.dueAt && task.dueAt.getTime() <= soonCutoff.getTime()) dueSoon.push(row);
+      else if (task.dueAt && task.dueAt.getTime() <= soonCutoff.getTime())
+        dueSoon.push(row);
       else assigned.push(row);
     }
 
@@ -343,7 +477,7 @@ export async function runDailyDigests(db: Db, now = new Date()): Promise<DailyDi
           assigned: assigned.slice(0, 20),
           total: tasks.length,
           date,
-        })
+        }),
     );
     if (ok) sent += 1;
     else skipped += 1;

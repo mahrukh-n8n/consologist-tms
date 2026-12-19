@@ -8,7 +8,10 @@ import { requirePageAccess } from "@/modules/auth-rbac/middleware/page-access";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function GET(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
   const { user } = await requireAuth();
   const company = await getActiveCompany(user.id);
   const id = Number((await context.params).id);

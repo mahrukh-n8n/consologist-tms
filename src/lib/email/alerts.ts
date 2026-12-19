@@ -1,11 +1,7 @@
 import { sendEmail } from "@/modules/auth-session/email";
 import { APP_NAME, APP_URL } from "@/lib/app";
 
-export type TaskAlertKind =
-  | "due-soon"
-  | "overdue"
-  | "comment"
-  | "mention";
+export type TaskAlertKind = "due-soon" | "overdue" | "comment" | "mention";
 
 type TaskAlertInput = {
   to: string;
@@ -29,7 +25,13 @@ function layout(heading: string, lines: string[], cta: string, href: string) {
   `;
 }
 
-async function send(to: string, subject: string, heading: string, lines: string[], taskId: number) {
+async function send(
+  to: string,
+  subject: string,
+  heading: string,
+  lines: string[],
+  taskId: number,
+) {
   await sendEmail({
     to,
     subject,
@@ -45,7 +47,7 @@ export async function sendTaskDueSoonEmail(input: TaskAlertInput) {
     [
       `<strong>${escapeHtml(input.taskTitle)}</strong> in ${escapeHtml(input.projectName)} is due ${input.dueAt?.toISOString().slice(0, 10) ?? "soon"}.`,
     ],
-    input.taskId
+    input.taskId,
   );
 }
 
@@ -57,7 +59,7 @@ export async function sendTaskOverdueEmail(input: TaskAlertInput) {
     [
       `<strong>${escapeHtml(input.taskTitle)}</strong> in ${escapeHtml(input.projectName)} was due ${input.dueAt?.toISOString().slice(0, 10) ?? "earlier"}.`,
     ],
-    input.taskId
+    input.taskId,
   );
 }
 
@@ -68,9 +70,11 @@ export async function sendTaskCommentEmail(input: TaskAlertInput) {
     "A task has a new comment",
     [
       `<strong>${escapeHtml(input.actorName ?? "Someone")}</strong> commented on <strong>${escapeHtml(input.taskTitle)}</strong>.`,
-      input.detail ? `<span style="color:#4b5563;">${escapeHtml(input.detail)}</span>` : "",
+      input.detail
+        ? `<span style="color:#4b5563;">${escapeHtml(input.detail)}</span>`
+        : "",
     ].filter(Boolean),
-    input.taskId
+    input.taskId,
   );
 }
 
@@ -81,12 +85,13 @@ export async function sendTaskMentionEmail(input: TaskAlertInput) {
     "You were mentioned",
     [
       `<strong>${escapeHtml(input.actorName ?? "Someone")}</strong> mentioned you on <strong>${escapeHtml(input.taskTitle)}</strong>.`,
-      input.detail ? `<span style="color:#4b5563;">${escapeHtml(input.detail)}</span>` : "",
+      input.detail
+        ? `<span style="color:#4b5563;">${escapeHtml(input.detail)}</span>`
+        : "",
     ].filter(Boolean),
-    input.taskId
+    input.taskId,
   );
 }
-
 
 export type DigestTask = {
   title: string;
@@ -96,7 +101,10 @@ export type DigestTask = {
 
 function digestRows(tasks: DigestTask[]): string {
   return tasks
-    .map((task) => `<li style="margin:0 0 6px;font-size:14px;color:#374151;">${escapeHtml(task.title)} · ${escapeHtml(task.projectName)}${task.dueAt ? ` · due ${task.dueAt.toISOString().slice(0, 10)}` : ""}</li>`)
+    .map(
+      (task) =>
+        `<li style="margin:0 0 6px;font-size:14px;color:#374151;">${escapeHtml(task.title)} · ${escapeHtml(task.projectName)}${task.dueAt ? ` · due ${task.dueAt.toISOString().slice(0, 10)}` : ""}</li>`,
+    )
     .join("");
 }
 
@@ -113,13 +121,19 @@ export async function sendDailyDigestEmail(input: {
 }) {
   const sections: string[] = [];
   if (input.overdue.length > 0) {
-    sections.push(`<h2 style="margin:18px 0 8px;font-size:16px;color:#b91c1c;">Overdue (${input.overdue.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.overdue)}</ul>`);
+    sections.push(
+      `<h2 style="margin:18px 0 8px;font-size:16px;color:#b91c1c;">Overdue (${input.overdue.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.overdue)}</ul>`,
+    );
   }
   if (input.dueSoon.length > 0) {
-    sections.push(`<h2 style="margin:18px 0 8px;font-size:16px;color:#b45309;">Due soon (${input.dueSoon.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.dueSoon)}</ul>`);
+    sections.push(
+      `<h2 style="margin:18px 0 8px;font-size:16px;color:#b45309;">Due soon (${input.dueSoon.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.dueSoon)}</ul>`,
+    );
   }
   if (input.assigned.length > 0) {
-    sections.push(`<h2 style="margin:18px 0 8px;font-size:16px;color:#111827;">Assigned (${input.assigned.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.assigned)}</ul>`);
+    sections.push(
+      `<h2 style="margin:18px 0 8px;font-size:16px;color:#111827;">Assigned (${input.assigned.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.assigned)}</ul>`,
+    );
   }
 
   await sendEmail({

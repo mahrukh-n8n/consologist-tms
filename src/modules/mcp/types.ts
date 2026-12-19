@@ -217,7 +217,7 @@ export type McpValidatedSession = {
  */
 export type McpApiKeyValidator = (
   rawKey: string,
-  companyId: number
+  companyId: number,
 ) => Promise<McpValidatedSession>;
 
 /**
@@ -229,7 +229,7 @@ export type McpPermissionChecker = (
   userId: number,
   companyId: number,
   pageKey: string,
-  level: McpAccessLevel
+  level: McpAccessLevel,
 ) => Promise<McpWriteGateResult | void>;
 
 /**
@@ -253,7 +253,7 @@ export type McpApprovalRouter = (
   companyId: number,
   requiredPageKey: string,
   toolName: string,
-  validatedInput: unknown
+  validatedInput: unknown,
 ) => Promise<{ pendingApprovalId: number }>;
 
 /** Structured audit entry written by the framework for every tool invocation. */
@@ -262,7 +262,12 @@ export type McpAuditEntry = {
   companyId: number;
   toolName: string;
   args: string; // JSON-serialized
-  status: "success" | "error" | "pending-approval" | "permission-denied" | "write-disabled";
+  status:
+    | "success"
+    | "error"
+    | "pending-approval"
+    | "permission-denied"
+    | "write-disabled";
   durationMs: number;
   errorDetail?: string;
   resultDetail?: string; // e.g. pendingApprovalId on approval
@@ -283,7 +288,10 @@ export type McpAuditWriter = (entry: McpAuditEntry) => Promise<void>;
  */
 export type McpServerCallbacks<TDb = unknown> = {
   db: TDb;
-  runReadOnlyTool?: <T>(toolName: string, handler: () => Promise<T>) => Promise<T>;
+  runReadOnlyTool?: <T>(
+    toolName: string,
+    handler: () => Promise<T>,
+  ) => Promise<T>;
   apiKeyValidator: McpApiKeyValidator;
   permissionChecker: McpPermissionChecker;
   approvalRouter: McpApprovalRouter;

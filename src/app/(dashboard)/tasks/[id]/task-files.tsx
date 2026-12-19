@@ -6,7 +6,11 @@ import { FileText, Paperclip, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/notifications/client";
-import { deleteTaskFileAction, uploadTaskFileAction, type TaskFileState } from "./file-actions";
+import {
+  deleteTaskFileAction,
+  uploadTaskFileAction,
+  type TaskFileState,
+} from "./file-actions";
 
 type TaskFile = {
   id: number;
@@ -23,12 +27,30 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function RemoveFileButton({ taskId, fileId, name, onChanged }: { taskId: number; fileId: number; name: string; onChanged?: () => void }) {
-  const [state, action, pending] = useActionState<TaskFileState, FormData>(deleteTaskFileAction, { success: false });
+function RemoveFileButton({
+  taskId,
+  fileId,
+  name,
+  onChanged,
+}: {
+  taskId: number;
+  fileId: number;
+  name: string;
+  onChanged?: () => void;
+}) {
+  const [state, action, pending] = useActionState<TaskFileState, FormData>(
+    deleteTaskFileAction,
+    { success: false },
+  );
   useEffect(() => {
-    if (state.error) notify.error("Remove failed", state.error, `task-file-remove-${fileId}`);
+    if (state.error)
+      notify.error("Remove failed", state.error, `task-file-remove-${fileId}`);
     if (state.success) {
-      notify.success("Attachment removed", "The Drive copy was kept.", `task-file-remove-${fileId}`);
+      notify.success(
+        "Attachment removed",
+        "The Drive copy was kept.",
+        `task-file-remove-${fileId}`,
+      );
       onChanged?.();
     }
   }, [state, fileId, onChanged]);
@@ -61,14 +83,22 @@ export function TaskFiles({
   driveConnected: boolean;
   onChanged?: () => void;
 }) {
-  const [state, action, pending] = useActionState<TaskFileState, FormData>(uploadTaskFileAction, { success: false });
+  const [state, action, pending] = useActionState<TaskFileState, FormData>(
+    uploadTaskFileAction,
+    { success: false },
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (state.error) notify.error("Upload failed", state.error, "task-file-upload");
+    if (state.error)
+      notify.error("Upload failed", state.error, "task-file-upload");
     if (state.success) {
-      notify.success("File uploaded", "Stored in Google Drive.", "task-file-upload");
+      notify.success(
+        "File uploaded",
+        "Stored in Google Drive.",
+        "task-file-upload",
+      );
       formRef.current?.reset();
       onChanged?.();
     }
@@ -77,19 +107,36 @@ export function TaskFiles({
   return (
     <div className="space-y-3">
       {driveConnected ? (
-        <form ref={formRef} action={action} className="flex flex-wrap items-center gap-2">
+        <form
+          ref={formRef}
+          action={action}
+          className="flex flex-wrap items-center gap-2"
+        >
           <input type="hidden" name="taskId" value={taskId} />
-          <Input compact ref={inputRef} name="file" type="file" required className="max-w-xs" aria-label="Attach a file" />
+          <Input
+            compact
+            ref={inputRef}
+            name="file"
+            type="file"
+            required
+            className="max-w-xs"
+            aria-label="Attach a file"
+          />
           <Button type="submit" size="sm" disabled={pending}>
             <Paperclip className="mr-1.5 size-4" />
             {pending ? "Uploading…" : "Attach"}
           </Button>
-          <span className="text-xs text-muted-foreground">Uploads to Google Drive · max 10 MB</span>
+          <span className="text-xs text-muted-foreground">
+            Uploads to Google Drive · max 10 MB
+          </span>
         </form>
       ) : (
         <div className="rounded-xl border-2 border-dashed border-ink p-4 text-sm">
           <p className="font-extrabold uppercase">Google Drive not connected</p>
-          <p className="mt-1 text-muted-foreground">Task attachments are stored in Google Drive. Connect it to enable uploads.</p>
+          <p className="mt-1 text-muted-foreground">
+            Task attachments are stored in Google Drive. Connect it to enable
+            uploads.
+          </p>
           <Button asChild size="sm" variant="outline" className="mt-3">
             <Link href="/manage-system/drive">Connect Google Drive</Link>
           </Button>
@@ -115,8 +162,15 @@ export function TaskFiles({
                 <span className="truncate">{file.name}</span>
               </a>
               <div className="flex shrink-0 items-center gap-2">
-                <span className="text-xs text-muted-foreground">{formatSize(file.size)}</span>
-                <RemoveFileButton taskId={taskId} fileId={file.id} name={file.name} onChanged={onChanged} />
+                <span className="text-xs text-muted-foreground">
+                  {formatSize(file.size)}
+                </span>
+                <RemoveFileButton
+                  taskId={taskId}
+                  fileId={file.id}
+                  name={file.name}
+                  onChanged={onChanged}
+                />
               </div>
             </li>
           ))}

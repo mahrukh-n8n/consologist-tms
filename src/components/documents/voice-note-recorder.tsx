@@ -7,11 +7,22 @@ import { Button } from "@/components/ui/button";
 
 function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;
-  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/ogg;codecs=opus",
+    "audio/mp4",
+  ];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type));
 }
 
-export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file: File) => void; disabled?: boolean }) {
+export function VoiceNoteRecorder({
+  onRecorded,
+  disabled,
+}: {
+  onRecorded: (file: File) => void;
+  disabled?: boolean;
+}) {
   const mounted = useRef(true);
   const [requesting, setRequesting] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -37,7 +48,11 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
       if (recorder?.state === "recording") {
         recorder.onstop = null;
         recorder.stop();
-        notify.info("Recording discarded", "Use Stop to save a voice note before closing Notes.", "voice-record");
+        notify.info(
+          "Recording discarded",
+          "Use Stop to save a voice note before closing Notes.",
+          "voice-record",
+        );
       }
       stopTracks();
     };
@@ -47,18 +62,36 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
     setRequesting(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!mounted.current) { stream.getTracks().forEach(track => track.stop()); return; }
+      if (!mounted.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       const mimeType = pickMimeType();
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const recorder = new MediaRecorder(
+        stream,
+        mimeType ? { mimeType } : undefined,
+      );
       chunksRef.current = [];
       recorderRef.current = recorder;
-      recorder.ondataavailable = (event) => { if (event.data.size > 0) chunksRef.current.push(event.data); };
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data);
+      };
       recorder.onstop = () => {
         stopTracks();
-        const blob = new Blob(chunksRef.current, { type: mimeType ?? "audio/webm" });
-        const ext = (mimeType ?? "audio/webm").includes("mp4") ? "m4a" : (mimeType ?? "").includes("ogg") ? "ogg" : "webm";
-        onRecorded(new File([blob], `voice-note-${Date.now()}.${ext}`, { type: blob.type }));
+        const blob = new Blob(chunksRef.current, {
+          type: mimeType ?? "audio/webm",
+        });
+        const ext = (mimeType ?? "audio/webm").includes("mp4")
+          ? "m4a"
+          : (mimeType ?? "").includes("ogg")
+            ? "ogg"
+            : "webm";
+        onRecorded(
+          new File([blob], `voice-note-${Date.now()}.${ext}`, {
+            type: blob.type,
+          }),
+        );
       };
       recorder.start();
       setRecording(true);
@@ -71,7 +104,11 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
       }, 1000);
     } catch {
       stopTracks();
-      notify.error("Microphone unavailable", "Allow microphone access to record a voice note.", "voice-record");
+      notify.error(
+        "Microphone unavailable",
+        "Allow microphone access to record a voice note.",
+        "voice-record",
+      );
     } finally {
       if (mounted.current) setRequesting(false);
     }
@@ -84,10 +121,17 @@ export function VoiceNoteRecorder({ onRecorded, disabled }: { onRecorded: (file:
 
   return recording ? (
     <Button type="button" variant="destructive" size="sm" onClick={stop}>
-      <Square className="size-3.5" /> Stop {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+      <Square className="size-3.5" /> Stop {Math.floor(elapsed / 60)}:
+      {String(elapsed % 60).padStart(2, "0")}
     </Button>
   ) : (
-    <Button type="button" variant="outline" size="sm" onClick={start} disabled={disabled || requesting}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={start}
+      disabled={disabled || requesting}
+    >
       <Mic className="size-3.5" /> Voice note
     </Button>
   );

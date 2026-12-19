@@ -8,13 +8,25 @@ import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/notifications/client";
 import { createTaskAction, type TaskActionState } from "../actions";
 
-export function SubtaskForm({ projectId, listId, parentId }: { projectId: number; listId: number; parentId: number }) {
+export function SubtaskForm({
+  projectId,
+  listId,
+  parentId,
+}: {
+  projectId: number;
+  listId: number;
+  parentId: number;
+}) {
   const router = useRouter();
-  const [state, action, pending] = useActionState<TaskActionState, FormData>(createTaskAction, { success: false });
+  const [state, action, pending] = useActionState<TaskActionState, FormData>(
+    createTaskAction,
+    { success: false },
+  );
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (state.error) notify.error("Subtask not created", state.error, `subtask-${parentId}`);
+    if (state.error)
+      notify.error("Subtask not created", state.error, `subtask-${parentId}`);
     if (state.success) {
       notify.success("Subtask created", undefined, `subtask-${parentId}`);
       ref.current?.reset();
@@ -28,7 +40,14 @@ export function SubtaskForm({ projectId, listId, parentId }: { projectId: number
       <input type="hidden" name="listId" value={listId} />
       <input type="hidden" name="parentId" value={parentId} />
       <div className="min-w-56 flex-1">
-        <Input compact name="title" required maxLength={500} placeholder="Subtask title" aria-label="Subtask title" />
+        <Input
+          compact
+          name="title"
+          required
+          maxLength={500}
+          placeholder="Subtask title"
+          aria-label="Subtask title"
+        />
       </div>
       <Button type="submit" size="sm" disabled={pending}>
         <Plus className="mr-1.5 size-4" /> {pending ? "Adding…" : "Add subtask"}

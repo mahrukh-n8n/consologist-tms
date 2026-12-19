@@ -63,7 +63,7 @@ export type McpCallToolParams = {
 export function createMcpServer<TDb = unknown>(
   session: McpSessionContext,
   registry: ToolRegistry,
-  callbacks: McpServerCallbacks<TDb>
+  callbacks: McpServerCallbacks<TDb>,
 ): McpServer {
   const { userId, companyId } = session;
 
@@ -74,7 +74,12 @@ export function createMcpServer<TDb = unknown>(
       for (const tool of registry.all() as ReadonlyArray<AnyTool>) {
         try {
           // Attempt a permission check — if it throws, the tool is not visible
-          await callbacks.permissionChecker(userId, companyId, tool.requiredPageKey, tool.accessLevel);
+          await callbacks.permissionChecker(
+            userId,
+            companyId,
+            tool.requiredPageKey,
+            tool.accessLevel,
+          );
 
           // Convert Zod schema to JSON Schema for MCP protocol
           const inputSchema = zodToJsonSchema(tool.inputSchema);
@@ -99,10 +104,11 @@ export function createMcpServer<TDb = unknown>(
       if (!tool) {
         const result = errorResult(
           `Tool "${params.name}" not found.`,
-          "NOT_FOUND"
+          "NOT_FOUND",
         );
         await safeAudit(callbacks, {
-          userId, companyId,
+          userId,
+          companyId,
           toolName: params.name,
           args: serializeAuditArgs(params.arguments ?? {}),
           status: "error",
@@ -121,10 +127,11 @@ export function createMcpServer<TDb = unknown>(
           .join("; ");
         const result = errorResult(
           `Validation failed: ${detail}`,
-          "VALIDATION_ERROR"
+          "VALIDATION_ERROR",
         );
         await safeAudit(callbacks, {
-          userId, companyId,
+          userId,
+          companyId,
           toolName: tool.name,
           args: serializeAuditArgs(params.arguments ?? {}),
           status: "error",
@@ -141,17 +148,21 @@ export function createMcpServer<TDb = unknown>(
       let gateResult: McpWriteGateResult | void;
       try {
         gateResult = await callbacks.permissionChecker(
-          userId, companyId, tool.requiredPageKey, tool.accessLevel
+          userId,
+          companyId,
+          tool.requiredPageKey,
+          tool.accessLevel,
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         const isWriteDisabled = msg.includes("MCP writes are not enabled");
         const result = errorResult(
           msg,
-          isWriteDisabled ? "WRITE_DISABLED" : "PERMISSION_DENIED"
+          isWriteDisabled ? "WRITE_DISABLED" : "PERMISSION_DENIED",
         );
         await safeAudit(callbacks, {
-          userId, companyId,
+          userId,
+          companyId,
           toolName: tool.name,
           args: serializeAuditArgs(validatedInput),
           status: isWriteDisabled ? "write-disabled" : "permission-denied",
@@ -163,14 +174,23 @@ export function createMcpServer<TDb = unknown>(
       }
 
       // Approval routing for WRITE tools
-      if (tool.accessLevel === "WRITE" && gateResult && (gateResult as McpWriteGateResult).needsApproval) {
+      if (
+        tool.accessLevel === "WRITE" &&
+        gateResult &&
+        (gateResult as McpWriteGateResult).needsApproval
+      ) {
         try {
           const { pendingApprovalId } = await callbacks.approvalRouter(
-            userId, companyId, tool.requiredPageKey, tool.name, validatedInput
+            userId,
+            companyId,
+            tool.requiredPageKey,
+            tool.name,
+            validatedInput,
           );
           const result = approvalResult(pendingApprovalId);
           await safeAudit(callbacks, {
-            userId, companyId,
+            userId,
+            companyId,
             toolName: tool.name,
             args: serializeAuditArgs(validatedInput),
             status: "pending-approval",
@@ -183,7 +203,8 @@ export function createMcpServer<TDb = unknown>(
           const msg = err instanceof Error ? err.message : String(err);
           const result = errorResult(msg, "INTERNAL_ERROR");
           await safeAudit(callbacks, {
-            userId, companyId,
+            userId,
+            companyId,
             toolName: tool.name,
             args: serializeAuditArgs(validatedInput),
             status: "error",
@@ -200,33 +221,43 @@ export function createMcpServer<TDb = unknown>(
       try {
         // Check for cancellation before invoking handler
         if (params.signal?.aborted) {
-          const reason = params.signal.reason instanceof Error
-            ? params.signal.reason.message
-            : String(params.signal.reason ?? "Cancelled");
+          const reason =
+            params.signal.reason instanceof Error
+              ? params.signal.reason.message
+              : String(params.signal.reason ?? "Cancelled");
           return errorResult(reason, "INVALID_STATE");
         }
 
-        const invoke = () => tool.handler(
-          {
-            db: tool.accessLevel === "READ" ? readOnlyDb(callbacks.db) : callbacks.db,
-            userId, companyId, requestId: session.requestId, signal: params.signal,
-          },
-          validatedInput,
-        );
-        result = tool.accessLevel === "READ" && callbacks.runReadOnlyTool
-          ? await callbacks.runReadOnlyTool(tool.name, invoke)
-          : await invoke();
+        const invoke = () =>
+          tool.handler(
+            {
+              db:
+                tool.accessLevel === "READ"
+                  ? readOnlyDb(callbacks.db)
+                  : callbacks.db,
+              userId,
+              companyId,
+              requestId: session.requestId,
+              signal: params.signal,
+            },
+            validatedInput,
+          );
+        result =
+          tool.accessLevel === "READ" && callbacks.runReadOnlyTool
+            ? await callbacks.runReadOnlyTool(tool.name, invoke)
+            : await invoke();
         // Deep-serialize to catch any remaining unsafe types
         result = serializeDeep(result) as McpToolResult;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         // stderr is the only sanctioned side-channel in the portable module.
         process.stderr.write(
-          `[mcp] Handler error in "${tool.name}": ${msg}\n${err instanceof Error && err.stack ? err.stack : ""}\n`
+          `[mcp] Handler error in "${tool.name}": ${msg}\n${err instanceof Error && err.stack ? err.stack : ""}\n`,
         );
         result = mapGatekeeperError(err, msg);
         await safeAudit(callbacks, {
-          userId, companyId,
+          userId,
+          companyId,
           toolName: tool.name,
           args: serializeAuditArgs(validatedInput),
           status: "error",
@@ -238,7 +269,8 @@ export function createMcpServer<TDb = unknown>(
       }
 
       await safeAudit(callbacks, {
-        userId, companyId,
+        userId,
+        companyId,
         toolName: tool.name,
         args: serializeAuditArgs(validatedInput),
         status: "success",
@@ -263,7 +295,10 @@ export function mapGatekeeperError(err: unknown, msg: string): McpToolResult {
   }
   // Prisma unique constraint
   if (msg.includes("P2002") || msg.includes("Unique constraint")) {
-    return errorResult("A record with these details already exists.", "CONFLICT");
+    return errorResult(
+      "A record with these details already exists.",
+      "CONFLICT",
+    );
   }
   // Prisma not found
   if (msg.includes("P2025") || msg.includes("Record to update not found")) {
@@ -274,7 +309,8 @@ export function mapGatekeeperError(err: unknown, msg: string): McpToolResult {
     msg.includes("not allowed from") ||
     msg.includes("status transition") ||
     msg.includes("state transition") ||
-    (msg.includes("Cannot") && (msg.includes("status") || msg.includes("state"))) ||
+    (msg.includes("Cannot") &&
+      (msg.includes("status") || msg.includes("state"))) ||
     msg.includes("Invalid state")
   ) {
     return errorResult(msg, "INVALID_STATE");
@@ -300,7 +336,7 @@ export function mapGatekeeperError(err: unknown, msg: string): McpToolResult {
 /** Fire-and-forget audit write — never throws. */
 async function safeAudit(
   callbacks: McpServerCallbacks,
-  entry: Parameters<McpServerCallbacks["auditWriter"]>[0]
+  entry: Parameters<McpServerCallbacks["auditWriter"]>[0],
 ): Promise<void> {
   try {
     await callbacks.auditWriter(entry);
@@ -315,7 +351,9 @@ async function safeAudit(
  * Zod types (objects, enums, optional, arrays, nested, etc.) correctly.
  * Falls back to a minimal object schema on failure.
  */
-function zodToJsonSchema(schema: import("zod").ZodSchema): Record<string, unknown> {
+function zodToJsonSchema(
+  schema: import("zod").ZodSchema,
+): Record<string, unknown> {
   try {
     // Zod 4 exposes toJSONSchema() directly on schema instances
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

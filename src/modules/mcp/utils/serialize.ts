@@ -37,7 +37,10 @@ export function serializeValue(value: unknown): unknown {
  * Deep-serialize a plain object or array, normalizing all unsafe values.
  * Safe to call on Prisma model return values before sending over stdio.
  */
-export function serializeDeep(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+export function serializeDeep(
+  value: unknown,
+  seen: WeakSet<object> = new WeakSet(),
+): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === "bigint") return value.toString();
   if (value instanceof Date) return value.toISOString();
@@ -114,7 +117,7 @@ export function selectionResult(
     choices?: import("../types").McpToolResult["choices"];
     requirements?: import("../types").McpToolResult["requirements"];
     next?: import("../types").McpToolResult["next"];
-  }
+  },
 ): import("../types").McpToolResult {
   return {
     ok: true,
@@ -134,11 +137,14 @@ export function resolutionResult(
     warnings?: import("../types").McpToolResult["warnings"];
     blockers?: import("../types").McpToolResult["blockers"];
     next?: import("../types").McpToolResult["next"];
-  }
+  },
 ): import("../types").McpToolResult {
   return {
     ok: options?.blockers && options.blockers.length > 0 ? false : true,
-    kind: options?.blockers && options.blockers.length > 0 ? "blocked" : "resolution",
+    kind:
+      options?.blockers && options.blockers.length > 0
+        ? "blocked"
+        : "resolution",
     derived: serializeDeep(derived) as Record<string, unknown>,
     ...options,
   };
@@ -153,11 +159,12 @@ export function previewResult(
     warnings?: import("../types").McpToolResult["warnings"];
     blockers?: import("../types").McpToolResult["blockers"];
     next?: import("../types").McpToolResult["next"];
-  }
+  },
 ): import("../types").McpToolResult {
   return {
     ok: options?.blockers && options.blockers.length > 0 ? false : true,
-    kind: options?.blockers && options.blockers.length > 0 ? "blocked" : "preview",
+    kind:
+      options?.blockers && options.blockers.length > 0 ? "blocked" : "preview",
     derived: serializeDeep(derived) as Record<string, unknown>,
     ...options,
   };
@@ -166,7 +173,9 @@ export function previewResult(
 /**
  * Shape an immediate-commit success result.
  */
-export function commitResult(payload: unknown): import("../types").McpToolResult {
+export function commitResult(
+  payload: unknown,
+): import("../types").McpToolResult {
   return {
     ok: true,
     kind: "commit",
@@ -177,7 +186,9 @@ export function commitResult(payload: unknown): import("../types").McpToolResult
 /**
  * Shape a pending-approval commit result.
  */
-export function approvalResult(pendingApprovalId: number): import("../types").McpToolResult {
+export function approvalResult(
+  pendingApprovalId: number,
+): import("../types").McpToolResult {
   return {
     ok: true,
     kind: "commit",
@@ -198,7 +209,7 @@ export function approvalResult(pendingApprovalId: number): import("../types").Mc
  * Shape a blocked result (hard blocker — no commit path).
  */
 export function blockedResult(
-  blockers: import("../types").McpBlocker[]
+  blockers: import("../types").McpBlocker[],
 ): import("../types").McpToolResult {
   return {
     ok: false,
@@ -212,7 +223,7 @@ export function blockedResult(
  */
 export function errorResult(
   error: string,
-  errorCode: import("../types").McpErrorCode
+  errorCode: import("../types").McpErrorCode,
 ): import("../types").McpToolResult {
   return {
     ok: false,
@@ -223,15 +234,28 @@ export function errorResult(
 }
 
 /** Encode a tools/call result for either transport, keeping binary content out of the text. */
-export function toToolCallResult({ audio, ...envelope }: import("../types").McpToolResult) {
-  const text = JSON.stringify(envelope, (_key, value) => {
-    if (typeof value === "bigint" || (value && typeof value === "object" && "isDecimal" in value)) {
-      return value.toString();
-    }
-    return value;
-  }, 2);
+export function toToolCallResult({
+  audio,
+  ...envelope
+}: import("../types").McpToolResult) {
+  const text = JSON.stringify(
+    envelope,
+    (_key, value) => {
+      if (
+        typeof value === "bigint" ||
+        (value && typeof value === "object" && "isDecimal" in value)
+      ) {
+        return value.toString();
+      }
+      return value;
+    },
+    2,
+  );
   return {
-    content: [{ type: "text" as const, text }, ...(envelope.ok && audio ? [audio] : [])],
+    content: [
+      { type: "text" as const, text },
+      ...(envelope.ok && audio ? [audio] : []),
+    ],
     ...(!envelope.ok && { isError: true }),
   };
 }

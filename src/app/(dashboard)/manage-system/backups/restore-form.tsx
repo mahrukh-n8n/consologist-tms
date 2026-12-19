@@ -15,17 +15,35 @@ const initial: RestoreState = { success: false };
 
 export function RestoreForm({ backupId }: { backupId: number }) {
   const [password, setPassword] = useState("");
-  const [preview, previewAction, previewing] = useActionState(previewRestoreAction, initial);
-  const [restore, restoreAction, restoring] = useActionState(executeRestoreAction, initial);
+  const [preview, previewAction, previewing] = useActionState(
+    previewRestoreAction,
+    initial,
+  );
+  const [restore, restoreAction, restoring] = useActionState(
+    executeRestoreAction,
+    initial,
+  );
 
   useEffect(() => {
-    if (preview.error) notify.error("Preview failed", preview.error, "restore-preview");
-    if (preview.success) notify.info("Preview ready", "Review the counts before restoring.", "restore-preview");
+    if (preview.error)
+      notify.error("Preview failed", preview.error, "restore-preview");
+    if (preview.success)
+      notify.info(
+        "Preview ready",
+        "Review the counts before restoring.",
+        "restore-preview",
+      );
   }, [preview]);
 
   useEffect(() => {
-    if (restore.error) notify.error("Restore failed", restore.error, "restore-execute");
-    if (restore.success) notify.success("Restore completed", "Workspace data was replaced.", "restore-execute");
+    if (restore.error)
+      notify.error("Restore failed", restore.error, "restore-execute");
+    if (restore.success)
+      notify.success(
+        "Restore completed",
+        "Workspace data was replaced.",
+        "restore-execute",
+      );
   }, [restore]);
 
   return (
@@ -45,16 +63,37 @@ export function RestoreForm({ backupId }: { backupId: number }) {
         <form action={previewAction}>
           <input type="hidden" name="id" value={backupId} />
           <input type="hidden" name="password" value={password} />
-          <Button id={`preview-${backupId}`} type="submit" variant="outline" size="sm" disabled={previewing || !password}>
+          <Button
+            id={`preview-${backupId}`}
+            type="submit"
+            variant="outline"
+            size="sm"
+            disabled={previewing || !password}
+          >
             {previewing ? "Checking…" : "Preview restore"}
           </Button>
         </form>
 
-        <form action={restoreAction} className="flex flex-wrap items-center gap-2">
+        <form
+          action={restoreAction}
+          className="flex flex-wrap items-center gap-2"
+        >
           <input type="hidden" name="id" value={backupId} />
           <input type="hidden" name="password" value={password} />
-          <Input id={`confirm-${backupId}`} name="confirm" placeholder="Type RESTORE" compact className="w-36" />
-          <Button id={`execute-${backupId}`} type="submit" variant="destructive" size="sm" disabled={restoring || !password}>
+          <Input
+            id={`confirm-${backupId}`}
+            name="confirm"
+            placeholder="Type RESTORE"
+            compact
+            className="w-36"
+          />
+          <Button
+            id={`execute-${backupId}`}
+            type="submit"
+            variant="destructive"
+            size="sm"
+            disabled={restoring || !password}
+          >
             {restoring ? "Restoring…" : "Restore"}
           </Button>
         </form>
@@ -62,16 +101,25 @@ export function RestoreForm({ backupId }: { backupId: number }) {
 
       {preview.preview ? (
         <div className="rounded-xl border-2 border-ink bg-muted p-2 text-xs">
-          <p>Sources: {preview.preview.sourceCount} · Rows: {preview.preview.rowCount}</p>
+          <p>
+            Sources: {preview.preview.sourceCount} · Rows:{" "}
+            {preview.preview.rowCount}
+          </p>
           {preview.preview.missingSources.length > 0 ? (
-            <p className="text-destructive">Missing: {preview.preview.missingSources.join(", ")}</p>
+            <p className="text-destructive">
+              Missing: {preview.preview.missingSources.join(", ")}
+            </p>
           ) : null}
           {preview.preview.extraSources.length > 0 ? (
-            <p className="text-muted-foreground">Extra: {preview.preview.extraSources.join(", ")}</p>
+            <p className="text-muted-foreground">
+              Extra: {preview.preview.extraSources.join(", ")}
+            </p>
           ) : null}
           {preview.preview.warnings.length > 0 ? (
             <ul className="list-disc pl-4 text-muted-foreground">
-              {preview.preview.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+              {preview.preview.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
             </ul>
           ) : null}
         </div>

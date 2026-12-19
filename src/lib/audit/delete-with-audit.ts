@@ -6,12 +6,15 @@ type Db = PrismaClient;
 /** Audited task deletion. Snapshot, audit and removal commit atomically. */
 export async function deleteTaskWithAudit(
   db: Db,
-  input: { companyId: number; actorId: number; taskId: number; reason: string }
+  input: { companyId: number; actorId: number; taskId: number; reason: string },
 ) {
   if (!input.reason.trim()) throw new Error("A deletion reason is required.");
   return db.$transaction(async (tx) => {
     const task = await tx.task.findFirst({
-      where: { id: input.taskId, project: { group: { companyId: input.companyId } } },
+      where: {
+        id: input.taskId,
+        project: { group: { companyId: input.companyId } },
+      },
       include: {
         assignees: true,
         tags: true,
@@ -20,9 +23,18 @@ export async function deleteTaskWithAudit(
       },
     });
     if (!task) throw new Error("Task not found in this workspace.");
-    await assertProjectWrite(tx, input.companyId, input.actorId, task.projectId);
-    const comments = await tx.comment.findMany({ where: { itemType: "task", itemId: task.id } });
-    const timeRecords = await tx.timeRecord.findMany({ where: { linkItemType: "task", linkItemId: task.id } });
+    await assertProjectWrite(
+      tx,
+      input.companyId,
+      input.actorId,
+      task.projectId,
+    );
+    const comments = await tx.comment.findMany({
+      where: { itemType: "task", itemId: task.id },
+    });
+    const timeRecords = await tx.timeRecord.findMany({
+      where: { linkItemType: "task", linkItemId: task.id },
+    });
 
     const audit = await tx.deletionAudit.create({
       data: {
@@ -35,7 +47,9 @@ export async function deleteTaskWithAudit(
       },
     });
 
-    await tx.comment.deleteMany({ where: { itemType: "task", itemId: task.id } });
+    await tx.comment.deleteMany({
+      where: { itemType: "task", itemId: task.id },
+    });
     await tx.task.delete({ where: { id: task.id } });
     return audit;
   });
@@ -44,19 +58,31 @@ export async function deleteTaskWithAudit(
 /** Audited comment deletion. */
 export async function deleteCommentWithAudit(
   db: Db,
-  input: { companyId: number; actorId: number; commentId: number; reason: string }
+  input: {
+    companyId: number;
+    actorId: number;
+    commentId: number;
+    reason: string;
+  },
 ) {
   if (!input.reason.trim()) throw new Error("A deletion reason is required.");
   return db.$transaction(async (tx) => {
-    const projectIds = (await tx.project.findMany({
-      where: { group: { companyId: input.companyId } },
-      select: { id: true },
-    })).map((p) => p.id);
+    const projectIds = (
+      await tx.project.findMany({
+        where: { group: { companyId: input.companyId } },
+        select: { id: true },
+      })
+    ).map((p) => p.id);
     const comment = await tx.comment.findFirst({
       where: { id: input.commentId, projectId: { in: projectIds } },
     });
     if (!comment) throw new Error("Comment not found in this workspace.");
-    await assertProjectWrite(tx, input.companyId, input.actorId, comment.projectId);
+    await assertProjectWrite(
+      tx,
+      input.companyId,
+      input.actorId,
+      comment.projectId,
+    );
     const audit = await tx.deletionAudit.create({
       data: {
         companyId: input.companyId,

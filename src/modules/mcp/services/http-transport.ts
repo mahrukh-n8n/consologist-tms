@@ -86,7 +86,8 @@ export async function handleMcpHttpRequest(
           id,
           result: {
             protocolVersion: negotiateProtocolVersion(
-              (request.params as { protocolVersion?: unknown } | undefined)?.protocolVersion
+              (request.params as { protocolVersion?: unknown } | undefined)
+                ?.protocolVersion,
             ),
             capabilities: { tools: {} },
             serverInfo: { name: "consologist-mcp", version: "1.0.0" },
@@ -102,7 +103,9 @@ export async function handleMcpHttpRequest(
       case "tools/call": {
         const params = request.params ?? {};
         const toolName = params.name as string | undefined;
-        const toolArgs = params.arguments as Record<string, unknown> | undefined;
+        const toolArgs = params.arguments as
+          | Record<string, unknown>
+          | undefined;
 
         if (!toolName) {
           return {
@@ -137,7 +140,10 @@ export async function handleMcpHttpRequest(
         return {
           jsonrpc: "2.0",
           id,
-          error: { code: RPC_METHOD_NOT_FOUND, message: `Method not found: ${request.method}` },
+          error: {
+            code: RPC_METHOD_NOT_FOUND,
+            message: `Method not found: ${request.method}`,
+          },
         };
       }
     }

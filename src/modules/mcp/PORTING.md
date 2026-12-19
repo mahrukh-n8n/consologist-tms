@@ -13,6 +13,7 @@ This is the most important thing to understand before porting. The boundary is s
 The entire `src/modules/mcp/` folder is portable. Copy it verbatim to any app.
 
 It contains three transports:
+
 - `services/stdio-transport.ts` — JSON-RPC 2.0 over stdin/stdout (subprocess model)
 - `services/http-transport.ts` — JSON-RPC 2.0 over HTTP (the protocol adapter)
 - `services/create-mcp-server.ts` — the dispatch loop used by both transports
@@ -21,6 +22,7 @@ It contains three transports:
 The ESLint `no-restricted-imports` rule on `src/modules/mcp/**` enforces this at build time.
 
 You can use them in:
+
 - A Next.js app (as done here)
 - An Express / Fastify app
 - A standalone Node.js process
@@ -46,12 +48,12 @@ for your framework.
 
 ### What This Means for Different Apps
 
-| Your app wants | Can it use `src/modules/mcp/`? | What you must re-implement |
-|---|---|---|
-| HTTP transport only | Yes — use `http-transport.ts` | HTTP route handler for your framework (Express, Fastify, etc.) |
-| SSE only | Yes — SSE is a server-to-client push channel, not a separate transport. The SSE endpoint is a thin Next.js route wrapping a `ReadableStream`. Implement the same stream logic for your framework. | SSE route handler for your framework |
-| Both HTTP + SSE | Yes | Both route handlers for your framework |
-| Stdio only | Yes — use `stdio-transport.ts` + `scripts/mcp-server.ts` | Just the subprocess entry |
+| Your app wants      | Can it use `src/modules/mcp/`?                                                                                                                                                                    | What you must re-implement                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| HTTP transport only | Yes — use `http-transport.ts`                                                                                                                                                                     | HTTP route handler for your framework (Express, Fastify, etc.) |
+| SSE only            | Yes — SSE is a server-to-client push channel, not a separate transport. The SSE endpoint is a thin Next.js route wrapping a `ReadableStream`. Implement the same stream logic for your framework. | SSE route handler for your framework                           |
+| Both HTTP + SSE     | Yes                                                                                                                                                                                               | Both route handlers for your framework                         |
+| Stdio only          | Yes — use `stdio-transport.ts` + `scripts/mcp-server.ts`                                                                                                                                          | Just the subprocess entry                                      |
 
 ### How This App Uses HTTP and SSE
 
@@ -74,6 +76,7 @@ The route imports `handleMcpHttpRequest` from `@/modules/mcp/services/http-trans
 This endpoint is for server-initiated events only (pings, keepalives, future progress notifications). It does NOT carry tool call results — those go through the POST endpoint.
 
 The route:
+
 1. Requires `Mcp-Session-Id` header and re-validates the `Authorization: Bearer` API key matches the session (AUTH-04 security check).
 2. Creates a `ReadableStream` using Node.js `ReadableStream` API (not `http-transport.ts` — SSE has nothing to do with JSON-RPC).
 3. Pushes a `ping` event every 30 seconds to keep the connection alive.
@@ -104,9 +107,14 @@ app.post("/api/mcp", async (req, res) => {
   if (!session) return res.status(401).json({ error: "Unauthorized" });
 
   const server = createMcpServer(session, toolRegistry, callbacks);
-  const response = await handleMcpHttpRequest(req.body as JsonRpcRequest, server);
+  const response = await handleMcpHttpRequest(
+    req.body as JsonRpcRequest,
+    server,
+  );
 
-  const status = response.error ? httpStatusForRpcError(response.error.code) : 200;
+  const status = response.error
+    ? httpStatusForRpcError(response.error.code)
+    : 200;
   res.status(status).json(response);
 });
 ```
@@ -174,6 +182,7 @@ scripts/
 ## Subprocess Boundary
 
 The subprocess (`scripts/mcp-server.ts`) runs outside the Next.js runtime. Forbidden inside `src/modules/mcp/**` and all its transitive imports:
+
 - `next/headers`, `cookies()`, `headers()` — no Next.js App Router primitives
 - `server-only` — not a Next.js module
 - Runtime Prisma imports — type imports (`import type`) are fine (TS-erased)
@@ -272,12 +281,12 @@ All tool files import `McpToolDefinition` and `McpServerCallbacks` from **this f
 
 Create `src/lib/mcp/callbacks.ts` with app-side implementations. These are the **single bridge** between the portable module and your app's auth-rbac, approval, and audit systems:
 
-| Callback | Responsibility | App systems it adapts |
-|---|---|---|
-| `createApiKeyValidator` | Validates raw key + companyId at subprocess startup. bcrypt-compare against stored `keyHash`, confirm user belongs to company, fire-and-forget `lastUsedAt` update. | `McpApiKey` table, `UserCompanyRole` |
+| Callback                  | Responsibility                                                                                                                                                                          | App systems it adapts                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `createApiKeyValidator`   | Validates raw key + companyId at subprocess startup. bcrypt-compare against stored `keyHash`, confirm user belongs to company, fire-and-forget `lastUsedAt` update.                     | `McpApiKey` table, `UserCompanyRole`                                       |
 | `createPermissionChecker` | READ: calls `requirePageAccess`. WRITE: checks the authenticated key’s current `writesEnabled` for every role, then calls `requireWriteGate` unless SUPER_ADMIN bypasses page approval. | `requirePageAccess`, `requireWriteGate`, active key’s `writesEnabled` flag |
-| `createApprovalRouter` | Creates `PendingApproval` when `needsApproval=true`. Looks up `entityType` from `PAGE_ENTITY_MAP` using the tool's `requiredPageKey` (the single trusted source). | `submitForApproval`, `getEntityTypeForPage` |
-| `createAuditWriter` | Writes every tool invocation to the audit log with `source: "mcp"`, status, duration, args, and error/result detail. | `AuditLog` table |
+| `createApprovalRouter`    | Creates `PendingApproval` when `needsApproval=true`. Looks up `entityType` from `PAGE_ENTITY_MAP` using the tool's `requiredPageKey` (the single trusted source).                       | `submitForApproval`, `getEntityTypeForPage`                                |
+| `createAuditWriter`       | Writes every tool invocation to the audit log with `source: "mcp"`, status, duration, args, and error/result detail.                                                                    | `AuditLog` table                                                           |
 
 ```ts
 import type {
@@ -298,7 +307,10 @@ export function createApiKeyValidator(db: PrismaClient): McpApiKeyValidator {
 }
 
 // 2. permissionChecker — enforces page-level access + MCP write toggle
-export function createPermissionChecker(db: PrismaClient, apiKeyId: number): McpPermissionChecker {
+export function createPermissionChecker(
+  db: PrismaClient,
+  apiKeyId: number,
+): McpPermissionChecker {
   return async (userId, companyId, pageKey, level) => {
     if (level === "READ") {
       await requirePageAccess(userId, companyId, pageKey);
@@ -311,7 +323,13 @@ export function createPermissionChecker(db: PrismaClient, apiKeyId: number): Mcp
 
 // 3. approvalRouter — creates PendingApproval when needsApproval=true
 export function createApprovalRouter(): McpApprovalRouter {
-  return async (userId, companyId, requiredPageKey, toolName, validatedInput) => {
+  return async (
+    userId,
+    companyId,
+    requiredPageKey,
+    toolName,
+    validatedInput,
+  ) => {
     // submitForApproval({ companyId, entityType: pageEntityMap[requiredPageKey], pageKey: requiredPageKey, payload: validatedInput, ... })
     return { pendingApprovalId };
   };
@@ -349,6 +367,7 @@ export function registerMcpTools(): void {
 ```
 
 Registration validates:
+
 - Tool names match `{domain}.{action}` regex
 - No duplicate names
 - Every `requiredPageKey` exists in `pageRegistry` (unknown pageKeys crash boot)
@@ -363,9 +382,18 @@ Create `scripts/mcp-server.ts`:
 import "dotenv/config";
 import { randomUUID } from "crypto";
 import { getPrisma } from "@/lib/db";
-import { toolRegistry, createMcpServer, startStdioTransport } from "@/modules/mcp";
+import {
+  toolRegistry,
+  createMcpServer,
+  startStdioTransport,
+} from "@/modules/mcp";
 import { registerMcpTools } from "@/lib/mcp/register-tools";
-import { createApiKeyValidator, createPermissionChecker, createApprovalRouter, createAuditWriter } from "@/lib/mcp/callbacks";
+import {
+  createApiKeyValidator,
+  createPermissionChecker,
+  createApprovalRouter,
+  createAuditWriter,
+} from "@/lib/mcp/callbacks";
 
 async function boot() {
   const rawKey = process.env.MCP_API_KEY ?? "";
@@ -379,13 +407,22 @@ async function boot() {
   const mcpServer = createMcpServer(
     { ...session, requestId: randomUUID() },
     toolRegistry,
-    { db, apiKeyValidator: createApiKeyValidator(db), permissionChecker: createPermissionChecker(db, session.apiKeyId), approvalRouter: createApprovalRouter(), auditWriter: createAuditWriter(db) }
+    {
+      db,
+      apiKeyValidator: createApiKeyValidator(db),
+      permissionChecker: createPermissionChecker(db, session.apiKeyId),
+      approvalRouter: createApprovalRouter(),
+      auditWriter: createAuditWriter(db),
+    },
   );
 
   await startStdioTransport(mcpServer);
 }
 
-boot().catch((err) => { process.stderr.write(`[mcp] Fatal: ${err.message}\n`); process.exit(1); });
+boot().catch((err) => {
+  process.stderr.write(`[mcp] Fatal: ${err.message}\n`);
+  process.exit(1);
+});
 ```
 
 ---
@@ -412,6 +449,7 @@ const myTool: McpToolDefinition = {
 ```
 
 **Result helpers** (all from `@/modules/mcp/utils/serialize`):
+
 - `dataResult(payload)` — plain read
 - `selectionResult(choices, requirements?)` — context/choices step
 - `resolutionResult(derived, choices?, requirements?)` — after upstream selection
@@ -434,6 +472,7 @@ domain.commit_create        → commitResult     (final write — framework hand
 ```
 
 **Where does the domain-specific dependency logic live?**
+
 - The **portable module** (`src/modules/mcp/`) defines the result shapes and helper functions.
 - The **app-side tools** (`src/lib/mcp/tools/{domain}.ts`) implement the dependency resolution queries (which Prisma models to query, how to derive values, what blockers to check).
 - The portable module never knows which models a dependency query reads — that is always app-side.

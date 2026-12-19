@@ -19,7 +19,11 @@ export const ALERT_DEFAULTS = {
   digest: true,
 } as const;
 
-export async function getAlertPreferences(db: Db, userId: number, companyId: number) {
+export async function getAlertPreferences(
+  db: Db,
+  userId: number,
+  companyId: number,
+) {
   const row = await db.emailAlertPreference.findUnique({
     where: { userId_companyId: { userId, companyId } },
   });
@@ -34,7 +38,9 @@ export async function getAlertPreferences(db: Db, userId: number, companyId: num
 
 export async function updateAlertPreferences(
   db: Db,
-  input: { userId: number; companyId: number } & z.infer<typeof updateAlertPreferencesSchema>
+  input: { userId: number; companyId: number } & z.infer<
+    typeof updateAlertPreferencesSchema
+  >,
 ) {
   const data = {
     dueSoon: input.dueSoon,
@@ -44,7 +50,9 @@ export async function updateAlertPreferences(
     digest: input.digest,
   };
   return db.emailAlertPreference.upsert({
-    where: { userId_companyId: { userId: input.userId, companyId: input.companyId } },
+    where: {
+      userId_companyId: { userId: input.userId, companyId: input.companyId },
+    },
     update: data,
     create: { userId: input.userId, companyId: input.companyId, ...data },
   });

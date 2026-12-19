@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { TaskPriority, TaskQuadrant, TaskStatus } from "@/generated/prisma/enums";
+import {
+  TaskPriority,
+  TaskQuadrant,
+  TaskStatus,
+} from "@/generated/prisma/enums";
 
 export const createTaskSchema = z.object({
   projectId: z.coerce.number().int().positive(),
@@ -47,7 +51,12 @@ export const listTasksSchema = z.object({
   assigneeId: z.coerce.number().int().positive().optional(),
   priority: z.nativeEnum(TaskPriority).optional(),
   quadrant: z.nativeEnum(TaskQuadrant).optional(),
-  archived: z.preprocess((value) => (typeof value === "string" ? value === "true" : value), z.boolean()).optional(),
+  archived: z
+    .preprocess(
+      (value) => (typeof value === "string" ? value === "true" : value),
+      z.boolean(),
+    )
+    .optional(),
   q: z.string().trim().max(200).optional(),
   due: z.enum(["overdue", "today", "week"]).optional(),
   page: z.coerce.number().int().min(1).default(1),

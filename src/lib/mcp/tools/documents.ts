@@ -12,7 +12,11 @@ import {
   setDocumentArchivedSchema,
   updateDocumentSchema,
 } from "@/lib/documents/schema";
-import { getDocument, listDocuments, readAttachmentFile } from "@/lib/documents/query";
+import {
+  getDocument,
+  listDocuments,
+  readAttachmentFile,
+} from "@/lib/documents/query";
 import { documentDiagrams, makeDiagramPassage } from "@/lib/documents/passages";
 import { getDocumentNoteSeenAt, unreadNoteIds } from "@/lib/documents/reads";
 import {
@@ -30,59 +34,132 @@ import { commitResult, dataResult } from "@/modules/mcp/utils/serialize";
 export const documentTools: McpToolDefinition[] = [
   {
     name: "documents.list",
-    description: "List active project documents or pass archived=true for archived documents. Continue after the last document with afterId.",
+    description:
+      "List active project documents or pass archived=true for archived documents. Continue after the last document with afterId.",
     inputSchema: listDocumentsSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
     async handler(ctx, input) {
       const filters = listDocumentsSchema.parse(input);
       const seeAll = await canSeeAllProjects(ctx.db, ctx.userId, ctx.companyId);
-      return dataResult({ documents: await listDocuments(ctx.db, ctx.companyId, filters, seeAll ? undefined : ctx.userId) });
+      return dataResult({
+        documents: await listDocuments(
+          ctx.db,
+          ctx.companyId,
+          filters,
+          seeAll ? undefined : ctx.userId,
+        ),
+      });
     },
   },
   {
     name: "documents.get",
-    description: "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Set includeDiagramAnchors=true to list stable diagram keys and node/group/edge IDs, labels and ready-to-use passage anchors for entity notes. Pass audioAttachmentId to retrieve a voice recording as MCP audio content.",
+    description:
+      "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Set includeDiagramAnchors=true to list stable diagram keys and node/group/edge IDs, labels and ready-to-use passage anchors for entity notes. Pass audioAttachmentId to retrieve a voice recording as MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
     async handler(ctx, input) {
-      const { documentId, audioAttachmentId, includeDiagramAnchors } = readDocumentSchema.parse(input);
+      const { documentId, audioAttachmentId, includeDiagramAnchors } =
+        readDocumentSchema.parse(input);
       if (audioAttachmentId !== undefined) {
-        const file = await readAttachmentFile(ctx.db, ctx.companyId, ctx.userId, audioAttachmentId, {
-          voiceNoteOnDocument: documentId,
-        });
+        const file = await readAttachmentFile(
+          ctx.db,
+          ctx.companyId,
+          ctx.userId,
+          audioAttachmentId,
+          {
+            voiceNoteOnDocument: documentId,
+          },
+        );
         if (!file) throw new Error("Voice note not found on this document.");
         return {
-          ...dataResult({ documentId, audioAttachmentId, fileName: file.fileName, mimeType: file.mimeType }),
-          audio: { type: "audio", mimeType: file.mimeType, data: Buffer.from(file.data).toString("base64") },
+          ...dataResult({
+            documentId,
+            audioAttachmentId,
+            fileName: file.fileName,
+            mimeType: file.mimeType,
+          }),
+          audio: {
+            type: "audio",
+            mimeType: file.mimeType,
+            data: Buffer.from(file.data).toString("base64"),
+          },
         };
       }
       const doc = await getDocument(ctx.db, ctx.companyId, documentId);
       if (!doc) throw new Error("Document not found in this workspace.");
-      await assertProjectAccess(ctx.db, ctx.companyId, ctx.userId, doc.projectId);
-      const notesSeenAt = await getDocumentNoteSeenAt(ctx.db, documentId, ctx.userId);
-      const notes = doc.attachments.filter((note) => note.kind === "TEXT" || note.kind === "AUDIO");
+      await assertProjectAccess(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        doc.projectId,
+      );
+      const notesSeenAt = await getDocumentNoteSeenAt(
+        ctx.db,
+        documentId,
+        ctx.userId,
+      );
+      const notes = doc.attachments.filter(
+        (note) => note.kind === "TEXT" || note.kind === "AUDIO",
+      );
       return dataResult({
         ...doc,
         notesSeenAt,
         unreadNoteIds: unreadNoteIds(notes, notesSeenAt, ctx.userId),
-        attachments: doc.attachments.map(note => note.kind === "AUDIO"
-          ? { ...note, download: { tool: "documents.get", arguments: { documentId, audioAttachmentId: note.id } } }
-          : note),
-        ...(includeDiagramAnchors ? {
-          diagrams: documentDiagrams(doc.contentMarkdown).map((diagram, index) => {
-            const anchor = (entityType: "node" | "group" | "edge", entityId: string, label: string) => makeDiagramPassage({
-              diagramKey: diagram.key, entityType, entityId, label: label.slice(0, 8000) || entityId,
-            }, doc.version);
-            return {
-              index, key: diagram.key,
-              nodes: diagram.nodes.map(node => ({ ...node, anchor: anchor("node", node.id, node.label) })),
-              groups: diagram.groups.map(group => ({ ...group, anchor: anchor("group", group.id, group.label) })),
-              edges: diagram.edges.map(edge => ({ ...edge, anchor: anchor("edge", edge.id, edge.label ?? `${edge.source} → ${edge.target}`) })),
-            };
-          }),
-        } : {}),
+        attachments: doc.attachments.map((note) =>
+          note.kind === "AUDIO"
+            ? {
+                ...note,
+                download: {
+                  tool: "documents.get",
+                  arguments: { documentId, audioAttachmentId: note.id },
+                },
+              }
+            : note,
+        ),
+        ...(includeDiagramAnchors
+          ? {
+              diagrams: documentDiagrams(doc.contentMarkdown).map(
+                (diagram, index) => {
+                  const anchor = (
+                    entityType: "node" | "group" | "edge",
+                    entityId: string,
+                    label: string,
+                  ) =>
+                    makeDiagramPassage(
+                      {
+                        diagramKey: diagram.key,
+                        entityType,
+                        entityId,
+                        label: label.slice(0, 8000) || entityId,
+                      },
+                      doc.version,
+                    );
+                  return {
+                    index,
+                    key: diagram.key,
+                    nodes: diagram.nodes.map((node) => ({
+                      ...node,
+                      anchor: anchor("node", node.id, node.label),
+                    })),
+                    groups: diagram.groups.map((group) => ({
+                      ...group,
+                      anchor: anchor("group", group.id, group.label),
+                    })),
+                    edges: diagram.edges.map((edge) => ({
+                      ...edge,
+                      anchor: anchor(
+                        "edge",
+                        edge.id,
+                        edge.label ?? `${edge.source} → ${edge.target}`,
+                      ),
+                    })),
+                  };
+                },
+              ),
+            }
+          : {}),
       });
     },
   },
@@ -93,45 +170,67 @@ export const documentTools: McpToolDefinition[] = [
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const doc = await gkCreateDocument(ctx.db, ctx.companyId, ctx.userId, input as never);
+      const doc = await gkCreateDocument(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input as never,
+      );
       return commitResult(doc);
     },
   },
   {
     name: "documents.update",
-    description: "Update a document title/content. Content must be plain markdown (no raw HTML or angle-bracket links). Pass the current version for conflict detection. " + MERMAID_FLOW_FORMAT_DESCRIPTION,
+    description:
+      "Update a document title/content. Content must be plain markdown (no raw HTML or angle-bracket links). Pass the current version for conflict detection. " +
+      MERMAID_FLOW_FORMAT_DESCRIPTION,
     inputSchema: updateDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const doc = await gkUpdateDocument(ctx.db, ctx.companyId, ctx.userId, input as never);
+      const doc = await gkUpdateDocument(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input as never,
+      );
       return commitResult(doc);
     },
   },
   {
     name: "documents.repair_markup",
-    description: "Repair a document that contains raw HTML or angle-bracket links by converting them to plain markdown. Pass the current version.",
+    description:
+      "Repair a document that contains raw HTML or angle-bracket links by converting them to plain markdown. Pass the current version.",
     inputSchema: repairDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const doc = await gkRepairDocumentMarkdown(ctx.db, ctx.companyId, ctx.userId, input);
+      const doc = await gkRepairDocumentMarkdown(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input,
+      );
       return commitResult(doc);
     },
   },
   {
     name: "documents.set_archived",
-    description: "Archive a document or restore it to the active list. Its content and attachments are preserved.",
+    description:
+      "Archive a document or restore it to the active list. Its content and attachments are preserved.",
     inputSchema: setDocumentArchivedSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await gkSetDocumentArchived(ctx.db, ctx.companyId, ctx.userId, input));
+      return commitResult(
+        await gkSetDocumentArchived(ctx.db, ctx.companyId, ctx.userId, input),
+      );
     },
   },
   {
     name: "documents.delete",
-    description: "Delete a document with an immutable audit snapshot. A reason is required.",
+    description:
+      "Delete a document with an immutable audit snapshot. A reason is required.",
     inputSchema: deleteDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
@@ -148,22 +247,36 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.add_text_note",
-    description: "Add a written note to a document. An optional passage identifies rendered text by UTF-16 offset, exact quote and saved document version, or a Mermaid entity by diagramKey, entityType, entityId and label. To reply to a note or reply, pass replyToId instead of passage.",
+    description:
+      "Add a written note to a document. An optional passage identifies rendered text by UTF-16 offset, exact quote and saved document version, or a Mermaid entity by diagramKey, entityType, entityId and label. To reply to a note or reply, pass replyToId instead of passage.",
     inputSchema: textNoteSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      return commitResult(await gkAddDocumentAttachment(ctx.db, ctx.companyId, ctx.userId, textNoteSchema.parse(input)));
+      return commitResult(
+        await gkAddDocumentAttachment(
+          ctx.db,
+          ctx.companyId,
+          ctx.userId,
+          textNoteSchema.parse(input),
+        ),
+      );
     },
   },
   {
     name: "documents.add_attachment",
-    description: "Attach a base64 audio/image/file (max 5 MB). Audio notes accept a text or Mermaid-entity passage, or a replyToId to record a reply.",
+    description:
+      "Attach a base64 audio/image/file (max 5 MB). Audio notes accept a text or Mermaid-entity passage, or a replyToId to record a reply.",
     inputSchema: attachmentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",
     async handler(ctx, input) {
-      const attachment = await gkAddDocumentAttachment(ctx.db, ctx.companyId, ctx.userId, input as never);
+      const attachment = await gkAddDocumentAttachment(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        input as never,
+      );
       return commitResult(attachment);
     },
   },
@@ -175,7 +288,13 @@ export const documentTools: McpToolDefinition[] = [
     accessLevel: "WRITE",
     async handler(ctx, input) {
       const { attachmentId, reason } = deleteAttachmentSchema.parse(input);
-      await gkDeleteDocumentAttachment(ctx.db, ctx.companyId, ctx.userId, attachmentId, reason);
+      await gkDeleteDocumentAttachment(
+        ctx.db,
+        ctx.companyId,
+        ctx.userId,
+        attachmentId,
+        reason,
+      );
       return commitResult({ deleted: true });
     },
   },

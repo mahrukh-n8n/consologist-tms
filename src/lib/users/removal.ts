@@ -16,12 +16,15 @@ export const removeWorkspaceMemberSchema = z.object({
  */
 export async function removeWorkspaceMember(
   db: Db,
-  input: { companyId: number; actorId: number; targetUserId: number }
+  input: { companyId: number; actorId: number; targetUserId: number },
 ) {
-  if (input.actorId === input.targetUserId) throw new Error("You cannot remove your own workspace access.");
+  if (input.actorId === input.targetUserId)
+    throw new Error("You cannot remove your own workspace access.");
 
   const actor = await db.userCompanyRole.findUnique({
-    where: { userId_companyId: { userId: input.actorId, companyId: input.companyId } },
+    where: {
+      userId_companyId: { userId: input.actorId, companyId: input.companyId },
+    },
     select: { role: true },
   });
   if (!actor || !["ADMIN", "SUPER_ADMIN"].includes(actor.role)) {
@@ -29,7 +32,12 @@ export async function removeWorkspaceMember(
   }
 
   const target = await db.userCompanyRole.findUnique({
-    where: { userId_companyId: { userId: input.targetUserId, companyId: input.companyId } },
+    where: {
+      userId_companyId: {
+        userId: input.targetUserId,
+        companyId: input.companyId,
+      },
+    },
     select: { role: true },
   });
   if (!target) throw new Error("That user is not a member of this workspace.");
@@ -38,15 +46,21 @@ export async function removeWorkspaceMember(
     const supers = await db.userCompanyRole.count({
       where: { companyId: input.companyId, role: "SUPER_ADMIN" },
     });
-    if (supers <= 1) throw new Error("The workspace must keep at least one super admin.");
+    if (supers <= 1)
+      throw new Error("The workspace must keep at least one super admin.");
   }
 
   const ownedProject = await db.project.findFirst({
-    where: { ownerId: input.targetUserId, group: { companyId: input.companyId } },
+    where: {
+      ownerId: input.targetUserId,
+      group: { companyId: input.companyId },
+    },
     select: { id: true, name: true },
   });
   if (ownedProject) {
-    throw new Error(`Transfer ownership of "${ownedProject.name}" before removing this member.`);
+    throw new Error(
+      `Transfer ownership of "${ownedProject.name}" before removing this member.`,
+    );
   }
 
   return db.$transaction(async (tx) => {
@@ -66,7 +80,10 @@ export async function removeWorkspaceMember(
       where: { userId: input.targetUserId, projectId: { in: projectIds } },
     });
     await tx.documentNoteRead.deleteMany({
-      where: { userId: input.targetUserId, document: { projectId: { in: projectIds } } },
+      where: {
+        userId: input.targetUserId,
+        document: { projectId: { in: projectIds } },
+      },
     });
     await tx.userPermissionOverride.deleteMany({
       where: { userId: input.targetUserId, companyId: input.companyId },
@@ -75,7 +92,12 @@ export async function removeWorkspaceMember(
       where: { userId: input.targetUserId, companyId: input.companyId },
     });
     await tx.userCompanyRole.delete({
-      where: { userId_companyId: { userId: input.targetUserId, companyId: input.companyId } },
+      where: {
+        userId_companyId: {
+          userId: input.targetUserId,
+          companyId: input.companyId,
+        },
+      },
     });
     await tx.auditLog.create({
       data: {

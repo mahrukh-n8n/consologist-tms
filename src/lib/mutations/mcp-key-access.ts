@@ -8,9 +8,13 @@ export async function setKeyWriteAccess(
   userId: number,
   companyId: number,
   keyId: number,
-  enabled: boolean
+  enabled: boolean,
 ): Promise<void> {
-  if (!Number.isSafeInteger(keyId) || keyId <= 0 || typeof enabled !== "boolean") {
+  if (
+    !Number.isSafeInteger(keyId) ||
+    keyId <= 0 ||
+    typeof enabled !== "boolean"
+  ) {
     throw new Error("Invalid key or write setting.");
   }
   const activeKey = { id: keyId, userId, companyId, revokedAt: null };
@@ -20,14 +24,19 @@ export async function setKeyWriteAccess(
       data: { writesEnabled: enabled },
     });
     if (!changed.count) {
-      const existing = await tx.mcpApiKey.findUnique({ where: activeKey, select: { id: true } });
+      const existing = await tx.mcpApiKey.findUnique({
+        where: activeKey,
+        select: { id: true },
+      });
       if (!existing) {
         throw new Error("Active API key not found.");
       }
       return;
     }
     await recordPermissionChange(tx, {
-      companyId, actorId: userId, targetUserId: userId,
+      companyId,
+      actorId: userId,
+      targetUserId: userId,
       actionType: PermissionAuditActionType.MCP_WRITES,
       beforeState: { keyId, enabled: !enabled },
       afterState: { keyId, enabled },

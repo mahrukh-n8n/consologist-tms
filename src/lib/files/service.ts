@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { uploadFile } from "@/modules/google-drive";
-import { isConnected } from "@/modules/google-drive";
+import { uploadFile, isConnected } from "@/modules/google-drive";
 import { assertProjectWrite } from "@/lib/projects/access";
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -23,33 +22,57 @@ export const createFileSchema = z.object({
   downloadUrl: z.string().url(),
 });
 
-export function listFiles(db: PrismaClient, companyId: number, projectId?: number, memberUserId?: number) {
+export function listFiles(
+  db: PrismaClient,
+  companyId: number,
+  projectId?: number,
+  memberUserId?: number,
+) {
   return db.fileRecord.findMany({
     where: {
       project: {
         group: { companyId },
         ...(projectId ? { id: projectId } : {}),
-        ...(memberUserId ? { members: { some: { userId: memberUserId } } } : {}),
+        ...(memberUserId
+          ? { members: { some: { userId: memberUserId } } }
+          : {}),
       },
     },
-    include: { project: { select: { name: true } }, folder: { select: { name: true } } },
+    include: {
+      project: { select: { name: true } },
+      folder: { select: { name: true } },
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
 }
 
 /** Attachments linked to a single task (FileRecord.itemType = "task"). */
-export function listTaskFiles(db: PrismaClient, companyId: number, taskId: number, memberUserId?: number) {
+export function listTaskFiles(
+  db: PrismaClient,
+  companyId: number,
+  taskId: number,
+  memberUserId?: number,
+) {
   return db.fileRecord.findMany({
     where: {
       itemType: "task",
       itemId: taskId,
       project: {
         group: { companyId },
-        ...(memberUserId ? { members: { some: { userId: memberUserId } } } : {}),
+        ...(memberUserId
+          ? { members: { some: { userId: memberUserId } } }
+          : {}),
       },
     },
-    select: { id: true, name: true, mimeType: true, size: true, webViewLink: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      mimeType: true,
+      size: true,
+      webViewLink: true,
+      createdAt: true,
+    },
     orderBy: { createdAt: "asc" },
     take: 100,
   });
@@ -59,9 +82,15 @@ export async function createFileRecord(
   db: PrismaClient,
   companyId: number,
   userId: number,
-  input: z.infer<typeof createFileSchema> & { itemType?: string | null; itemId?: number | null }
+  input: z.infer<typeof createFileSchema> & {
+    itemType?: string | null;
+    itemId?: number | null;
+  },
 ) {
-  const project = await db.project.findFirst({ where: { id: input.projectId, group: { companyId } }, select: { id: true } });
+  const project = await db.project.findFirst({
+    where: { id: input.projectId, group: { companyId } },
+    select: { id: true },
+  });
   if (!project) throw new Error("Project not found in this workspace.");
   await assertProjectWrite(db, companyId, userId, input.projectId);
   return db.fileRecord.create({
@@ -85,14 +114,26 @@ export async function uploadWorkspaceFile(
   db: PrismaClient,
   companyId: number,
   userId: number,
-  input: { projectId: number; name: string; mimeType: string; bytes: Buffer; itemType?: string | null; itemId?: number | null }
+  input: {
+    projectId: number;
+    name: string;
+    mimeType: string;
+    bytes: Buffer;
+    itemType?: string | null;
+    itemId?: number | null;
+  },
 ) {
-  const project = await db.project.findFirst({ where: { id: input.projectId, group: { companyId } }, select: { id: true } });
+  const project = await db.project.findFirst({
+    where: { id: input.projectId, group: { companyId } },
+    select: { id: true },
+  });
   if (!project) throw new Error("Project not found in this workspace.");
   await assertProjectWrite(db, companyId, userId, input.projectId);
-  if (!(await isConnected(db, companyId))) throw new Error("Google Drive is not connected for this workspace.");
+  if (!(await isConnected(db, companyId)))
+    throw new Error("Google Drive is not connected for this workspace.");
   if (input.bytes.length === 0) throw new Error("The selected file is empty.");
-  if (input.bytes.length > MAX_UPLOAD_BYTES) throw new Error("Files are limited to 10 MB.");
+  if (input.bytes.length > MAX_UPLOAD_BYTES)
+    throw new Error("Files are limited to 10 MB.");
   const uploaded = await uploadFile(db, companyId, input.bytes, {
     name: input.name,
     mimeType: input.mimeType,
@@ -119,7 +160,7 @@ export async function uploadTaskFile(
   db: PrismaClient,
   companyId: number,
   userId: number,
-  input: { taskId: number; name: string; mimeType: string; bytes: Buffer }
+  input: { taskId: number; name: string; mimeType: string; bytes: Buffer },
 ) {
   const task = await db.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },

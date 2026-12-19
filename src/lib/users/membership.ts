@@ -28,7 +28,16 @@ export function listWorkspaceUsers(db: Db, companyId: number) {
 export function listWorkspaceInvitations(db: Db, companyId: number) {
   return db.invitation.findMany({
     where: { companyId, accepted: false, expiresAt: { gt: new Date() } },
-    select: { id: true, companyId: true, email: true, role: true, invitedBy: true, createdAt: true, expiresAt: true, accepted: true },
+    select: {
+      id: true,
+      companyId: true,
+      email: true,
+      role: true,
+      invitedBy: true,
+      createdAt: true,
+      expiresAt: true,
+      accepted: true,
+    },
     orderBy: { createdAt: "desc" },
   });
 }
@@ -36,16 +45,25 @@ export function listWorkspaceInvitations(db: Db, companyId: number) {
 /** Gatekeeper for creating an invitation. Used by GUI and MCP. */
 export async function gkInviteUser(
   tx: Tx,
-  input: { companyId: number; inviterId: number; email: string; role: Roles }
+  input: { companyId: number; inviterId: number; email: string; role: Roles },
 ) {
   const email = input.email.trim().toLowerCase();
   const existing = await tx.invitation.findFirst({
-    where: { companyId: input.companyId, email, accepted: false, expiresAt: { gt: new Date() } },
+    where: {
+      companyId: input.companyId,
+      email,
+      accepted: false,
+      expiresAt: { gt: new Date() },
+    },
     select: { id: true },
   });
-  if (existing) throw new Error("An active invitation already exists for this email.");
+  if (existing)
+    throw new Error("An active invitation already exists for this email.");
 
-  let invitee = await tx.user.findUnique({ where: { email }, select: { id: true } });
+  let invitee = await tx.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
   if (!invitee) {
     invitee = await tx.user.create({
       data: { email, fullName: email.split("@")[0] ?? email },
@@ -68,7 +86,13 @@ export async function gkInviteUser(
 /** Shared orchestration: gatekeeper commit, then best-effort email. */
 export async function inviteWorkspaceUser(
   db: Db,
-  input: { companyId: number; inviterId: number; inviterName: string; email: string; role: Roles }
+  input: {
+    companyId: number;
+    inviterId: number;
+    inviterName: string;
+    email: string;
+    role: Roles;
+  },
 ) {
   const invitation = await db.$transaction((tx) =>
     gkInviteUser(tx, {
@@ -76,7 +100,7 @@ export async function inviteWorkspaceUser(
       inviterId: input.inviterId,
       email: input.email,
       role: input.role,
-    })
+    }),
   );
   try {
     await sendInvitationEmail({
@@ -94,10 +118,14 @@ export async function inviteWorkspaceUser(
 
 export async function revokeWorkspaceInvitation(
   db: Db,
-  input: { companyId: number; invitationId: number }
+  input: { companyId: number; invitationId: number },
 ) {
   const result = await db.invitation.deleteMany({
-    where: { id: input.invitationId, companyId: input.companyId, accepted: false },
+    where: {
+      id: input.invitationId,
+      companyId: input.companyId,
+      accepted: false,
+    },
   });
   if (result.count !== 1) throw new Error("Invitation not found.");
 }

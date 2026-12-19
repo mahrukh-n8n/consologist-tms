@@ -5,11 +5,18 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import type { DiagramAnchor, Passage } from "./schema";
 import {
-  MERMAID_FLOW_LANGUAGE, RAW_MERMAID_LANGUAGE, codeBlockFromPre, mermaidDiagramKey,
-  parseMermaidFlowDocument, sourceToMermaidFlow,
+  MERMAID_FLOW_LANGUAGE,
+  RAW_MERMAID_LANGUAGE,
+  codeBlockFromPre,
+  mermaidDiagramKey,
+  parseMermaidFlowDocument,
+  sourceToMermaidFlow,
 } from "./mermaid-flow";
 
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkRehype, { allowDangerousHtml: true });
+const parser = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkRehype, { allowDangerousHtml: true });
 type Leaf = { parent: Root | Element; node: Text; start: number };
 
 // Match the reader's textContent, including Markdown's inter-block newlines.
@@ -18,14 +25,20 @@ export function indexPassages(tree: Root) {
   const leaves: Leaf[] = [];
   let length = 0;
   function visit(parent: Root | Element) {
-    const table = parent.type === "element" && ["table", "thead", "tbody", "tfoot", "tr"].includes(parent.tagName);
+    const table =
+      parent.type === "element" &&
+      ["table", "thead", "tbody", "tfoot", "tr"].includes(parent.tagName);
     for (const [i, child] of parent.children.entries()) {
       if (child.type === "element") {
-        if (codeBlockFromPre(child, MERMAID_FLOW_LANGUAGE) === undefined && codeBlockFromPre(child, RAW_MERMAID_LANGUAGE) === undefined) visit(child);
-      }
-      else if (child.type === "text" || child.type === "raw") {
+        if (
+          codeBlockFromPre(child, MERMAID_FLOW_LANGUAGE) === undefined &&
+          codeBlockFromPre(child, RAW_MERMAID_LANGUAGE) === undefined
+        )
+          visit(child);
+      } else if (child.type === "text" || child.type === "raw") {
         if (table && !child.value.trim()) continue;
-        const node: Text = child.type === "text" ? child : { type: "text", value: child.value };
+        const node: Text =
+          child.type === "text" ? child : { type: "text", value: child.value };
         parent.children[i] = node;
         leaves.push({ parent, node, start: length });
         length += node.value.length;
@@ -33,19 +46,40 @@ export function indexPassages(tree: Root) {
     }
   }
   visit(tree);
-  return { leaves, text: leaves.map(leaf => leaf.node.value).join("") };
+  return { leaves, text: leaves.map((leaf) => leaf.node.value).join("") };
 }
 
 export function documentText(markdown: string) {
   return indexPassages(parser.runSync(parser.parse(markdown))).text;
 }
 
-export function makePassage(text: string, start: number, end: number, version: number): Passage {
-  return { version, start, quote: text.slice(start, end), prefix: text.slice(Math.max(0, start - 48), start), suffix: text.slice(end, end + 48) };
+export function makePassage(
+  text: string,
+  start: number,
+  end: number,
+  version: number,
+): Passage {
+  return {
+    version,
+    start,
+    quote: text.slice(start, end),
+    prefix: text.slice(Math.max(0, start - 48), start),
+    suffix: text.slice(end, end + 48),
+  };
 }
 
-export function makeDiagramPassage(anchor: DiagramAnchor, version: number): Passage {
-  return { start: 0, quote: anchor.label.slice(0, 8000), prefix: "", suffix: "", version, diagram: anchor };
+export function makeDiagramPassage(
+  anchor: DiagramAnchor,
+  version: number,
+): Passage {
+  return {
+    start: 0,
+    quote: anchor.label.slice(0, 8000),
+    prefix: "",
+    suffix: "",
+    version,
+    diagram: anchor,
+  };
 }
 
 export type DocumentDiagram = {
@@ -66,10 +100,23 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
     edges: { id: string; source: string; target: string; label?: string }[];
   }) {
     diagrams.push({
-      key: mermaidDiagramKey(state.source), source: state.source,
-      nodes: state.nodes.map(node => ({ id: node.id, label: node.data.label, kind: node.data.kind })),
-      groups: (state.groups ?? []).map(group => ({ id: group.id, label: group.label })),
-      edges: state.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target, ...(edge.label ? { label: edge.label } : {}) })),
+      key: mermaidDiagramKey(state.source),
+      source: state.source,
+      nodes: state.nodes.map((node) => ({
+        id: node.id,
+        label: node.data.label,
+        kind: node.data.kind,
+      })),
+      groups: (state.groups ?? []).map((group) => ({
+        id: group.id,
+        label: group.label,
+      })),
+      edges: state.edges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        ...(edge.label ? { label: edge.label } : {}),
+      })),
     });
   }
   function visit(node: Root | Element) {
@@ -94,20 +141,36 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
   return diagrams;
 }
 
-export function locatePassage(text: string, passage: Passage, version: number): number | null {
+export function locatePassage(
+  text: string,
+  passage: Passage,
+  version: number,
+): number | null {
   const { quote, start, prefix, suffix } = passage;
   if (passage.diagram || !quote) return null;
-  if (version === passage.version) return text.startsWith(quote, start) ? start : null;
+  if (version === passage.version)
+    return text.startsWith(quote, start) ? start : null;
   // After revisions use context to distinguish repeated phrases. A tie stays unlinked.
   let best = -1;
   let found: number | null = null;
   for (let i = text.indexOf(quote); i >= 0; i = text.indexOf(quote, i + 1)) {
-    let before = 0, after = 0;
-    while (before < prefix.length && text[i - 1 - before] === prefix[prefix.length - 1 - before]) before++;
-    while (after < suffix.length && text[i + quote.length + after] === suffix[after]) after++;
+    let before = 0,
+      after = 0;
+    while (
+      before < prefix.length &&
+      text[i - 1 - before] === prefix[prefix.length - 1 - before]
+    )
+      before++;
+    while (
+      after < suffix.length &&
+      text[i + quote.length + after] === suffix[after]
+    )
+      after++;
     const score = before + after;
-    if (score > best) { best = score; found = i; }
-    else if (score === best) found = null;
+    if (score > best) {
+      best = score;
+      found = i;
+    } else if (score === best) found = null;
   }
   return found;
 }
@@ -116,12 +179,19 @@ export type NoteRange = { id: number; start: number; end: number };
 
 // Split text leaves only. A single mark can open multiple overlapping notes.
 // Active ids (the note the user is looking at) render pink instead of yellow.
-export function highlightPassages(ranges: NoteRange[], activeIds: number[] = []) {
+export function highlightPassages(
+  ranges: NoteRange[],
+  activeIds: number[] = [],
+) {
   return (tree: Root) => {
     if (!ranges.length) return;
     const activeSet = new Set(activeIds);
     const { leaves } = indexPassages(tree);
-    const events = ranges.flatMap(({ id, start, end }) => [{ pos: start, id, add: true }, { pos: end, id, add: false }])
+    const events = ranges
+      .flatMap(({ id, start, end }) => [
+        { pos: start, id, add: true },
+        { pos: end, id, add: false },
+      ])
       .sort((a, b) => a.pos - b.pos);
     let next = 0;
     let previousIds = "";
@@ -135,10 +205,14 @@ export function highlightPassages(ranges: NoteRange[], activeIds: number[] = [])
       for (let pos = start; pos < end;) {
         while (next < events.length && events[next]!.pos <= pos) {
           const event = events[next++]!;
-          if (event.add) active.add(event.id); else active.delete(event.id);
+          if (event.add) active.add(event.id);
+          else active.delete(event.id);
         }
         const to = Math.min(events[next]?.pos ?? end, end);
-        const part: Text = { type: "text", value: node.value.slice(pos - start, to - start) };
+        const part: Text = {
+          type: "text",
+          value: node.value.slice(pos - start, to - start),
+        };
         if (active.size) {
           marked = true;
           const ids = [...active].join(" ");
@@ -146,10 +220,16 @@ export function highlightPassages(ranges: NoteRange[], activeIds: number[] = [])
           const first = previousIds !== ids;
           const highlighted = [...active].some((id) => activeSet.has(id));
           pieces.push({
-            type: "element", tagName: "mark",
+            type: "element",
+            tagName: "mark",
             properties: {
-              dataNoteIds: ids, title: label,
-              ...(first && { role: "button", tabIndex: 0, ariaDescription: `Open ${label} on this passage` }),
+              dataNoteIds: ids,
+              title: label,
+              ...(first && {
+                role: "button",
+                tabIndex: 0,
+                ariaDescription: `Open ${label} on this passage`,
+              }),
               ...(active.size > 1 && { dataOverlap: true }),
               ...(first && active.size > 1 && { dataNoteCount: active.size }),
               ...(highlighted && { dataNoteActive: "true" }),
@@ -163,10 +243,18 @@ export function highlightPassages(ranges: NoteRange[], activeIds: number[] = [])
         }
         pos = to;
       }
-      if (marked) { replacements.set(node, pieces); parents.add(parent); }
+      if (marked) {
+        replacements.set(node, pieces);
+        parents.add(parent);
+      }
     }
     for (const parent of parents) {
-      parent.children = parent.children.flatMap<Root["children"][number]>(child => child.type === "text" ? (replacements.get(child) ?? [child]) : [child]) as Element["children"];
+      parent.children = parent.children.flatMap<Root["children"][number]>(
+        (child) =>
+          child.type === "text"
+            ? (replacements.get(child) ?? [child])
+            : [child],
+      ) as Element["children"];
     }
   };
 }

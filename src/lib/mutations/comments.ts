@@ -9,7 +9,7 @@ export async function gkCreateComment(
   tx: Tx,
   companyId: number,
   userId: number,
-  input: AddCommentInput
+  input: AddCommentInput,
 ) {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },

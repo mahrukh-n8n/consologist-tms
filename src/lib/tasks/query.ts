@@ -10,7 +10,9 @@ export type TaskWithRelations = Task & {
 };
 
 export const TASK_INCLUDE = {
-  assignees: { select: { user: { select: { id: true, email: true, fullName: true } } } },
+  assignees: {
+    select: { user: { select: { id: true, email: true, fullName: true } } },
+  },
   tags: { select: { tag: { select: { id: true, title: true } } } },
   customStatus: { select: { id: true, name: true, color: true } },
   // Live subtask count, excluding archived children.
@@ -20,33 +22,54 @@ export const TASK_INCLUDE = {
 export function buildTaskWhere(
   companyId: number,
   input: ListTasksInput,
-  options: { memberUserId?: number } = {}
+  options: { memberUserId?: number } = {},
 ): Prisma.TaskWhereInput {
   const now = new Date();
-  const endOfDay = new Date(now); endOfDay.setHours(23, 59, 59, 999);
-  const week = new Date(now); week.setDate(week.getDate() + 7);
+  const endOfDay = new Date(now);
+  endOfDay.setHours(23, 59, 59, 999);
+  const week = new Date(now);
+  week.setDate(week.getDate() + 7);
   return {
     project: {
       group: { companyId },
-      ...(options.memberUserId ? { members: { some: { userId: options.memberUserId } } } : {}),
+      ...(options.memberUserId
+        ? { members: { some: { userId: options.memberUserId } } }
+        : {}),
     },
     ...(input.archived ? { archivedAt: { not: null } } : { archivedAt: null }),
     list: { archived: false },
     ...(input.projectId ? { projectId: input.projectId } : {}),
     ...(input.listId ? { listId: input.listId } : {}),
-    status: input.status ?? (input.includeClosed || input.archived ? undefined : OPEN_TASK_STATUS_FILTER),
+    status:
+      input.status ??
+      (input.includeClosed || input.archived
+        ? undefined
+        : OPEN_TASK_STATUS_FILTER),
     ...(input.priority ? { priority: input.priority } : {}),
     ...(input.quadrant ? { quadrant: input.quadrant } : {}),
-    ...(input.assigneeId ? { assignees: { some: { userId: input.assigneeId } } } : {}),
-    ...(input.q ? {
-      OR: [
-        { title: { contains: input.q, mode: "insensitive" } },
-        { description: { contains: input.q, mode: "insensitive" } },
-      ],
-    } : {}),
-    ...(input.due === "overdue" ? { AND: { status: OPEN_TASK_STATUS_FILTER }, dueAt: { lt: now } } :
-      input.due === "today" ? { dueAt: { gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()), lte: endOfDay } } :
-      input.due === "week" ? { dueAt: { gte: now, lte: week } } : {}),
+    ...(input.assigneeId
+      ? { assignees: { some: { userId: input.assigneeId } } }
+      : {}),
+    ...(input.q
+      ? {
+          OR: [
+            { title: { contains: input.q, mode: "insensitive" } },
+            { description: { contains: input.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+    ...(input.due === "overdue"
+      ? { AND: { status: OPEN_TASK_STATUS_FILTER }, dueAt: { lt: now } }
+      : input.due === "today"
+        ? {
+            dueAt: {
+              gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+              lte: endOfDay,
+            },
+          }
+        : input.due === "week"
+          ? { dueAt: { gte: now, lte: week } }
+          : {}),
   };
 }
 

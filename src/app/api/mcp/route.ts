@@ -17,7 +17,12 @@
 import { randomUUID } from "node:crypto";
 import { getPrisma, runMcpReadOnly } from "@/lib/db";
 import { registerMcpTools } from "@/lib/mcp/register-tools";
-import { approvalRouter, auditWriter, createApiKeyValidator, createPermissionChecker } from "@/lib/mcp/callbacks";
+import {
+  approvalRouter,
+  auditWriter,
+  createApiKeyValidator,
+  createPermissionChecker,
+} from "@/lib/mcp/callbacks";
 import { resolveApiKeyByKey } from "@/lib/mcp/api-key-resolver";
 import {
   createMcpServer,
@@ -32,7 +37,12 @@ export const dynamic = "force-dynamic";
 
 registerMcpTools();
 
-type Session = { apiKeyId: number; userId: number; companyId: number; expiresAt: number };
+type Session = {
+  apiKeyId: number;
+  userId: number;
+  companyId: number;
+  expiresAt: number;
+};
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const sessions = new Map<string, Session>();
 
@@ -54,7 +64,11 @@ function emptyResponse(status: number, headers?: Record<string, string>) {
   return new Response(null, { status, headers });
 }
 
-function rpcResponse(body: unknown, status = 200, headers?: Record<string, string>) {
+function rpcResponse(
+  body: unknown,
+  status = 200,
+  headers?: Record<string, string>,
+) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json", ...headers },
@@ -62,20 +76,47 @@ function rpcResponse(body: unknown, status = 200, headers?: Record<string, strin
 }
 
 function isNotification(message: JsonRpcRequest): boolean {
-  return message.id === undefined || message.id === null || message.method.startsWith("notifications/");
+  return (
+    message.id === undefined ||
+    message.id === null ||
+    message.method.startsWith("notifications/")
+  );
 }
 
 export async function POST(request: Request) {
   const rawKey = rawKeyFrom(request);
-  if (!rawKey) return rpcResponse({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Missing MCP API key." } }, 401);
+  if (!rawKey)
+    return rpcResponse(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32000, message: "Missing MCP API key." },
+      },
+      401,
+    );
 
   let message: JsonRpcRequest;
   try {
     const text = await request.text();
-    if (!text.trim()) return rpcResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Empty body." } }, 400);
+    if (!text.trim())
+      return rpcResponse(
+        {
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32700, message: "Empty body." },
+        },
+        400,
+      );
     message = JSON.parse(text) as JsonRpcRequest;
   } catch {
-    return rpcResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error." } }, 400);
+    return rpcResponse(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32700, message: "Parse error." },
+      },
+      400,
+    );
   }
 
   if (isNotification(message)) return emptyResponse(202);
@@ -87,24 +128,52 @@ export async function POST(request: Request) {
   if (isInitialize) {
     const resolved = await resolveApiKeyByKey(rawKey);
     if (!resolved) {
-      return rpcResponse({ jsonrpc: "2.0", id: message.id ?? null, error: { code: -32000, message: "Invalid MCP API key." } }, 401);
+      return rpcResponse(
+        {
+          jsonrpc: "2.0",
+          id: message.id ?? null,
+          error: { code: -32000, message: "Invalid MCP API key." },
+        },
+        401,
+      );
     }
     session = { ...resolved, expiresAt: Date.now() + SESSION_TTL_MS };
   } else if (sessionId) {
     sweepSessions();
     session = sessions.get(sessionId);
     if (!session) {
-      return rpcResponse({ jsonrpc: "2.0", id: message.id ?? null, error: { code: -32000, message: "Unknown or expired MCP session." } }, 404);
+      return rpcResponse(
+        {
+          jsonrpc: "2.0",
+          id: message.id ?? null,
+          error: { code: -32000, message: "Unknown or expired MCP session." },
+        },
+        404,
+      );
     }
     const stillValid = await resolveApiKeyByKey(rawKey);
     if (!stillValid || stillValid.apiKeyId !== session.apiKeyId) {
       sessions.delete(sessionId!);
-      return rpcResponse({ jsonrpc: "2.0", id: message.id ?? null, error: { code: -32000, message: "Invalid MCP API key." } }, 401);
+      return rpcResponse(
+        {
+          jsonrpc: "2.0",
+          id: message.id ?? null,
+          error: { code: -32000, message: "Invalid MCP API key." },
+        },
+        401,
+      );
     }
   } else {
     const resolved = await resolveApiKeyByKey(rawKey);
     if (!resolved) {
-      return rpcResponse({ jsonrpc: "2.0", id: message.id ?? null, error: { code: -32000, message: "Invalid MCP API key." } }, 401);
+      return rpcResponse(
+        {
+          jsonrpc: "2.0",
+          id: message.id ?? null,
+          error: { code: -32000, message: "Invalid MCP API key." },
+        },
+        401,
+      );
     }
     session = { ...resolved, expiresAt: Date.now() + SESSION_TTL_MS };
   }
@@ -112,7 +181,11 @@ export async function POST(request: Request) {
   const db = getPrisma();
   const apiKeyValidator = createApiKeyValidator(db);
   const server = createMcpServer(
-    { userId: session.userId, companyId: session.companyId, requestId: randomUUID() },
+    {
+      userId: session.userId,
+      companyId: session.companyId,
+      requestId: randomUUID(),
+    },
     toolRegistry,
     {
       db,
@@ -121,7 +194,7 @@ export async function POST(request: Request) {
       permissionChecker: createPermissionChecker(db, session.apiKeyId),
       approvalRouter,
       auditWriter,
-    }
+    },
   );
 
   const response = await handleMcpHttpRequest(message, server);
@@ -132,7 +205,10 @@ export async function POST(request: Request) {
     return rpcResponse(response, 200, { "mcp-session-id": newSessionId });
   }
 
-  return rpcResponse(response, response.error ? httpStatusForRpcError(response.error.code) : 200);
+  return rpcResponse(
+    response,
+    response.error ? httpStatusForRpcError(response.error.code) : 200,
+  );
 }
 
 export async function GET(request: Request) {
@@ -193,7 +269,8 @@ export async function DELETE(request: Request) {
   const sessionId = request.headers.get("mcp-session-id");
   if (sessionId) {
     const session = sessions.get(sessionId);
-    if (session && session.apiKeyId === resolved.apiKeyId) sessions.delete(sessionId);
+    if (session && session.apiKeyId === resolved.apiKeyId)
+      sessions.delete(sessionId);
   }
   return emptyResponse(204);
 }

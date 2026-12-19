@@ -1,17 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { sourceToMermaidFlow } from "@/lib/documents/mermaid-flow";
-import { mermaidFlowToReactFlow } from "./mermaid-flow-nodes";
+import { mermaidEdgePlans, mermaidFlowToReactFlow } from "./mermaid-flow-nodes";
 
 describe("mermaidFlowToReactFlow", () => {
   it("inlines edge paint so exported SVG paths keep their stroke", () => {
-    const parsed = sourceToMermaidFlow("flowchart LR\n  A[Start] --> B[Done]\n  style A fill:#dcfce7");
+    const parsed = sourceToMermaidFlow(
+      "flowchart LR\n  A[Start] --> B[Done]\n  style A fill:#dcfce7",
+    );
     if (!parsed.state) throw new Error(parsed.error);
     const edge = mermaidFlowToReactFlow(parsed.state).edges[0]!;
-    expect(edge.style).toMatchObject({ stroke: "#64748b", strokeWidth: 1.5, fill: "none" });
-    expect(edge.labelStyle).toEqual({ fill: "#475569", fontSize: "16px", fontWeight: 500 });
+    expect(edge.style).toMatchObject({
+      stroke: "#64748b",
+      strokeWidth: 1.5,
+      fill: "none",
+    });
+    expect(edge.labelStyle).toEqual({
+      fill: "#475569",
+      fontSize: "16px",
+      fontWeight: 500,
+    });
     expect(edge.markerEnd).toBeDefined();
   });
-
 
   it("renders subgraphs as background group nodes and connects group edges through their handles", () => {
     const parsed = sourceToMermaidFlow(`flowchart TD
@@ -25,14 +34,32 @@ describe("mermaidFlowToReactFlow", () => {
   KEY --- P1`);
     if (!parsed.state) throw new Error(parsed.error);
     const view = mermaidFlowToReactFlow(parsed.state);
-    const groups = view.nodes.filter(node => node.type === "diagramGroup");
+    const groups = view.nodes.filter((node) => node.type === "diagramGroup");
     expect(groups).toHaveLength(2);
-    expect(groups[0]).toMatchObject({ id: "KEY", zIndex: -1, selectable: false, style: { width: expect.any(Number), height: expect.any(Number) } });
-    expect(view.nodes.filter(node => node.type === "diagram")).toHaveLength(4);
-    const groupEdge = view.edges.find(edge => edge.source === "KEY" && edge.target === "P1");
-    expect(groupEdge).toMatchObject({ sourceHandle: "bottom", targetHandle: "top" });
-    const nodeEdge = view.edges.find(edge => edge.source === "A1" && edge.target === "A2");
-    expect(nodeEdge).toMatchObject({ type: "step", sourceHandle: "right", targetHandle: "left" });
+    expect(groups[0]).toMatchObject({
+      id: "KEY",
+      zIndex: -1,
+      selectable: false,
+      style: { width: expect.any(Number), height: expect.any(Number) },
+    });
+    expect(view.nodes.filter((node) => node.type === "diagram")).toHaveLength(
+      4,
+    );
+    const groupEdge = view.edges.find(
+      (edge) => edge.source === "KEY" && edge.target === "P1",
+    );
+    expect(groupEdge).toMatchObject({
+      sourceHandle: "bottom",
+      targetHandle: "top",
+    });
+    const nodeEdge = view.edges.find(
+      (edge) => edge.source === "A1" && edge.target === "A2",
+    );
+    expect(nodeEdge).toMatchObject({
+      type: "step",
+      sourceHandle: "right",
+      targetHandle: "left",
+    });
   });
 
   it("normalizes multiline labels from Mermaid source and stored node data", () => {
@@ -41,18 +68,69 @@ describe("mermaidFlowToReactFlow", () => {
   B --> C["Third\\nFourth"]`);
     if (!parsed.state) throw new Error(parsed.error);
     const view = mermaidFlowToReactFlow(parsed.state);
-    expect(view.nodes.find(node => node.id === "A")?.data.label).toBe("First\nSecond");
-    expect(view.nodes.find(node => node.id === "C")?.data.label).toBe("Third\nFourth");
+    expect(view.nodes.find((node) => node.id === "A")?.data.label).toBe(
+      "First\nSecond",
+    );
+    expect(view.nodes.find((node) => node.id === "C")?.data.label).toBe(
+      "Third\nFourth",
+    );
     parsed.state.nodes[0]!.data.label = "Stored<br/>Line";
-    expect(mermaidFlowToReactFlow(parsed.state).nodes.find(node => node.id === "A")?.data.label).toBe("Stored\nLine");
+    expect(
+      mermaidFlowToReactFlow(parsed.state).nodes.find((node) => node.id === "A")
+        ?.data.label,
+    ).toBe("Stored\nLine");
   });
 
   it("uses explicit edge colors and dashed paths", () => {
     const parsed = sourceToMermaidFlow("flowchart LR\n  A --> B");
     if (!parsed.state) throw new Error(parsed.error);
-    parsed.state.edges[0] = { ...parsed.state.edges[0]!, color: "blue", style: "dashed", stroke: "#123456" };
+    parsed.state.edges[0] = {
+      ...parsed.state.edges[0]!,
+      color: "blue",
+      style: "dashed",
+      stroke: "#123456",
+    };
     const edge = mermaidFlowToReactFlow(parsed.state).edges[0]!;
-    expect(edge.style).toMatchObject({ stroke: "#123456", strokeDasharray: "8 5" });
-    expect(edge).toMatchObject({ type: "step", sourceHandle: "right", targetHandle: "left" });
+    expect(edge.style).toMatchObject({
+      stroke: "#123456",
+      strokeDasharray: "8 5",
+    });
+    expect(edge).toMatchObject({
+      type: "step",
+      sourceHandle: "right",
+      targetHandle: "left",
+    });
+  });
+
+  it("gives each fan-out connection its own lane and exit point", () => {
+    const parsed = sourceToMermaidFlow(`flowchart TD
+  subgraph P3["Fan out"]
+    direction LR
+    C1["Source"] --> C2["Top"] --> C5["Join"]
+    C1 --> C3["Middle"] --> C5
+    C1 --> C4["Bottom"]
+  end`);
+    if (!parsed.state) throw new Error(parsed.error);
+    const plans = mermaidEdgePlans(parsed.state);
+    const fanOut = parsed.state.edges
+      .filter((edge) => edge.source === "C1")
+      .map((edge) => plans.get(edge.id)!);
+    expect(fanOut.length).toBe(3);
+    for (const plan of fanOut) expect(plan.custom).toBe(true);
+    const lanes = fanOut.map((plan) => plan.lane).sort((a, b) => a - b);
+    expect(new Set(lanes).size).toBe(3);
+    const exits = fanOut.map((plan) => plan.source).sort((a, b) => a - b);
+    expect(new Set(exits).size).toBe(3);
+    // Two edges converge on C5 and must enter at different points too.
+    const join = parsed.state.edges
+      .filter((edge) => edge.target === "C5")
+      .map((edge) => plans.get(edge.id)!.target);
+    expect(new Set(join).size).toBe(2);
+    const view = mermaidFlowToReactFlow(parsed.state);
+    const fanEdges = view.edges.filter((edge) => edge.source === "C1");
+    expect(fanEdges.every((edge) => edge.type === "mermaidStep")).toBe(true);
+    const single = sourceToMermaidFlow("flowchart LR\n  A --> B");
+    if (!single.state) throw new Error(single.error);
+    expect(mermaidFlowToReactFlow(single.state).edges[0]?.type).toBe("step");
   });
 });

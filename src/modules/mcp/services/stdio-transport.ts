@@ -110,7 +110,8 @@ async function handleLine(line: string, server: McpServer): Promise<void> {
         // MCP protocol handshake
         sendResult(id, {
           protocolVersion: negotiateProtocolVersion(
-            (request.params as { protocolVersion?: unknown } | undefined)?.protocolVersion
+            (request.params as { protocolVersion?: unknown } | undefined)
+              ?.protocolVersion,
           ),
           capabilities: { tools: {} },
           serverInfo: { name: "consologist-mcp", version: "1.0.0" },
@@ -127,7 +128,9 @@ async function handleLine(line: string, server: McpServer): Promise<void> {
       case "tools/call": {
         const params = request.params ?? {};
         const toolName = params.name as string | undefined;
-        const toolArgs = params.arguments as Record<string, unknown> | undefined;
+        const toolArgs = params.arguments as
+          | Record<string, unknown>
+          | undefined;
 
         if (!toolName) {
           sendError(id, RPC_INVALID_REQUEST, "Missing tool name");
@@ -155,14 +158,20 @@ async function handleLine(line: string, server: McpServer): Promise<void> {
       }
 
       default: {
-        sendError(id, RPC_METHOD_NOT_FOUND, `Method not found: ${request.method}`);
+        sendError(
+          id,
+          RPC_METHOD_NOT_FOUND,
+          `Method not found: ${request.method}`,
+        );
         break;
       }
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Internal error";
     // Log to stderr (not stdout — that's reserved for JSON-RPC responses)
-    process.stderr.write(`[mcp] unhandled error in ${request.method}: ${msg}\n`);
+    process.stderr.write(
+      `[mcp] unhandled error in ${request.method}: ${msg}\n`,
+    );
     sendError(id, RPC_INTERNAL_ERROR, "Internal error");
   }
 }
@@ -182,7 +191,7 @@ function sendError(
   id: string | number | null,
   code: number,
   message: string,
-  data?: unknown
+  data?: unknown,
 ): void {
   const response: JsonRpcResponse = {
     jsonrpc: "2.0",

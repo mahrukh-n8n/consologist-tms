@@ -10,7 +10,7 @@ import { assertProjectAccess } from "@/lib/projects/access";
 export async function getDocumentNoteSeenAt(
   db: PrismaClient,
   documentId: number,
-  userId: number
+  userId: number,
 ): Promise<string | null> {
   const row = await db.documentNoteRead.findUnique({
     where: { documentId_userId: { documentId, userId } },
@@ -23,10 +23,14 @@ export async function getDocumentNoteSeenAt(
 export function unreadNoteIds(
   notes: { id: number; createdById: number; createdAt: string }[],
   seenAt: string | null,
-  currentUserId: number
+  currentUserId: number,
 ): number[] {
   return notes
-    .filter((note) => note.createdById !== currentUserId && (!seenAt || note.createdAt > seenAt))
+    .filter(
+      (note) =>
+        note.createdById !== currentUserId &&
+        (!seenAt || note.createdAt > seenAt),
+    )
     .map((note) => note.id);
 }
 
@@ -34,7 +38,7 @@ export async function markDocumentNotesSeen(
   db: PrismaClient,
   companyId: number,
   userId: number,
-  documentId: number
+  documentId: number,
 ): Promise<string> {
   const document = await db.projectDocument.findFirst({
     where: { id: documentId, project: { group: { companyId } } },

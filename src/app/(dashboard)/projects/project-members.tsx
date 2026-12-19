@@ -38,22 +38,44 @@ const ACCESS_OPTIONS = [
   { value: "READ_WRITE", label: "Read & write" },
 ];
 
-function MemberAccess({ projectId, member }: { projectId: number; member: Member }) {
+function MemberAccess({
+  projectId,
+  member,
+}: {
+  projectId: number;
+  member: Member;
+}) {
   const router = useRouter();
-  const [state, action, pending] = useActionState<ProjectState, FormData>(setProjectMemberAccessAction, { success: false });
+  const [state, action, pending] = useActionState<ProjectState, FormData>(
+    setProjectMemberAccessAction,
+    { success: false },
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const [value, setValue] = useState(member.accessOverride);
 
   useEffect(() => {
-    if (state.error) notify.error("Access not changed", state.error, `member-access-${projectId}-${member.userId}`);
+    if (state.error)
+      notify.error(
+        "Access not changed",
+        state.error,
+        `member-access-${projectId}-${member.userId}`,
+      );
     if (state.success) {
-      notify.success("Project access updated", member.name, `member-access-${projectId}-${member.userId}`);
+      notify.success(
+        "Project access updated",
+        member.name,
+        `member-access-${projectId}-${member.userId}`,
+      );
       router.refresh();
     }
   }, [state, projectId, member.userId, member.name, router]);
 
   if (member.isOwner) {
-    return <span className="text-[11px] font-bold uppercase text-muted-foreground">Full access (owner)</span>;
+    return (
+      <span className="text-[11px] font-bold uppercase text-muted-foreground">
+        Full access (owner)
+      </span>
+    );
   }
 
   return (
@@ -89,25 +111,55 @@ export function ProjectMembers({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [selectedUserId, setUserId] = useState(addable[0] ? String(addable[0].id) : "");
-  const userId = addable.some((candidate) => String(candidate.id) === selectedUserId)
+  const [selectedUserId, setUserId] = useState(
+    addable[0] ? String(addable[0].id) : "",
+  );
+  const userId = addable.some(
+    (candidate) => String(candidate.id) === selectedUserId,
+  )
     ? selectedUserId
-    : (addable[0] ? String(addable[0].id) : "");
-  const [addState, addAction, adding] = useActionState<ProjectState, FormData>(addProjectMemberAction, { success: false });
-  const [removeState, removeAction, removing] = useActionState<ProjectState, FormData>(removeProjectMemberAction, { success: false });
+    : addable[0]
+      ? String(addable[0].id)
+      : "";
+  const [addState, addAction, adding] = useActionState<ProjectState, FormData>(
+    addProjectMemberAction,
+    { success: false },
+  );
+  const [removeState, removeAction, removing] = useActionState<
+    ProjectState,
+    FormData
+  >(removeProjectMemberAction, { success: false });
 
   useEffect(() => {
-    if (addState.error) notify.error("Member not added", addState.error, `project-member-add-${projectId}`);
+    if (addState.error)
+      notify.error(
+        "Member not added",
+        addState.error,
+        `project-member-add-${projectId}`,
+      );
     if (addState.success) {
-      notify.success("Member added", projectName, `project-member-add-${projectId}`);
+      notify.success(
+        "Member added",
+        projectName,
+        `project-member-add-${projectId}`,
+      );
       router.refresh();
     }
   }, [addState, projectId, projectName, router]);
 
   useEffect(() => {
-    if (removeState.error) notify.error("Member not removed", removeState.error, `project-member-remove-${projectId}`);
+    if (removeState.error)
+      notify.error(
+        "Member not removed",
+        removeState.error,
+        `project-member-remove-${projectId}`,
+      );
     if (removeState.success) {
-      notify.success("Member removed", projectName, `project-member-remove-${projectId}`);
+      notify.success(
+        "Member removed",
+        projectName,
+        `project-member-remove-${projectId}`,
+      );
       router.refresh();
     }
   }, [removeState, projectId, projectName, router]);
@@ -127,8 +179,9 @@ export function ProjectMembers({
         <DialogHeader>
           <DialogTitle>{projectName} — members</DialogTitle>
           <DialogDescription>
-            Workspace role is inherited unless a project override is set. Read only can view,
-            comment only can also comment, read &amp; write can change tasks, documents and files.
+            Workspace role is inherited unless a project override is set. Read
+            only can view, comment only can also comment, read &amp; write can
+            change tasks, documents and files.
           </DialogDescription>
         </DialogHeader>
 
@@ -138,10 +191,17 @@ export function ProjectMembers({
               <p className="text-sm text-muted-foreground">No members yet.</p>
             ) : (
               members.map((member) => (
-                <div key={member.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm shadow-[2px_2px_0_var(--ink)]">
+                <div
+                  key={member.userId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm shadow-[2px_2px_0_var(--ink)]"
+                >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold">{member.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{member.email} · {member.role.toLowerCase()}</span>
+                    <span className="block truncate font-bold">
+                      {member.name}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {member.email} · {member.role.toLowerCase()}
+                    </span>
                   </span>
                   <MemberAccess projectId={projectId} member={member} />
                   {member.isOwner ? (
@@ -149,8 +209,19 @@ export function ProjectMembers({
                   ) : (
                     <form action={removeAction}>
                       <input type="hidden" name="projectId" value={projectId} />
-                      <input type="hidden" name="userId" value={member.userId} />
-                      <Button type="submit" variant="ghost" size="sm" disabled={removing}>Remove</Button>
+                      <input
+                        type="hidden"
+                        name="userId"
+                        value={member.userId}
+                      />
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        size="sm"
+                        disabled={removing}
+                      >
+                        Remove
+                      </Button>
                     </form>
                   )}
                 </div>
@@ -159,10 +230,15 @@ export function ProjectMembers({
           </div>
 
           {addable.length > 0 ? (
-            <form action={addAction} className="space-y-2 border-t-2 border-ink pt-3">
+            <form
+              action={addAction}
+              className="space-y-2 border-t-2 border-ink pt-3"
+            >
               <input type="hidden" name="projectId" value={projectId} />
               <input type="hidden" name="userId" value={userId} />
-              <p className="text-xs font-extrabold uppercase">Add workspace member</p>
+              <p className="text-xs font-extrabold uppercase">
+                Add workspace member
+              </p>
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-56 flex-1">
                   <SearchableSelect
@@ -170,17 +246,22 @@ export function ProjectMembers({
                     noClear
                     value={userId}
                     onChange={setUserId}
-                    options={addable.map((candidate) => ({ value: String(candidate.id), label: `${candidate.name} · ${candidate.email}` }))}
+                    options={addable.map((candidate) => ({
+                      value: String(candidate.id),
+                      label: `${candidate.name} · ${candidate.email}`,
+                    }))}
                   />
                 </div>
                 <Button type="submit" size="sm" disabled={adding || !userId}>
-                  <UserPlus className="mr-1.5 size-4" /> {adding ? "Adding…" : "Add"}
+                  <UserPlus className="mr-1.5 size-4" />{" "}
+                  {adding ? "Adding…" : "Add"}
                 </Button>
               </div>
             </form>
           ) : (
             <p className="border-t-2 border-ink pt-3 text-xs text-muted-foreground">
-              Everyone in this workspace is already a member. Invite new people from Manage System → Users.
+              Everyone in this workspace is already a member. Invite new people
+              from Manage System → Users.
             </p>
           )}
         </div>

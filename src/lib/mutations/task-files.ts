@@ -9,7 +9,12 @@ import { assertProjectWrite } from "@/lib/projects/access";
  *
  * The Drive object is left in place; only the workspace metadata row is removed.
  */
-export async function gkDeleteTaskFile(db: Db, companyId: number, userId: number, fileId: number) {
+export async function gkDeleteTaskFile(
+  db: Db,
+  companyId: number,
+  userId: number,
+  fileId: number,
+) {
   const file = await db.fileRecord.findFirst({
     where: {
       id: fileId,

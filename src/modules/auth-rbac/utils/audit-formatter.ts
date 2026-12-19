@@ -30,7 +30,7 @@ export interface AuditFieldChange {
 export function formatAuditDelta(
   actionType: PermissionAuditActionType | string,
   beforeState: Record<string, unknown> | null,
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   try {
     switch (actionType) {
@@ -92,7 +92,7 @@ function safePages(value: unknown): PageAccessSnapshot {
 
 function diffPages(
   before: PageAccessSnapshot,
-  after: PageAccessSnapshot
+  after: PageAccessSnapshot,
 ): AuditFieldChange[] {
   const allKeys = new Set([...Object.keys(before), ...Object.keys(after)]);
   const changes: AuditFieldChange[] = [];
@@ -109,7 +109,7 @@ function diffPages(
 // ── Formatters ─────────────────────────────────────────────────────────────
 
 function formatTemplateCreated(
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const state = (afterState ?? {}) as unknown as TemplateAuditState;
   const name = safeString(state.templateName);
@@ -119,14 +119,14 @@ function formatTemplateCreated(
       field: key,
       before: null,
       after: safeString(level),
-    })
+    }),
   );
   return { summary: `Created template "${name}"`, changes };
 }
 
 function formatTemplateEdited(
   beforeState: Record<string, unknown> | null,
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const before = (beforeState ?? {}) as unknown as TemplateAuditState;
   const after = (afterState ?? {}) as unknown as TemplateAuditState;
@@ -154,7 +154,7 @@ function formatTemplateEdited(
 
 function formatTemplateCloned(
   beforeState: Record<string, unknown> | null,
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const source = (beforeState ?? {}) as unknown as CloneSourceAuditState;
   const cloned = (afterState ?? {}) as unknown as TemplateAuditState;
@@ -166,7 +166,7 @@ function formatTemplateCloned(
       field: key,
       before: null,
       after: safeString(level),
-    })
+    }),
   );
   return {
     summary: `Cloned template "${sourceName}" as "${newName}"`,
@@ -175,7 +175,7 @@ function formatTemplateCloned(
 }
 
 function formatTemplateDeleted(
-  beforeState: Record<string, unknown> | null
+  beforeState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const state = (beforeState ?? {}) as unknown as TemplateAuditState;
   const name = safeString(state.templateName);
@@ -185,14 +185,14 @@ function formatTemplateDeleted(
       field: key,
       before: safeString(level),
       after: null,
-    })
+    }),
   );
   return { summary: `Deleted template "${name}"`, changes };
 }
 
 function formatTemplateAssigned(
   beforeState: Record<string, unknown> | null,
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const after = (afterState ?? {}) as unknown as AssignmentAuditState;
   const newName = safeString(after.templateName);
@@ -213,7 +213,7 @@ function formatTemplateAssigned(
 }
 
 function formatTemplateRemoved(
-  beforeState: Record<string, unknown> | null
+  beforeState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const state = (beforeState ?? {}) as unknown as AssignmentAuditState;
   const name = safeString(state.templateName);
@@ -224,7 +224,7 @@ function formatTemplateRemoved(
 }
 
 function formatOverrideAdded(
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const state = (afterState ?? {}) as unknown as OverrideAuditState;
   const pageKey = safeString(state.pageKey);
@@ -243,7 +243,7 @@ function formatOverrideAdded(
 }
 
 function formatOverrideRemoved(
-  beforeState: Record<string, unknown> | null
+  beforeState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const state = (beforeState ?? {}) as unknown as OverrideAuditState;
   const pageKey = safeString(state.pageKey);
@@ -263,7 +263,7 @@ function formatOverrideRemoved(
 
 function formatMcpWrites(
   beforeState: Record<string, unknown> | null,
-  afterState: Record<string, unknown> | null
+  afterState: Record<string, unknown> | null,
 ): AuditDeltaResult {
   const before = (beforeState ?? {}) as unknown as McpWritesAuditState;
   const after = (afterState ?? {}) as unknown as McpWritesAuditState;

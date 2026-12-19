@@ -3,8 +3,10 @@ import type { DocumentAttachmentMeta } from "./attachment";
 type ThreadNode = { id: number; replyToId: number | null };
 
 /** Map every note and reply to the root note that owns its passage. */
-export function threadRootIds<T extends ThreadNode>(notes: T[]): Map<number, number> {
-  const byId = new Map(notes.map(note => [note.id, note]));
+export function threadRootIds<T extends ThreadNode>(
+  notes: T[],
+): Map<number, number> {
+  const byId = new Map(notes.map((note) => [note.id, note]));
   const roots = new Map<number, number>();
   for (const note of notes) {
     let current = note;
@@ -21,14 +23,21 @@ export function threadRootIds<T extends ThreadNode>(notes: T[]): Map<number, num
 }
 
 /** Root notes whose thread has no selected passage; replies inherit their root. */
-export function unanchoredThreadRootIds<T extends ThreadNode & { passage: unknown }>(notes: T[]): Set<number> {
+export function unanchoredThreadRootIds<
+  T extends ThreadNode & { passage: unknown },
+>(notes: T[]): Set<number> {
   return new Set(
-    notes.filter(note => note.replyToId == null && !note.passage).map(note => note.id)
+    notes
+      .filter((note) => note.replyToId == null && !note.passage)
+      .map((note) => note.id),
   );
 }
 
 /** Depth-first order keeps replies with their parent regardless of their creation date. */
-export function threadEntries(notes: DocumentAttachmentMeta[], focused: number[]) {
+export function threadEntries(
+  notes: DocumentAttachmentMeta[],
+  focused: number[],
+) {
   const children = new Map<number | null, DocumentAttachmentMeta[]>();
   for (const note of notes) {
     const siblings = children.get(note.replyToId);
@@ -36,15 +45,23 @@ export function threadEntries(notes: DocumentAttachmentMeta[], focused: number[]
     else children.set(note.replyToId, [note]);
   }
   const selected = new Set(focused);
-  const roots = (children.get(null) ?? []).filter(note => !selected.size || selected.has(note.id));
-  const stack = roots.reverse().map(note => ({ note, depth: 0, parentAuthor: "" }));
+  const roots = (children.get(null) ?? []).filter(
+    (note) => !selected.size || selected.has(note.id),
+  );
+  const stack = roots
+    .reverse()
+    .map((note) => ({ note, depth: 0, parentAuthor: "" }));
   const entries: typeof stack = [];
   while (stack.length) {
     const entry = stack.pop()!;
     entries.push(entry);
     const replies = children.get(entry.note.id) ?? [];
     for (let i = replies.length - 1; i >= 0; i--) {
-      stack.push({ note: replies[i]!, depth: entry.depth + 1, parentAuthor: entry.note.authorName });
+      stack.push({
+        note: replies[i]!,
+        depth: entry.depth + 1,
+        parentAuthor: entry.note.authorName,
+      });
     }
   }
   return entries;
