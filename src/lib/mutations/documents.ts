@@ -11,7 +11,7 @@ import {
   makePassage,
 } from "@/lib/documents/passages";
 import {
-  applyDiagramMoves,
+  applyDiagramChanges,
   documentMarkupError,
   repairDocumentMarkup,
 } from "@/lib/documents/markdown";
@@ -57,8 +57,9 @@ export async function gkUpdateDocument(
   db: Db,
   companyId: number,
   userId: number,
-  input: z.infer<typeof updateDocumentSchema>,
+  rawInput: unknown,
 ) {
+  const input = updateDocumentSchema.parse(rawInput);
   return db.$transaction(async (tx: Tx) => {
     const doc = await tx.projectDocument.findFirst({
       where: { id: input.documentId, project: { group: { companyId } } },
@@ -77,17 +78,19 @@ export async function gkUpdateDocument(
         "This document changed in another window. Reload before saving.",
       );
     }
-    let contentMarkdown=input.contentMarkdown;
-    if(input.diagramMoves?.length){
-      if(doc.contentMarkdown!==contentMarkdown)throw new Error("Send unchanged Markdown when moving diagram nodes.");
-      contentMarkdown=applyDiagramMoves(contentMarkdown,updateDocumentSchema.parse(input).diagramMoves!);
+    let contentMarkdown = input.contentMarkdown ?? doc.contentMarkdown;
+    const title = input.title ?? doc.title;
+    if (input.diagramMoves || input.diagramEdits) {
+      if (doc.contentMarkdown !== contentMarkdown || title !== doc.title)
+        throw new Error("Omit title and contentMarkdown or send both unchanged for diagram changes.");
+      contentMarkdown = applyDiagramChanges(doc.contentMarkdown, input.diagramMoves, input.diagramEdits);
     }
     const markupError = documentMarkupError(contentMarkdown);
     if (markupError) throw new Error(markupError);
     const updated = await tx.projectDocument.update({
       where: { id: doc.id, version: input.version },
       data: {
-        title: input.title,
+        title,
         contentMarkdown,
         updatedById: userId,
         version: { increment: 1 },
@@ -110,7 +113,7 @@ export async function gkUpdateDocument(
           contentLength: updated.contentMarkdown.length,
           version: updated.version,
         },
-        changedFields: ["title", "contentMarkdown"],
+        changedFields: title === doc.title ? ["contentMarkdown"] : ["title", "contentMarkdown"],
       },
     });
     return updated;

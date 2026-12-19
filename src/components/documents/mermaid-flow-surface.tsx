@@ -9,7 +9,7 @@ import { mermaidEdgeTypes, type MermaidCanvasNode } from "./mermaid-flow-nodes";
 
 type Box = { x: number; y: number; width: number; height: number };
 type Route = { path: string; transform: string };
-type Geometry = { url: string; boxes: Map<string, Box>; paths: Map<string, Route> };
+type Geometry = { url: string; width: number; height: number; boxes: Map<string, Box>; paths: Map<string, Route> };
 
 // Measure the exact SVG used for display. Subgraphs can establish their own
 // coordinate systems, so use the frame's viewport, not local SVG coordinates.
@@ -33,7 +33,7 @@ function measure(doc: Document, url: string, width: number, height: number) {
     const path = el.getAttribute('d');
     if (matrix && path && el.dataset.id) paths.set(el.dataset.id, {path,transform:matrix.toString()});
   }
-  return {url, boxes, paths};
+  return {url, width, height, boxes, paths};
 }
 
 // The image already contains the arrowheads and labels. Only paint the
@@ -47,14 +47,15 @@ function RouteHit({data,selected}: EdgeProps) {
 }
 export const surfaceEdges = {...mermaidEdgeTypes, nativeRoute: RouteHit};
 
-export function useFlowSurface(state: MermaidFlow | undefined, nodes: MermaidCanvasNode[], edges: Edge[], preview: boolean, interactive: boolean) {
+export function useFlowSurface(state: MermaidFlow | undefined, nodes: MermaidCanvasNode[], edges: Edge[], preview: boolean) {
   const source = useMemo(() => state && mermaidRenderSource(state, preview), [preview,state]);
   const native = !!source;
   const image = useMermaidImage(source ? {source, theme:state?.theme} : undefined);
   const [geometry,setGeometry] = useState<Geometry>();
   const picture = native && typeof image === 'object' ? image : undefined;
-  const current = picture && geometry?.url === picture.url ? geometry : undefined;
-  const frame = picture && !current && interactive ? (
+  // Swap image and hit targets together, without unmounting React Flow.
+  const current = picture ? geometry : undefined;
+  const frame = picture && current?.url !== picture.url ? (
     <iframe key={picture.url} title="Measure Mermaid flow" sandbox="allow-same-origin" aria-hidden tabIndex={-1}
       srcDoc={inertFrame} style={{position:'absolute',visibility:'hidden',pointerEvents:'none',border:0,width:picture.width,height:picture.height}}
       onLoad={event=>{
@@ -63,7 +64,7 @@ export function useFlowSurface(state: MermaidFlow | undefined, nodes: MermaidCan
       }} />
   ) : null;
   const mapped = useMemo(() => {
-    if (!current || !state || !interactive) return null;
+    if (!current || !state) return null;
     // Hit targets are optional. Never redraw the diagram because one ID
     // differs between the source parser and Mermaid's SVG (e.g. a cluster).
     const matched = nodes.filter(node=>current.boxes.has(node.id));
@@ -81,10 +82,10 @@ export function useFlowSurface(state: MermaidFlow | undefined, nodes: MermaidCan
       return {...node,position:node.dragging ? node.position : {x,y},width,height,style:{...node.style,width,height}};
     });
     return {nodes:positioned,edges:routes.filter(edge=>edge.data && current.boxes.has(edge.source) && current.boxes.has(edge.target)),boxes:current.boxes};
-  },[current,state,nodes,edges,interactive]);
-  const background = mapped && picture ? <ViewportPortal>
+  },[current,state,nodes,edges]);
+  const background = mapped && current ? <ViewportPortal>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img alt="Mermaid diagram" draggable={false} src={picture.url} style={{position:'absolute',pointerEvents:'none',maxWidth:'none',width:picture.width,height:picture.height,zIndex:-5}} />
+    <img alt="Mermaid diagram" draggable={false} src={current.url} style={{position:'absolute',pointerEvents:'none',maxWidth:'none',width:current.width,height:current.height,zIndex:-5}} />
   </ViewportPortal> : null;
   return {frame, background, boxes:mapped?.boxes, nodes:mapped?.nodes ?? nodes, edges:mapped?.edges ?? edges,
     image, imageOnly: !!native && !mapped};

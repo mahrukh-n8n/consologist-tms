@@ -2,6 +2,7 @@
 
 import {MermaidItems, type ItemControls} from "./mermaid-items";
 import { useEffect, useState } from "react";
+import { MAX_DIAGRAM_EDGES } from "@/lib/documents/diagrams";
 import {
   Controls,
   ReactFlow,
@@ -18,6 +19,29 @@ import {
 let queue = Promise.resolve();
 let sequence = 0;
 const fit = { padding: 0.12, maxZoom: 1 };
+
+// Mermaid puts independent nodes in one strip. At fit zoom a large strip
+// can be less than one pixel high. Keep the original SVG labels and IDs.
+function wrapIndependentNodes(root: SVGSVGElement) {
+  if (!root.classList.contains("flowchart") || root.querySelector(".flowchart-link, .cluster")) return;
+  const nodes = Array.from(root.querySelectorAll("g.node"));
+  if (nodes.length <= 100) return;
+  let width = 0, height = 0;
+  for (const node of nodes) {
+    const rect = node.querySelector<SVGRectElement>(":scope > rect.label-container");
+    if (!rect) return;
+    width = Math.max(width, rect.width.baseVal.value + 32);
+    height = Math.max(height, rect.height.baseVal.value + 32);
+  }
+  const columns = Math.ceil(Math.sqrt(nodes.length * 1.6 * height / width));
+  nodes.forEach((node, index) => {
+    const x = (index % columns + 0.5) * width;
+    const y = (Math.floor(index / columns) + 0.5) * height;
+    node.setAttribute("transform", `translate(${x}, ${y})`);
+  });
+  root.setAttribute("viewBox", `0 0 ${columns * width} ${Math.ceil(nodes.length / columns) * height}`);
+  root.style.maxWidth = "none";
+}
 
 function FitOnResize() {
   const { fitView } = useReactFlow();
@@ -73,6 +97,7 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
             suppressErrorRendering: true,
             theme,
             maxTextSize: MAX_MERMAID_SOURCE,
+            maxEdges: MAX_DIAGRAM_EDGES,
           });
           const host = document.createElement("div");
           host.style.cssText =
@@ -99,6 +124,7 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
               const height = root.height.baseVal.valueInSpecifiedUnits || 100;
               root.setAttribute("viewBox", `0 0 ${width} ${height}`);
             }
+            wrapIndependentNodes(root);
             const { width, height } = root.viewBox.baseVal;
             if (!(width > 0 && height > 0))
               throw new Error("Missing diagram bounds");
@@ -124,8 +150,8 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
       window.clearTimeout(timer);
     };
   }, [source, theme]);
-  if (typeof result === "object" && (result.source !== source || result.theme !== theme)) return undefined;
-  return result;
+  // Keep the mounted viewport while the replacement SVG renders.
+  return source ? result : undefined;
 }
 
 export function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|undefined;items?:ItemControls;onPaneClick?:()=>void}) {
@@ -137,7 +163,7 @@ export function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|u
     );
   return (
     <ReactFlow
-      key={result.url}
+
       onPaneClick={onPaneClick}
       proOptions={{ hideAttribution: true }}
       style={{ background: result.theme === "dark" ? "#1f2020" : "white" }}

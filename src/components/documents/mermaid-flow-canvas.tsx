@@ -295,7 +295,10 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
   const [fullscreenOpen, setFullscreenOpen] = useState(true);
   const setNotesOpen = expanded ? setFullscreenOpen : setInlineOpen;
   const notesContext = useDiagramNotes();
-  const diagramKey = useMemo(()=>mermaidDiagramKey(source),[source]);
+  const diagramKey = useMemo(
+    () => flow?.diagramKey ?? mermaidDiagramKey(source),
+    [flow?.diagramKey, source],
+  );
   const diagramNotes = useMemo(
     () =>
       (notesContext?.notes ?? []).filter(
@@ -398,7 +401,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
   const [sourceMode, setSourceMode] = useState(
     () => !!flow && prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
   );
-  const surface=useFlowSurface(flow,view?.nodes??[],view?.edges??[],sourceMode,!sourceMode || notesVisible);
+  const surface=useFlowSurface(flow,view?.nodes??[],view?.edges??[],sourceMode);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -408,7 +411,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
       void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
     });
     return () => cancelAnimationFrame(frame);
-  }, [source, flow?.nodes.length, flow?.groups?.length, expanded, railExpanded]);
+  }, [expanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -479,10 +482,11 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
         data-background="default"
         aria-label="Mermaid diagram"
       >
+        {surface.frame}
         {layout ? (
           <MermaidPreview flow={layout} onPaneClick={clearEntity} items={{nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:notesVisible?selectedAnchor?.entityId:undefined}}/>
         ) : surface.imageOnly ? (
-          <>{surface.frame}<PreviewImage result={surface.image} onPaneClick={clearEntity} /></>
+          <PreviewImage result={surface.image} onPaneClick={clearEntity} />
         ) : (
           <ReactFlow<MermaidCanvasNode, Edge>
             proOptions={{ hideAttribution: true }}

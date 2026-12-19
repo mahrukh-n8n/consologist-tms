@@ -29,7 +29,7 @@ function entities(source:string){
    if(nodes.length>MAX_DIAGRAM_NODES)break;
    if(/^(?:title|accTitle|accDescr|direction|classDef|style|dateFormat|axisFormat|tickInterval|excludes|todayMarker|columns|autonumber|linkStyle)\b/i.test(line)||/^(?:end|[{}])$/.test(line))continue;
    const quoted=[...line.matchAll(/"([^"]+)"/g)].map(m=>m[1]!);
-   const boxes=[...line.matchAll(/([\w-]*)\[([^\]]+)\]/g)];
+   const boxes=line.includes(']')?[...line.matchAll(/(?<![\w-])([\w-]*)\[([^\]]+)\]/g)]:[];
    if(family.startsWith('c4')) {add(quoted[0],/^Rel/.test(line)?'relation':'component');continue;}
    if(family.startsWith('railroad')){for(const label of quoted)add(label,'terminal');if(!quoted.length)add(line.split(/=|<-/)[0],'rule');continue;}
    switch(family){
@@ -80,6 +80,7 @@ function entities(source:string){
 }
 
 export function readLayout(raw:string):Layout {
+ if(raw.length>MAX_MERMAID_SOURCE)return {source:raw,key:mermaidDiagramKey(raw),nodes:[],error:`Mermaid source exceeds ${MAX_MERMAID_SOURCE} characters.`};
  const lines=raw.trimEnd().split(/\r?\n/);
  const metadata=lines.at(-1)?.trim().startsWith(marker)?lines.pop()!.trim().slice(marker.length):undefined;
  const source=lines.join('\n').trimEnd();const nodes=entities(source);

@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
+import { mermaidDiagramKey, mermaidRenderSource, parseMermaidFlowDocument } from "./mermaid-flow";
 import {
+  applyDiagramChanges,
   documentMarkupError,
   findDocumentMarkupIssues,
   repairDocumentMarkup,
 } from "./markdown";
 
 describe("document markdown markup checks", () => {
+  it.each([100, 1499])("keeps native routing after adding to %i independent nodes", count => {
+    const source = "flowchart TD\n" + Array.from({length: count}, (_, i) => `N${i}[Task ${i}]`).join("\n");
+    const diagramKey = mermaidDiagramKey(source);
+    const result = applyDiagramChanges("```mermaid\n" + source + "\n```", [], [
+      { index: 0, diagramKey, id: "Next", op: "add", label: "Extra" },
+    ]);
+    expect(documentMarkupError(result)).toBeNull();
+    const flow = parseMermaidFlowDocument(result.split("\n")[1]!).state!;
+    expect(flow.nodes).toHaveLength(count + 1);
+    expect(flow.diagramKey).toBe(diagramKey);
+    expect(mermaidRenderSource(flow, false)).toBe(flow.source);
+  });
+
   it("flags raw HTML, comments and angle-bracket autolinks outside code", () => {
     const issues = findDocumentMarkupIssues(
       [

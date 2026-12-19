@@ -133,6 +133,10 @@ Opening a document shows the full-width reader with optional Outline, Notes and 
 
 ### Mermaid diagrams
 
+Flowchart styling, label edits and automatic Canvas/Preview switches retain zoom and pan. The last chart stays visible until the replacement image and its interaction targets are ready. Use Fit diagram to recenter.
+
+Intended [MCP handoff](API_TO_GUI_MAP.md#diagram-only-updates): reopen the saved document to see added or updated flowchart nodes. Check manual positions in Canvas. Show on chart should still open the original entity’s thread after a rename, restyle, addition or move.
+
 Documents → Edit → Show notes → select a saved diagram item to comment or reply. Save new items or changed source before attaching a note. Code starts collapsed for all Mermaid families. Preview and automatic Canvas apply saved node labels, shapes and colours to the native Mermaid drawing. Manual positions remain Canvas-only.
 
 Diagram notes start hidden inline and open on each full-screen entry. Selecting an item shows its threads and replies; click the background or All notes to see the whole diagram's threads again. Closing full screen restores the inline visibility setting.

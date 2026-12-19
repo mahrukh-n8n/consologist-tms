@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { approvalHandler } from "@/lib/approval/executor";
 import { documentTools } from "../tools/documents";
 import type { McpToolContext } from "../types";
 import { toToolCallResult } from "@/modules/mcp/utils/serialize";
@@ -172,4 +173,64 @@ it("validates and round-trips Mermaid diagram Markdown through the document MCP 
   await add.handler(ctx,note);
   expect(createNote).toHaveBeenCalledOnce();
   expect(JSON.parse(String(createNote.mock.calls[0]![0].data.anchorJson))).toEqual(note.passage);
+
+  const partial = { documentId: 17, version: 4 };
+  const target = { index: 0, diagramKey: flow.key, id: "A" };
+  const edit = { ...target, op: "update", label: "Edited", fill: "#abc", kind: "decision" };
+  const addition = { ...target, op: "add", id: "C", label: "New", stroke: "blue", textColor: "#123456" };
+  const before = document.contentMarkdown;
+  for (const invalid of [
+    {}, { title: "Only title" }, { contentMarkdown: "Only body" },
+    { diagramEdits: [] }, { diagramMoves: [] },
+    { diagramEdits: [{ ...target, op: "update" }] },
+    { diagramEdits: [{ ...addition, label: undefined }] },
+    { diagramEdits: [{ ...edit, fill: "url(bad)" }] },
+    { diagramEdits: [{ ...edit, diagramKey: "stale" }] },
+    { diagramEdits: [{ ...edit, id: "missing" }] },
+    { diagramEdits: [{ ...addition, id: "A" }] },
+    { diagramEdits: [edit, edit] },
+    { diagramEdits: [edit], diagramMoves: [{ ...target, x: 1, y: 2 }] },
+    { diagramEdits: [{ ...edit, index: 1, diagramKey: seq.key }] },
+    { diagramEdits: [edit], contentMarkdown: "replace" },
+    { diagramEdits: [edit], title: "replace" },
+    { diagramEdits: [edit], version: 3 },
+  ]) await expect(write.handler(ctx, { ...partial, ...invalid })).rejects.toThrow();
+  expect(update).toHaveBeenCalledTimes(3);
+  await write.handler(ctx, { ...partial, diagramEdits: [edit, addition] });
+  expect(document.title).toBe("Workflow");
+  expect(document.contentMarkdown.slice(document.contentMarkdown.indexOf("\n```\n\n")))
+    .toBe(before.slice(before.indexOf("\n```\n\n")));
+  const stored = JSON.parse(document.contentMarkdown.split("\n")[3]!);
+  expect(stored.source).toContain(state.source + "\n");
+  expect(stored.nodes[0]).toMatchObject({ position: { x: 15, y: -8 }, data: { label: "Edited", fill: "#abc", kind: "decision" } });
+  expect(stored.nodes[2]).toMatchObject({ id: "C", position: { x: expect.any(Number), y: expect.any(Number) }, data: { label: "New", stroke: "blue", textColor: "#123456" } });
+  expect((await diagrams())[0].key).toBe(flow.key);
+  await write.handler(ctx, { documentId: 17, version: 5, diagramMoves: [{ ...target, id: "C", x: 33, y: 42 }] });
+  expect((await diagrams())[0].nodes[2].position).toEqual({ x: 33, y: 42 });
+  stored.nodes[0].data.locked = true;
+  document.contentMarkdown = contentMarkdown.replace(JSON.stringify(state), JSON.stringify(stored));
+  await expect(write.handler(ctx, { documentId: 17, version: 6, diagramEdits: [edit] })).rejects.toThrow("locked");
+  expect(audit).toHaveBeenCalledTimes(5);
+  const grouped = {
+    ...state,
+    diagramKey: flow.key,
+    source: "flowchart TD\nsubgraph G[Group]\nA[Start] --> B[Done]\nend",
+    groups: [{ id: "G", label: "Group", nodeIds: ["A", "B"], position: { x: 3, y: 4 }, width: 400, height: 300 }],
+  };
+  document.contentMarkdown = contentMarkdown.replace(JSON.stringify(state), JSON.stringify(grouped));
+  await write.handler(ctx, { documentId: 17, version: 6, diagramEdits: [addition] });
+  const after = JSON.parse(document.contentMarkdown.split("\n")[3]!);
+  expect(after.nodes.slice(0, 2)).toEqual(grouped.nodes);
+  expect(after.groups).toEqual(grouped.groups);
+  expect(after.edges).toEqual(grouped.edges);
+  expect(after.diagramKey).toBe(flow.key);
+  document.contentMarkdown = document.contentMarkdown.padEnd(500_000, " ");
+  await expect(write.handler(ctx, { documentId: 17, version: 7, diagramEdits: [edit] })).rejects.toThrow("size limit");
+  expect(update).toHaveBeenCalledTimes(6);
+  document.contentMarkdown = document.contentMarkdown.trimEnd();
+  const approve = approvalHandler("documents.update")!;
+  const payload = { documentId: 17, version: 7, diagramEdits: [edit] };
+  await expect(approve(ctx.db, payload, 9, 3)).resolves.toMatchObject({ entityId: 17 });
+  expect((await diagrams())[0].nodes[0].label).toBe("Edited");
+  await expect(approve(ctx.db, payload, 9, 3)).rejects.toThrow("Reload before saving");
 });

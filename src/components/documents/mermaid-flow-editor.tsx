@@ -72,7 +72,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notifications/client";
+import { MAX_DIAGRAM_EDGES, MAX_DIAGRAM_NODES } from "@/lib/documents/diagrams";
 import {
+  MAX_MERMAID_SOURCE,
   MERMAID_THEMES,
   MERMAID_COLORS as COLORS,
   MERMAID_DIRECTIONS,
@@ -295,7 +297,7 @@ function Menu({
 
 export default function MermaidFlowEditor({
   state,
-  onChange,
+  onChange: saveFlow,
 }: {
   state: MermaidFlow;
   onChange: (state: MermaidFlow) => void;
@@ -317,14 +319,18 @@ export default function MermaidFlowEditor({
   const gutterRef = useRef<HTMLDivElement>(null);
   if (flow.state !== state) setFlow(mermaidFlowToReactFlow(state, flow));
   const notes = useChartNotes(state.source, expanded, state, flow);
-  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges, preview, !preview || notes.notesVisible);
+  function onChange(next: MermaidFlow) {
+    // Keep the original anchor even when source edits discard the previous layout.
+    saveFlow({ ...next, diagramKey: notes.diagramKey });
+  }
+  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges, preview);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       void instance.current?.fitView({ padding: 0.15, maxZoom: 1 });
     });
     return () => cancelAnimationFrame(frame);
-  }, [state.source, state.nodes.length, state.groups?.length, expanded, notes.railExpanded]);
+  }, [expanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -453,7 +459,7 @@ export default function MermaidFlowEditor({
   }
 
   function connect(connection: Connection) {
-    if (!connection.source || !connection.target || state.edges.length >= 300)
+    if (!connection.source || !connection.target || state.edges.length >= MAX_DIAGRAM_EDGES)
       return;
     if (
       !state.nodes.some((node) => node.id === connection.source) ||
@@ -591,6 +597,12 @@ export default function MermaidFlowEditor({
   function duplicateSelected() {
     if (!selectableSelectedNodes.length) return;
     const ids = new Set(selectableSelectedNodes.map((node) => node.id));
+    const copiedEdges = state.edges.filter(edge => ids.has(edge.source) && ids.has(edge.target));
+    if (state.nodes.length + ids.size > MAX_DIAGRAM_NODES ||
+        state.edges.length + copiedEdges.length > MAX_DIAGRAM_EDGES) {
+      notify.error("Cannot duplicate selection", `Limit: ${MAX_DIAGRAM_NODES} nodes and ${MAX_DIAGRAM_EDGES} edges.`);
+      return;
+    }
     const usedNodes = [...state.nodes];
     const map = new Map<string, string>();
     for (const node of state.nodes) {
@@ -614,8 +626,7 @@ export default function MermaidFlowEditor({
       }));
     const usedEdges = [...state.edges];
     const edges = [...state.edges];
-    for (const edge of state.edges) {
-      if (!map.has(edge.source) || !map.has(edge.target)) continue;
+    for (const edge of copiedEdges) {
       const id = nextEdgeId(usedEdges);
       usedEdges.push({ ...edge, id });
       edges.push({
@@ -1436,6 +1447,7 @@ export default function MermaidFlowEditor({
               </div>
               <textarea
                 value={sourceValue}
+                maxLength={MAX_MERMAID_SOURCE}
                 spellCheck={false}
                 aria-label="Mermaid source"
                 wrap="off"
@@ -1484,8 +1496,9 @@ export default function MermaidFlowEditor({
           data-background="default"
           aria-label="Mermaid diagram canvas"
         >
+          {surface.frame}
           {surface.imageOnly ? (
-            <>{surface.frame}<PreviewImage result={surface.image} onPaneClick={notes.clearEntity} /></>
+            <PreviewImage result={surface.image} onPaneClick={notes.clearEntity} />
           ) : (
             <ReactFlow<MermaidCanvasNode, Edge>
               proOptions={{ hideAttribution: true }}

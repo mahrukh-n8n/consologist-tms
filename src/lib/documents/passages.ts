@@ -96,13 +96,14 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
   const tree = parser.runSync(parser.parse(markdown));
   const diagrams: DocumentDiagram[] = [];
   function addDiagram(state: {
+    diagramKey?: string;
     source: string;
     nodes: { id: string; position:Offset; data: { label: string; kind: string } }[];
     groups?: { id: string; label: string }[];
     edges: { id: string; source: string; target: string; label?: string }[];
   }) {
     diagrams.push({
-      key: mermaidDiagramKey(state.source),
+      key: state.diagramKey ?? mermaidDiagramKey(state.source),
       source: state.source,
       nodes: state.nodes.map((node) => ({
         id: node.id,

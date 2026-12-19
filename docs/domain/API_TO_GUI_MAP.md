@@ -167,9 +167,16 @@ The Tasks header shows counts for the current filters. Open includes Completed. 
 
 Task list selection and list-header drops call the bulk task action. MCP `tasks.bulk` accepts the same `action: "move"`, `taskIds` and destination `listId`. An explicit `parentId` reparents or detaches selected tasks. Individual detail edits and `tasks.update` use the same transfer gate.
 
-### Document notes
+### Diagram-only updates
 
-Documents → Edit → drag an item or use arrow keys. MCP: `documents.get` with `includeDiagramAnchors: true` → `documents.update` with the current title, unchanged contentMarkdown, version and `diagramMoves: [{index, diagramKey, id, x, y}]`. Use the catalog index and key. Native x/y set pixel offsets from the Mermaid rendering (0,0 resets); flowchart x/y set absolute canvas positions. Unknown, stale, locked or duplicate targets abort the write. Re-read before adding notes.
+**Intended MCP contract:** Call `documents.get` with `includeDiagramAnchors: true`. Use the returned version, `diagrams[].index` and `diagrams[].key` (as `diagramKey`). Send `documents.update` with `documentId`, `version` and one of the following arrays. Omit `title` and `contentMarkdown`; the server applies the operations to the saved document.
+
+- `diagramEdits: [{index, diagramKey, id, op: 'add'|'update', label?, fill?, stroke?, textColor?, kind?}]` — `add` requires a new ID and a label and creates an independent flowchart node without edges. `update` uses an existing node ID and changes only supplied fields: label, fill, border, text color or shape.
+- `diagramMoves: [{index, diagramKey, id, x, y}]` — equivalent to dragging or nudging a saved item in Documents → Edit. Native coordinates are pixel offsets (0,0 resets); flowchart coordinates are absolute canvas positions. Unknown, stale, locked or duplicate move targets abort the write.
+
+Follow the [document save and identity rules](ENTITY_LIFECYCLES.md#mermaid-diagrams). Re-read the catalog before attaching notes or retrying after a conflict.
+
+### Document notes
 
 Documents → Notes and MCP documents.add_text_note use the attachment gatekeeper. Recording and documents.add_attachment accept the same optional passage. A passage can target text or a Mermaid entity; diagram anchors carry diagramKey, entityType, entityId, label and document version, and the gatekeeper validates them against the saved diagram. GUI Show on chart and the full-screen diagram note rail use the same note threads. The reader’s Reply control and both MCP creation tools accept a parent note ID. documents.get returns note text, passage metadata and replyToId for reconstructing threads. GUI playback and MCP audio retrieval both require document-page access and project visibility. Each voice note in documents.get includes the arguments to retrieve its recording. Attachment deletion records the metadata and original note in the deletion audit. documents.get also returns the caller's notesSeenAt and unreadNoteIds; includeDiagramAnchors adds each Mermaid diagram key plus node, group and edge IDs/labels and ready-to-use passage anchors for creating the same entity notes as the GUI; the GUI writes the marker only when the user clicks Mark all read. That marker is GUI-only view state, and its backup source is document-note-reads.
 

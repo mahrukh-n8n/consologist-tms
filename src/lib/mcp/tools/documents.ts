@@ -182,7 +182,7 @@ export const documentTools: McpToolDefinition[] = [
   {
     name: "documents.update",
     description:
-      "Update a document title/content. Content must be plain markdown (no raw HTML or angle-bracket links). Pass the current version for conflict detection. " +
+      "Pass documentId and current version. For diagramEdits or diagramMoves omit title and contentMarkdown. Use documents.get with includeDiagramAnchors for index, key (diagramKey) and IDs. Target each node once. For a full save send title and contentMarkdown (plain markdown, no raw HTML or angle-bracket links). " +
       MERMAID_FLOW_FORMAT_DESCRIPTION,
     inputSchema: updateDocumentSchema,
     requiredPageKey: "documents",
@@ -192,7 +192,7 @@ export const documentTools: McpToolDefinition[] = [
         ctx.db,
         ctx.companyId,
         ctx.userId,
-        input as never,
+        input,
       );
       return commitResult(doc);
     },

@@ -241,6 +241,16 @@ My Account → Profile changes the signed-in user’s full name across workspace
 
 ### Mermaid diagrams
 
+**Intended [diagram-only updates](API_TO_GUI_MAP.md#diagram-only-updates) — acceptance checks, not runtime evidence.** Trace the [reader result](PAGE_CONNECTIONS.md#mermaid-diagrams) back to the saved entity ID and diagram key in `documents.get`, then to the [versioned document write](ENTITY_LIFECYCLES.md#mermaid-diagrams).
+
+| Action | Outcome to verify | Status |
+| --- | --- | --- |
+| Add, update or move without title or Markdown | Re-read and reopen: independent labeled node, requested appearance or position, unrelated content and title unchanged, one version increment and one audit entry per save. | MAPPED |
+| Change a stored flowchart with notes | Compare keys and existing IDs before and after; Show on chart still selects the original thread. | MAPPED |
+| Validate limits | Test 1500 nodes and 4500 edges separately within size budgets. Reject either count one over, or an oversized source or document even below those counts. | MAPPED |
+| Missing add label, reused add ID, unknown update ID, wrong key or denied write | Reject the whole batch without a partial save. | MAPPED |
+| Repeat a successful request or edit after a concurrent save | Old version fails; reload anchors and reconcile before retrying. No duplicate node or second success audit. | MAPPED |
+
 `mermaid-flow-surface.tsx` uses `mermaidRenderSource` for Preview and automatic Canvas. Node overrides affect the rendered image without rewriting source or note keys. Partial node or route matches limit interactive targets without replacing the drawing. Only Canvas can render a stored manual layout. Flow and native source editors start with Code collapsed. `useChartNotes` shares the reader and editor rail. Only saved targets accept new comments through the existing document attachment gatekeeper.
 
 `MermaidFlowCanvas` keeps separate inline (hidden) and full-screen (open) defaults. `DiagramNotesRail` scrolls within its list to the focused note or new reply. Entity selection filters thread roots by diagram, type and ID without removing other canvas badges; an empty match shows no threads. Background click or All notes clears the drawer's selection and focus.

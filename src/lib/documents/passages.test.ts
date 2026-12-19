@@ -8,7 +8,7 @@ import {
   makeDiagramPassage,
   makePassage,
 } from "./passages";
-import { mermaidDiagramKey, sourceToMermaidFlow } from "./mermaid-flow";
+import { mermaidDiagramKey, parseMermaidFlowDocument, sourceToMermaidFlow } from "./mermaid-flow";
 import { diagramAnchorSchema, passageSchema } from "./schema";
 
 describe("document passage anchors", () => {
@@ -63,6 +63,25 @@ it("indexes Mermaid diagrams from raw and stored blocks for entity anchors", () 
   expect(
     diagramAnchorSchema.safeParse({ ...anchor, entityId: "bad id" }).success,
   ).toBe(false);
+});
+
+it("resolves a saved node comment after a label edit, reload and node addition", () => {
+  const source = "flowchart TD\n  A[Start] --> B[Done]";
+  const original = sourceToMermaidFlow(source).state!;
+  const saved = passageSchema.parse(makeDiagramPassage({
+    diagramKey: mermaidDiagramKey(source),
+    entityType: "node",
+    entityId: "B",
+    label: "Done",
+  }, 1)).diagram!;
+  const renamed = sourceToMermaidFlow(source.replace("Done", "Shipped"), original).state!;
+  const reloaded = parseMermaidFlowDocument(JSON.stringify(renamed)).state!;
+  expect(reloaded.diagramKey).toBe(saved.diagramKey);
+  const extended = sourceToMermaidFlow(`${reloaded.source}\n  B --> C[Archive]`, reloaded).state!;
+  const diagrams = documentDiagrams(`\`\`\`tms-mermaid\n${JSON.stringify(extended)}\n\`\`\``);
+  const diagram = diagrams.find(({ key }) => key === saved.diagramKey);
+  expect(diagram?.nodes.find(({ id }) => id === saved.entityId)?.label).toBe("Shipped");
+  expect(diagram?.nodes).toContainEqual(expect.objectContaining({ id: "C" }));
 });
 
 it("marks only the selected note's passage as active", () => {

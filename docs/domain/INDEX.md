@@ -117,6 +117,6 @@ See [document notes](ENTITY_LIFECYCLES.md#document-notes) for quote matching, re
 
 ### Mermaid diagrams
 
-Native item identity and movement: `src/lib/documents/mermaid-layout.ts`; diagram moves and notes: `documents.update` and `documents.get` with `includeDiagramAnchors`.
+Native item identity and movement: `src/lib/documents/mermaid-layout.ts`. Intended [diagram-only updates](API_TO_GUI_MAP.md#diagram-only-updates): `documents.get` with `includeDiagramAnchors` → `documents.update` with `diagramEdits` or `diagramMoves` → [reader and note targets](PAGE_CONNECTIONS.md#mermaid-diagrams).
 
 See [Mermaid diagram lifecycle](ENTITY_LIFECYCLES.md#mermaid-diagrams), [GUI/MCP mapping](API_TO_GUI_MAP.md#document-list-actions) and [Mermaid utility traceability](UTILITY_TRACEABILITY.md#mermaid-diagrams).

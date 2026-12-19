@@ -1,6 +1,6 @@
 export const MAX_DIAGRAMS = 20;
-export const MAX_DIAGRAM_NODES = 100;
-export const MAX_DIAGRAM_EDGES = 300;
+export const MAX_DIAGRAM_NODES = 1_500;
+export const MAX_DIAGRAM_EDGES = 4_500;
 export const MAX_DIAGRAM_LABEL = 200;
 export const MAX_DIAGRAM_COORDINATE = 1_000_000;
 export const DIAGRAM_NODE_KINDS = [
@@ -119,7 +119,9 @@ export function layoutDiagram(
   const groups = new Map<number, DiagramNode[]>();
   for (const node of diagram.nodes) {
     const layer = layers.get(node.id) ?? 0;
-    groups.set(layer, [...(groups.get(layer) ?? []), node]);
+    const group = groups.get(layer);
+    if (group) group.push(node);
+    else groups.set(layer, [node]);
   }
   const positions = new Map<string, { x: number; y: number }>();
   const layersSorted = [...groups.keys()].sort((a, b) => a - b);

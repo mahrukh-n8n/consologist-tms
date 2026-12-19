@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   MERMAID_FLOW_LANGUAGE,
+  MAX_MERMAID_SOURCE,
+  independentNodeSource,
   alignMermaidNodes,
   distributeMermaidNodes,
   mermaidDirection,
@@ -27,6 +29,34 @@ const sample = `flowchart TD
   style A fill:#dcfce7`;
 
 describe("Mermaid flowchart conversion", () => {
+  it("accepts 1500 independent nodes and rejects the next one", () => {
+    const source = "flowchart TD\n" + Array.from({ length: 1500 }, (_, i) =>
+      `N${i}["Independent node number ${i} in this document"]`).join("\n");
+    const { state } = sourceToMermaidFlow(source);
+    expect(state?.nodes.length).toBe(1500);
+    expect(mermaidFlowError(JSON.stringify(state))).toBeNull();
+    expect(sourceToMermaidFlow(source + "\nExtra\n!").error).toMatch(/1500 nodes/);
+    expect(sourceToMermaidFlow(" ".repeat(MAX_MERMAID_SOURCE + 1)).error).toMatch(/source/i);
+  });
+
+  it("checks cumulative fan-out before expansion and never truncates chains", () => {
+    const list = (n: number) => Array.from({length:n}, (_,i) => `N${i}`).join(" & ");
+    const full = `flowchart TD\n${list(45)} --> ${list(100)}`;
+    expect(sourceToMermaidFlow(full).state?.edges.length).toBe(4500);
+    expect(sourceToMermaidFlow(full + "\nA --> B\n!").error).toMatch(/4500 connections/);
+    expect(sourceToMermaidFlow("flowchart TD\nA" + " --> B".repeat(4501)).error).toMatch(/4500 connections/);
+  });
+
+  it("keeps an independent declaration on one line and round trips escaped labels", () => {
+    const label = 'A"] --> B\n<&>`#';
+    const line = independentNodeSource("N_1", label);
+    expect(line).not.toContain("\n");
+    const state = sourceToMermaidFlow(`flowchart TD\n${line}`).state;
+    expect(state?.nodes.map(n => n.data.label)).toEqual([label]);
+    expect(state?.edges).toEqual([]);
+    expect(() => independentNodeSource("A --> B", label)).toThrow();
+  });
+
   it("renders stored node edits in both modes without changing the source key", () => {
     const flow = sourceToMermaidFlow(sample).state!;
     const node = flow.nodes.find(n => n.id === "A")!;
@@ -434,7 +464,7 @@ flowchart LR
       ),
     ).toBeNull();
     expect(documentMarkupError(wrap("sequenceDiagramFake"))).toBeTruthy();
-    expect(documentMarkupError(wrap("pie\n" + "a".repeat(50000)))).toBeTruthy();
+    expect(documentMarkupError(wrap("pie\n" + "a".repeat(MAX_MERMAID_SOURCE)))).toBeTruthy();
     expect(documentMarkupError(wrap('pie\n  "A": 1').repeat(21))).toBeTruthy();
   });
 

@@ -24,7 +24,8 @@ import {
 
 export const MERMAID_FLOW_LANGUAGE = "tms-mermaid";
 export const RAW_MERMAID_LANGUAGE = "mermaid";
-export const MAX_MERMAID_SOURCE = 50_000;
+// Leave room for the serialized canvas and surrounding document text.
+export const MAX_MERMAID_SOURCE = 250_000;
 export const MERMAID_COLORS = [
   { value: "slate", label: "Slate", swatch: "#94a3b8", stroke: "#64748b" },
   { value: "blue", label: "Blue", swatch: "#60a5fa", stroke: "#2563eb" },
@@ -96,6 +97,7 @@ export const mermaidFlowSchema = z
   .strictObject({
     version: z.literal(1),
     source: z.string().max(MAX_MERMAID_SOURCE),
+    diagramKey: z.string().regex(/^[a-z0-9-]{1,64}$/).optional(),
     theme: z.enum(MERMAID_THEMES).optional(),
     groups: z.array(groupSchema).max(MAX_DIAGRAM_NODES).optional(),
     nodes: z
@@ -419,11 +421,13 @@ export function decodeMermaidLabel(raw: string): string {
       };
       if (name.startsWith("#")) {
         const code = Number(name.slice(1));
-        return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+        return code <= 0x10ffff ? String.fromCodePoint(code) : match;
       }
       return named[name] ?? match;
     })
-    .replace(/\\n/g, "\n");
+    .replace(/\\n/g, "\n")
+    .replace(/#(\d+);/g, (match, digits: string) =>
+      Number(digits) <= 0x10ffff ? String.fromCodePoint(Number(digits)) : match);
   return value.trim().slice(0, MAX_DIAGRAM_LABEL);
 }
 
@@ -1504,6 +1508,8 @@ export function parseMermaidFlow(source: string):
       direction: MermaidDirection;
     }
   | { error: string } {
+  if (source.length > MAX_MERMAID_SOURCE)
+    return { error: `Mermaid source exceeds ${MAX_MERMAID_SOURCE} characters.` };
   const statements = splitStatements(source);
   if (!statements.length)
     return { nodes: [], edges: [], groups: [], direction: "TB" };
@@ -1542,6 +1548,8 @@ export function parseMermaidFlow(source: string):
     if (!/^subgraph\b/i.test(line)) continue;
     const parsedGroup = parseSubgraphHeader(line, statementIndex + 1);
     if (!parsedGroup || groupMap.has(parsedGroup.rawId)) continue;
+    if (groupMap.size >= MAX_DIAGRAM_NODES)
+      return { error: `Mermaid diagram supports up to ${MAX_DIAGRAM_NODES} groups.` };
     const id = safeNodeId(parsedGroup.rawId, idMap, usedIds);
     const group: RawGroup = {
       id,
@@ -1555,12 +1563,17 @@ export function parseMermaidFlow(source: string):
   }
 
   const groupStack: RawGroup[] = [];
-  function ensureNode(ref: {
+  const nodeLimit = { error: `Mermaid diagram supports up to ${MAX_DIAGRAM_NODES} nodes.` };
+  const edgeLimit = { error: `Mermaid diagram supports up to ${MAX_DIAGRAM_EDGES} connections.` };
+  function referenceId(ref: {
     rawId: string;
     label?: string;
     kind?: DiagramNodeKind;
     className?: string;
-  }): RawNode {
+  }): string | undefined {
+    const group = groupMap.get(ref.rawId);
+    if (group) return group.id;
+    if (nodeMap.size >= MAX_DIAGRAM_NODES && !idMap.has(ref.rawId)) return undefined;
     const id = safeNodeId(ref.rawId, idMap, usedIds);
     let node = nodeMap.get(id);
     const explicit = ref.label !== undefined || ref.kind !== undefined;
@@ -1582,17 +1595,7 @@ export function parseMermaidFlow(source: string):
     if (ref.className) node.classes.add(ref.className);
     const currentGroup = groupStack.at(-1);
     if (currentGroup) currentGroup.nodeIds.add(id);
-    return node;
-  }
-  function referenceId(ref: {
-    rawId: string;
-    label?: string;
-    kind?: DiagramNodeKind;
-    className?: string;
-  }): string {
-    const group = groupMap.get(ref.rawId);
-    if (group) return group.id;
-    return ensureNode(ref).id;
+    return node.id;
   }
 
   for (const [statementIndex, statement] of statementsAfter.entries()) {
@@ -1655,10 +1658,11 @@ export function parseMermaidFlow(source: string):
     let pos = 0;
     const first = parseNodeRef(line, pos);
     if (!first) return { error: `Unsupported Mermaid syntax: ${line}` };
-    const sources: string[] = [referenceId(first)];
+    const firstId = referenceId(first);
+    if (!firstId) return nodeLimit;
+    let sources = [firstId];
     pos = first.next;
-    let guard = 0;
-    while (pos < line.length && guard++ < MAX_DIAGRAM_NODES * 2) {
+    while (pos < line.length) {
       while (pos < line.length && /\s/.test(line[pos]!)) pos++;
       if (pos >= line.length) break;
       if (line[pos] === "&") {
@@ -1666,7 +1670,9 @@ export function parseMermaidFlow(source: string):
         const extra = parseNodeRef(line, pos);
         if (!extra)
           return { error: `Unsupported Mermaid node list in: ${line}` };
-        sources.push(referenceId(extra));
+        const id = referenceId(extra);
+        if (!id) return nodeLimit;
+        sources.push(id);
         pos = extra.next;
         continue;
       }
@@ -1675,16 +1681,24 @@ export function parseMermaidFlow(source: string):
       pos = link.next;
       const target = parseNodeRef(line, pos);
       if (!target) return { error: `Unsupported Mermaid edge in: ${line}` };
-      const targets = [referenceId(target)];
+      const targetId = referenceId(target);
+      if (!targetId) return nodeLimit;
+      const targets = [targetId];
+      // Each target consumes one edge per source, including repeated IDs.
+      const maxTargets = Math.floor((MAX_DIAGRAM_EDGES - edgeList.length) / sources.length);
+      if (!maxTargets) return edgeLimit;
       pos = target.next;
       for (;;) {
         let next = pos;
         while (next < line.length && /\s/.test(line[next]!)) next++;
         if (line[next] !== "&") break;
+        if (targets.length >= maxTargets) return edgeLimit;
         const extra = parseNodeRef(line, next + 1);
         if (!extra)
           return { error: `Unsupported Mermaid node list in: ${line}` };
-        targets.push(referenceId(extra));
+        const id = referenceId(extra);
+        if (!id) return nodeLimit;
+        targets.push(id);
         pos = extra.next;
       }
       for (const sourceId of sources)
@@ -1698,18 +1712,9 @@ export function parseMermaidFlow(source: string):
             arrow: link.arrow,
           });
         }
-      sources.splice(0, sources.length, ...targets);
+      sources = targets;
     }
   }
-
-  if (nodeMap.size > MAX_DIAGRAM_NODES)
-    return {
-      error: `Mermaid diagram supports up to ${MAX_DIAGRAM_NODES} nodes.`,
-    };
-  if (edgeList.length > MAX_DIAGRAM_EDGES)
-    return {
-      error: `Mermaid diagram supports up to ${MAX_DIAGRAM_EDGES} connections.`,
-    };
 
   const rawNodes = [...nodeMap.values()];
   for (const rawId of classAssignments.keys()) {
@@ -1836,6 +1841,19 @@ export function parseMermaidFlow(source: string):
   return { nodes: positionedNodes, edges, groups: [], direction };
 }
 
+function quotedLabel(value: string): string {
+  const text = value.replace(/[&#"<>`\\%]/g, c => `#${c.charCodeAt(0)};`)
+    .replace(/\r\n?|\n/g, "<br/>");
+  return `"${text || " "}"`;
+}
+
+export function independentNodeSource(id: string, label: string): string {
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_-]{0,79}$/.test(id) ||
+      /^(?:end|subgraph|flowchart|graph|click|linkStyle|accTitle|accDescr)\b/i.test(id))
+    throw new Error("Invalid Mermaid node id.");
+  return `${id}[${quotedLabel(label)}]`;
+}
+
 // Render-only overrides: keep the authored source (and its note key) intact.
 export function mermaidRenderSource(flow: MermaidFlow, preview: boolean) {
   const generated = sourceToMermaidFlow(flow.source).state;
@@ -1860,9 +1878,7 @@ export function mermaidRenderSource(flow: MermaidFlow, preview: boolean) {
     if (data.label !== original.label || data.kind !== original.kind) {
       const shape = SHAPE_DELIMITERS.find(s => s.kind === data.kind && s.open !== "(((")
         ?? (data.kind === "end" ? {open:"([", close:"])"} : {open:"[", close:"]"});
-      const text = data.label.replace(/[&#"<>`]/g, c => `#${c.charCodeAt(0)};`)
-        .replace(/\r\n?|\n/g, "<br/>");
-      lines.push(`${id}${shape.open}"${text || " "}"${shape.close}`);
+      lines.push(`${id}${shape.open}${quotedLabel(data.label)}${shape.close}`);
     }
     const styles: string[] = [];
     if (data.fill !== original.fill || data.color !== original.color) {
@@ -1947,6 +1963,9 @@ export function sourceToMermaidFlow(
       source,
       nodes,
       edges: parsed.edges,
+      ...(previous
+        ? { diagramKey: previous.diagramKey ?? mermaidDiagramKey(previous.source) }
+        : {}),
       ...(parsed.groups.length ? { groups: parsed.groups } : {}),
       ...(previous?.theme ? { theme: previous.theme } : {}),
     },
