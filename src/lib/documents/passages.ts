@@ -51,19 +51,25 @@ export function makeDiagramPassage(anchor: DiagramAnchor, version: number): Pass
 export type DocumentDiagram = {
   key: string;
   source: string;
-  nodeIds: string[];
-  groupIds: string[];
-  edgeIds: string[];
+  nodes: { id: string; label: string; kind: string }[];
+  groups: { id: string; label: string }[];
+  edges: { id: string; source: string; target: string; label?: string }[];
 };
 
 export function documentDiagrams(markdown: string): DocumentDiagram[] {
   const tree = parser.runSync(parser.parse(markdown));
   const diagrams: DocumentDiagram[] = [];
-  function addDiagram(state: { source: string; nodes: { id: string }[]; groups?: { id: string }[]; edges: { id: string }[] }) {
+  function addDiagram(state: {
+    source: string;
+    nodes: { id: string; data: { label: string; kind: string } }[];
+    groups?: { id: string; label: string }[];
+    edges: { id: string; source: string; target: string; label?: string }[];
+  }) {
     diagrams.push({
       key: mermaidDiagramKey(state.source), source: state.source,
-      nodeIds: state.nodes.map(node => node.id), groupIds: (state.groups ?? []).map(group => group.id),
-      edgeIds: state.edges.map(edge => edge.id),
+      nodes: state.nodes.map(node => ({ id: node.id, label: node.data.label, kind: node.data.kind })),
+      groups: (state.groups ?? []).map(group => ({ id: group.id, label: group.label })),
+      edges: state.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target, ...(edge.label ? { label: edge.label } : {}) })),
     });
   }
   function visit(node: Root | Element) {

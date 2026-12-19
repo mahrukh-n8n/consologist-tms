@@ -13,6 +13,7 @@ import {
   updateDocumentSchema,
 } from "@/lib/documents/schema";
 import { getDocument, listDocuments, readAttachmentFile } from "@/lib/documents/query";
+import { documentDiagrams, makeDiagramPassage } from "@/lib/documents/passages";
 import { getDocumentNoteSeenAt, unreadNoteIds } from "@/lib/documents/reads";
 import {
   deleteDocumentWithAudit,
@@ -41,12 +42,12 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.get",
-    description: "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Pass its audioAttachmentId to retrieve the original recording as MCP audio content.",
+    description: "Read document Markdown (including tms-mermaid JSON blocks and raw mermaid blocks) and notes. Each reply identifies its parent with replyToId. Each voice note includes a download call. Set includeDiagramAnchors=true to list stable diagram keys and node/group/edge IDs, labels and ready-to-use passage anchors for entity notes. Pass audioAttachmentId to retrieve a voice recording as MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
     async handler(ctx, input) {
-      const { documentId, audioAttachmentId } = readDocumentSchema.parse(input);
+      const { documentId, audioAttachmentId, includeDiagramAnchors } = readDocumentSchema.parse(input);
       if (audioAttachmentId !== undefined) {
         const file = await readAttachmentFile(ctx.db, ctx.companyId, ctx.userId, audioAttachmentId, {
           voiceNoteOnDocument: documentId,
@@ -69,6 +70,19 @@ export const documentTools: McpToolDefinition[] = [
         attachments: doc.attachments.map(note => note.kind === "AUDIO"
           ? { ...note, download: { tool: "documents.get", arguments: { documentId, audioAttachmentId: note.id } } }
           : note),
+        ...(includeDiagramAnchors ? {
+          diagrams: documentDiagrams(doc.contentMarkdown).map((diagram, index) => {
+            const anchor = (entityType: "node" | "group" | "edge", entityId: string, label: string) => makeDiagramPassage({
+              diagramKey: diagram.key, entityType, entityId, label: label.slice(0, 8000) || entityId,
+            }, doc.version);
+            return {
+              index, key: diagram.key,
+              nodes: diagram.nodes.map(node => ({ ...node, anchor: anchor("node", node.id, node.label) })),
+              groups: diagram.groups.map(group => ({ ...group, anchor: anchor("group", group.id, group.label) })),
+              edges: diagram.edges.map(edge => ({ ...edge, anchor: anchor("edge", edge.id, edge.label ?? `${edge.source} → ${edge.target}`) })),
+            };
+          }),
+        } : {}),
       });
     },
   },

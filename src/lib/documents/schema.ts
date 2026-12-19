@@ -15,6 +15,8 @@ export const getDocumentSchema = z.object({
 export const readDocumentSchema = getDocumentSchema.extend({
   audioAttachmentId: z.coerce.number().int().positive().max(2147483647).optional()
     .describe("ID of a voice note on this document to return as audio."),
+  includeDiagramAnchors: z.boolean().optional()
+    .describe("Include each Mermaid diagram's stable key and node/group/edge IDs and labels for creating entity-anchored notes."),
 });
 
 export const setDocumentArchivedSchema = getDocumentSchema.extend({ archived: z.boolean() });

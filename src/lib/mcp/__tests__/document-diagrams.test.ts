@@ -43,6 +43,17 @@ it("validates and round-trips Mermaid diagram Markdown through the document MCP 
   const response = result.content[0];
   if (response?.type !== "text") throw new Error("Expected document response.");
   expect(JSON.parse(response.text).payload).toMatchObject({ contentMarkdown, version: 2 });
+  const anchorsResult = toToolCallResult(await read.handler(ctx, { documentId: 17, includeDiagramAnchors: true }));
+  const anchorsResponse = anchorsResult.content[0];
+  if (anchorsResponse?.type !== "text") throw new Error("Expected document response.");
+  const catalog = JSON.parse(anchorsResponse.text).payload.diagrams[0];
+  expect(catalog).toMatchObject({ index: 0, key: expect.stringMatching(/^d/), groups: [] });
+  expect(catalog.nodes).toMatchObject([{ id: "A", label: "Start", kind: "start" }, { id: "B", label: "Done", kind: "end" }]);
+  expect(catalog.nodes[0].anchor).toMatchObject({
+    start: 0, quote: "Start", version: 2,
+    diagram: { diagramKey: catalog.key, entityType: "node", entityId: "A", label: "Start" },
+  });
+  expect(catalog.edges[0]).toMatchObject({ id: "e1", source: "A", target: "B", anchor: { diagram: { entityType: "edge", entityId: "e1" } } });
   await expect(write.handler(ctx, input)).rejects.toThrow("Reload before saving");
   expect(update).toHaveBeenCalledOnce();
   const rawMermaid = "Before\n\n```mermaid\nflowchart TD\n  A[Start] --> B[Done]\n```\n\nAfter";

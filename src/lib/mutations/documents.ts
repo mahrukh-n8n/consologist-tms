@@ -147,10 +147,10 @@ export async function gkAddDocumentAttachment(
         const diagram = documentDiagrams(doc.contentMarkdown).find(item => item.key === anchor.diagramKey);
         if (!diagram) throw new Error("Select an entity from the saved diagram.");
         const exists = anchor.entityType === "node"
-          ? diagram.nodeIds.includes(anchor.entityId)
+          ? diagram.nodes.some(node => node.id === anchor.entityId)
           : anchor.entityType === "group"
-            ? diagram.groupIds.includes(anchor.entityId)
-            : diagram.edgeIds.includes(anchor.entityId);
+            ? diagram.groups.some(group => group.id === anchor.entityId)
+            : diagram.edges.some(edge => edge.id === anchor.entityId);
         if (!exists) throw new Error("That diagram entity no longer exists.");
         anchorJson = JSON.stringify(makeDiagramPassage(anchor, doc.version));
       } else {

@@ -130,9 +130,9 @@ function DocumentDrawer({ document, canManage, onClose }: { document: DocumentDa
   const files = attachments.filter(item => item.kind !== "AUDIO" && item.kind !== "TEXT");
   const plain = useMemo(() => documentText(saved.markdown), [saved.markdown]);
   const diagramEntities = useMemo(() => new Set(documentDiagrams(saved.markdown).flatMap(diagram => [
-    ...diagram.nodeIds.map(id => `${diagram.key}:node:${id}`),
-    ...diagram.groupIds.map(id => `${diagram.key}:group:${id}`),
-    ...diagram.edgeIds.map(id => `${diagram.key}:edge:${id}`),
+    ...diagram.nodes.map(node => `${diagram.key}:node:${node.id}`),
+    ...diagram.groups.map(group => `${diagram.key}:group:${group.id}`),
+    ...diagram.edges.map(edge => `${diagram.key}:edge:${edge.id}`),
   ])), [saved.markdown]);
   const diagramAnchorAvailable = (anchor: NonNullable<Passage["diagram"]>) => diagramEntities.has(`${anchor.diagramKey}:${anchor.entityType}:${anchor.entityId}`);
   const diagramNotes = useMemo(() => notes.flatMap(note => note.passage?.diagram ? [{ id: note.id, anchor: note.passage.diagram, note }] : []), [notes]);
