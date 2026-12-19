@@ -291,7 +291,7 @@ function DocumentDrawer({
         diagramFor(range.endContainer) ||
         range.cloneContents().querySelector("[data-document-diagram]")
       ) {
-        setSelection(null);
+        setSelection((current) => current?.diagram ? current : null);
         return;
       }
       const quote = range.toString();
@@ -529,7 +529,7 @@ function DocumentDrawer({
       }
       if (added.kind === "TEXT" || added.kind === "AUDIO") {
         if (added.kind === "TEXT") setText("");
-        clearSelection();
+        if (!passage?.diagram) clearSelection();
         openNotes([added.id]);
       }
       notify.success(
@@ -601,6 +601,13 @@ function DocumentDrawer({
     canAddNote: canManage && !editing,
     pending,
     onSelectEntity: (anchor) => {
+      if (!anchor) {
+        clearSelection();
+        setFocused([]);
+        setActiveIds([]);
+        setShowUnanchored(false);
+        return;
+      }
       setSelection(makeDiagramPassage(anchor, version));
       const matching = diagramNotes.filter(
         (entry) =>

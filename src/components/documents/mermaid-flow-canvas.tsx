@@ -50,7 +50,7 @@ function noteAge(iso: string): string {
 }
 
 function DiagramNotesRail({
-  expanded, onClose,
+  expanded, onClose, visible, onClear,
   notes,
   threadNotes,
   activeNoteIds,
@@ -64,6 +64,8 @@ function DiagramNotesRail({
   onReplyVoice,
 }: {
   expanded:boolean; onClose:()=>void;
+  visible: boolean;
+  onClear: () => void;
   notes: DiagramNoteEntry[];
   threadNotes: Parameters<typeof threadEntries>[0];
   activeNoteIds: number[];
@@ -90,6 +92,24 @@ function DiagramNotesRail({
     () => (roots.size ? threadEntries(threadNotes, [...roots.keys()]) : []),
     [roots, threadNotes],
   );
+  const list = useRef<HTMLDivElement>(null);
+  const activeId = activeNoteIds.length === 1 ? activeNoteIds[0] : undefined;
+  const latestId = threadNotes.at(-1)?.id;
+  const previousLatest = useRef(latestId);
+  useEffect(() => {
+    const added = previousLatest.current !== latestId;
+    previousLatest.current = latestId;
+    const panel = list.current;
+    if (!visible || !panel) return;
+    const target = panel.querySelector<HTMLElement>(
+      `[data-thread-note="${added ? latestId : activeId}"]`,
+    );
+    if (added && !target) return;
+    // Keep the document and diagram viewport still while the rail scrolls.
+    panel.scrollTop = target
+      ? target.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 12
+      : 0;
+  }, [visible, selectedAnchor, activeId, latestId]);
   return (
     <section
       aria-label="Diagram notes"
@@ -98,16 +118,19 @@ function DiagramNotesRail({
       <div className="border-b border-border px-3 py-2">
         <div className="flex items-center justify-between"><p className="font-heading font-bold">Diagram notes ({notes.length})</p>{expanded && <Button type="button" variant="ghost" size="sm" onClick={onClose}>Close notes</Button>}</div>
         {selectedAnchor ? (
-          <p className="truncate text-xs text-muted-foreground">
-            Selected {selectedAnchor.entityType}: {selectedAnchor.label}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-xs text-muted-foreground">
+              Selected {selectedAnchor.entityType}: {selectedAnchor.label}
+            </p>
+            <Button type="button" size="sm" variant="ghost" onClick={onClear}>All notes</Button>
+          </div>
         ) : (
           <p className="text-xs text-muted-foreground">
             Select a diagram item to link a note.
           </p>
         )}
       </div>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+      <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
         {!entries.length && (
           <p className="text-xs text-muted-foreground">
             {selectedAnchor
@@ -123,6 +146,7 @@ function DiagramNotesRail({
           return (
             <article
               key={entry.note.id}
+              data-thread-note={entry.note.id}
               className={`space-y-2 rounded-md border p-2 ${isNew ? "border-pink-300 bg-pink-50/70" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}
               style={
                 entry.depth
@@ -265,7 +289,9 @@ function DiagramNotesRail({
 type CanvasProps = {flow:MermaidFlow;layout?:never;onMove?:never} | {flow?:never;layout:Layout;onMove?:(id:string,offset:Offset)=>void};
 export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
   const [expanded, setExpanded] = useState(false);
-  const [notesOpen, setNotesOpen] = useState<boolean | null>(null);
+  const [inlineOpen, setInlineOpen] = useState(false);
+  const [fullscreenOpen, setFullscreenOpen] = useState(true);
+  const setNotesOpen = expanded ? setFullscreenOpen : setInlineOpen;
   const context = useDiagramNotes();
   const notesContext = onMove ? null : context;
   const source=flow ? flow.source : layout.source;
@@ -285,8 +311,15 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
     notesContext?.selectedAnchor?.diagramKey === diagramKey
       ? notesContext.selectedAnchor
       : null;
-  const notesVisible =
-    notesOpen ?? (diagramNotes.length > 0 || !!selectedAnchor);
+  const notesVisible = expanded ? fullscreenOpen : inlineOpen;
+  const railNotes = useMemo(() => selectedAnchor
+    ? diagramNotes.filter(({ anchor }) =>
+        anchor.entityType === selectedAnchor.entityType &&
+        anchor.entityId === selectedAnchor.entityId)
+    : diagramNotes, [diagramNotes, selectedAnchor]);
+  function clearEntity() {
+    if (selectedAnchor) notesContext?.onSelectEntity(null);
+  }
   const [sourceMode, setSourceMode] = useState(
     () => !!flow && prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
   );
@@ -428,7 +461,10 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
           type="button"
           size="sm"
           variant="outline"
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => {
+            if (!expanded) setFullscreenOpen(true);
+            setExpanded(!expanded);
+          }}
           aria-label={expanded ? "Exit full screen" : "Full screen diagram"}
         >
           {expanded ? <Minimize2 /> : <Maximize2 />}
@@ -444,9 +480,9 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
         aria-label="Mermaid diagram"
       >
         {layout ? (
-          <MermaidPreview flow={layout} items={{nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:notesVisible?selectedAnchor?.entityId:undefined}}/>
+          <MermaidPreview flow={layout} onPaneClick={clearEntity} items={{nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:notesVisible?selectedAnchor?.entityId:undefined}}/>
         ) : sourceMode || !view ? (
-          <MermaidPreview flow={flow} />
+          <MermaidPreview flow={flow} onPaneClick={clearEntity} />
         ) : (
           <ReactFlow<MermaidCanvasNode, Edge>
             proOptions={{ hideAttribution: true }}
@@ -454,6 +490,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
             edges={view.edges}
             nodeTypes={mermaidNodeTypes}
             edgeTypes={mermaidEdgeTypes}
+            onPaneClick={clearEntity}
             onInit={(value) => {
               instance.current = value;
             }}
@@ -511,7 +548,9 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
           }
         >
           <DiagramNotesRail expanded={expanded} onClose={()=>setNotesOpen(false)}
-            notes={diagramNotes}
+            visible={notesVisible}
+            onClear={clearEntity}
+            notes={railNotes}
             threadNotes={notesContext.threadNotes}
             activeNoteIds={activeNoteIds}
             unreadNoteIds={notesContext.unreadNoteIds}

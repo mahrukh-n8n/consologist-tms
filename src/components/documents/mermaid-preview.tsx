@@ -45,8 +45,9 @@ const nodeTypes = {
 };
 
 export default function MermaidPreview({
-  flow,items,
+  flow,items,onPaneClick,
 }: {
+  onPaneClick?: () => void;
   items?:ItemControls;
   flow: Pick<MermaidFlow, "source" | "theme">;
 }) {
@@ -126,6 +127,7 @@ export default function MermaidPreview({
   return (
     <ReactFlow
       key={result.url}
+      onPaneClick={onPaneClick}
       proOptions={{ hideAttribution: true }}
       style={{ background: theme === "dark" ? "#1f2020" : "white" }}
       nodes={[
