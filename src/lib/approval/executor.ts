@@ -62,6 +62,8 @@ import {
   gkSetDocumentArchived,
   gkUpdateDocument,
 } from "@/lib/mutations/documents";
+import { getDocumentSchema } from "@/lib/documents/schema";
+import { markDocumentNotesSeen } from "@/lib/documents/reads";
 import {
   archiveTaskList,
   deleteTaskListWithAudit,
@@ -787,6 +789,11 @@ const HANDLERS: Record<string, Handler> = {
   "task_lists.archive": executeTaskListArchive,
   ProjectDocument: executeDocumentCreate,
   "documents.create": executeDocumentCreate,
+  "documents.mark_notes_read": async (db, payload, submitterId, companyId) => {
+    const { documentId } = getDocumentSchema.parse(payload);
+    const notesSeenAt = await markDocumentNotesSeen(db, companyId, submitterId, documentId);
+    return { entityId: documentId, result: { documentId, notesSeenAt } };
+  },
   "documents.update": executeDocumentUpdate,
   "documents.repair_markup": executeDocumentRepair,
   "documents.set_archived": async (db, payload, submitterId, companyId) => {

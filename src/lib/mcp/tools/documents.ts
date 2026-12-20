@@ -6,6 +6,8 @@ import {
   createDocumentSchema,
   deleteAttachmentSchema,
   deleteDocumentSchema,
+  getDocumentSchema,
+  type Passage,
   readDocumentSchema,
   reanchorNoteSchema,
   listDocumentsSchema,
@@ -19,7 +21,9 @@ import {
   readAttachmentFile,
 } from "@/lib/documents/query";
 import { documentDiagrams, documentText, makeDiagramPassage } from "@/lib/documents/passages";
-import { getDocumentNoteSeenAt, unreadNoteIds } from "@/lib/documents/reads";
+import { getDocumentNoteSeenAt, markDocumentNotesSeen, unreadNoteIds } from "@/lib/documents/reads";
+import { threadEntries, unreadByRoot } from "@/lib/documents/threads";
+import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 import {
   deleteDocumentWithAudit,
   gkAddDocumentAttachment,
@@ -32,6 +36,35 @@ import {
 } from "@/lib/mutations/documents";
 import { assertProjectAccess, canSeeAllProjects } from "@/lib/projects/access";
 import { commitResult, dataResult } from "@/modules/mcp/utils/serialize";
+
+function unreadSummary(notes: DocumentAttachmentMeta[], ids: number[]) {
+  const unread = new Set(ids);
+  const counts = unreadByRoot(notes, ids);
+  const anchors = new Map<string, { passage: Passage; rootIds: number[]; count: number }>();
+  const orderedUnreadNoteIds: number[] = [];
+  for (const { note, depth } of threadEntries(notes, [])) {
+    if (unread.has(note.id)) orderedUnreadNoteIds.push(note.id);
+    if (depth !== 0) continue;
+    const count = counts.get(note.id) ?? 0;
+    counts.set(note.id, count);
+    const { passage } = note;
+    if (!passage) continue;
+    const { diagram, version, start, quote } = passage;
+    const key = JSON.stringify(diagram
+      ? [diagram.diagramKey, diagram.entityType, diagram.entityId]
+      : [version, start, quote]);
+    const group = anchors.get(key) ?? { passage, rootIds: [], count: 0 };
+    group.rootIds.push(note.id);
+    group.count += count;
+    anchors.set(key, group);
+  }
+  return {
+    unreadNoteIds: ids,
+    orderedUnreadNoteIds,
+    unreadByRoot: Object.fromEntries(counts),
+    unreadByAnchor: [...anchors.values()],
+  };
+}
 
 export const documentTools: McpToolDefinition[] = [
   {
@@ -57,7 +90,7 @@ export const documentTools: McpToolDefinition[] = [
   {
     name: "documents.get",
     description:
-      "Read saved Markdown and notes. For documents.reanchor_note use a root attachment's id and stored passage (null for general notes). Replies have replyToId. Set includeDiagramAnchors=true for renderedText, stable diagram keys, node/group/edge anchors, IDs, labels and positions or native offsets for documents.update diagramMoves. Voice notes include a download call; pass audioAttachmentId for MCP audio content.",
+      "Read saved Markdown and notes without marking them read. Use orderedUnreadNoteIds for depth-first traversal, unreadByRoot and unreadByAnchor for counts including replies. For documents.reanchor_note use a root attachment's id and stored passage (null for general notes). Replies have replyToId. Set includeDiagramAnchors=true for renderedText, stable diagram keys, node/group/edge anchors, IDs, labels and positions or native offsets for documents.update diagramMoves. Voice notes include a download call; pass audioAttachmentId for MCP audio content.",
     inputSchema: readDocumentSchema,
     requiredPageKey: "documents",
     accessLevel: "READ",
@@ -108,7 +141,7 @@ export const documentTools: McpToolDefinition[] = [
       return dataResult({
         ...doc,
         notesSeenAt,
-        unreadNoteIds: unreadNoteIds(notes, notesSeenAt, ctx.userId),
+        ...unreadSummary(notes, unreadNoteIds(notes, notesSeenAt, ctx.userId)),
         attachments: doc.attachments.map((note) =>
           note.kind === "AUDIO"
             ? {
@@ -164,6 +197,18 @@ export const documentTools: McpToolDefinition[] = [
             }
           : {}),
       });
+    },
+  },
+  {
+    name: "documents.mark_notes_read",
+    description: "Mark all notes on this document read for the authenticated user at execution time. Returns notesSeenAt.",
+    inputSchema: getDocumentSchema,
+    requiredPageKey: "documents",
+    accessLevel: "WRITE",
+    async handler(ctx, input) {
+      const { documentId } = getDocumentSchema.parse(input);
+      const notesSeenAt = await markDocumentNotesSeen(ctx.db, ctx.companyId, ctx.userId, documentId);
+      return commitResult({ documentId, notesSeenAt });
     },
   },
   {
@@ -298,7 +343,7 @@ export const documentTools: McpToolDefinition[] = [
   },
   {
     name: "documents.delete_attachment",
-    description: "Delete a document attachment.",
+    description: "Delete a note or attachment with an audit snapshot. Reason is optional. Delete replies first.",
     inputSchema: deleteAttachmentSchema,
     requiredPageKey: "documents",
     accessLevel: "WRITE",

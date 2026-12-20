@@ -271,6 +271,12 @@ A list move within a project keeps parent links. A cross-project move carries th
 
 Text and audio notes use DocumentAttachment. A note with no parent or anchor belongs to the whole document, including legacy recordings. A reply links to an existing text or audio note in the same document and inherits its thread’s passage. Individual notes with replies can be removed once their replies have been deleted. Document deletion snapshots the complete thread. A passage records its rendered UTF-16 offset, exact quote, prefix, suffix and saved version. Saving verifies the position server-side. After a revision, a unique best contextual match restores the highlight. A Mermaid entity anchor records the diagram source key, entity type, entity ID, label and saved version; saving verifies the key and entity against the saved diagram. Missing diagram keys, entities or ambiguous text matches retain the original label or quotation in Notes. Notes do not change the document version. DocumentNoteRead is per-user view state: it stores the last time that user chose Mark all read, so notes and replies by other people created after it carry a New badge. Opening or closing the drawer does not change it. It cascades with the document and the user, and it never affects note authorship, threads or the document version.
 
+#### Unified notes panel
+
+DOC-NP (required) · Follow `replyToId` to the root. Count each unread ID once under its root, then combine roots at the same text highlight or diagram object. Keep this separate from the root count. General and unresolved threads still contribute to document totals. A [move](#re-anchor-a-thread) transfers counts without changing read state; deleting a leaf removes only that entry and its contribution.
+
+Explicit **Mark all read** or `documents.mark_notes_read` advances only the caller’s `DocumentNoteRead.lastSeenAt` for this document (`document-note-reads` backup). Viewing, filtering, jumping and `documents.get` never advance it. Later replies from others become unread again. See [parity checks](UTILITY_TRACEABILITY.md#unified-notes-panel).
+
 #### Re-anchor a thread
 
 DOC-RA (required) · General, orphaned or attached root → confirmed saved text or chart target. Both adapters use `gkReanchorDocumentNote`. At execution, including after approval, enforce workspace, document and project write access. Require an existing `TEXT` or `AUDIO` root in that document. Reject replies, files, images and foreign or deleted roots.

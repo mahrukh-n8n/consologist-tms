@@ -74,12 +74,19 @@
 }
 .portfolio-document-prose mark[data-note-count]::before {
   content: attr(data-note-count);
+  background: #733210;
+}
+.portfolio-document-prose mark > span[data-unread-count]::before {
+  content: attr(data-unread-count);
+  background: #b91c1c;
+}
+.portfolio-document-prose mark[data-note-count]::before,
+.portfolio-document-prose mark > span[data-unread-count]::before {
   display: inline-block;
   vertical-align: super;
   margin-inline-end: .2em;
   padding: .12em .38em;
   border-radius: 1em;
-  background: #733210;
   color: white;
   font: 700 .7em/1.1 var(--font-body), sans-serif;
   user-select: none;

@@ -192,6 +192,7 @@ export type NoteRange = { id: number; start: number; end: number };
 export function highlightPassages(
   ranges: NoteRange[],
   activeIds: number[] = [],
+  unreadByRoot: ReadonlyMap<number, number> = new Map(),
 ) {
   return (tree: Root) => {
     if (!ranges.length) return;
@@ -226,8 +227,22 @@ export function highlightPassages(
         if (active.size) {
           marked = true;
           const ids = [...active].join(" ");
-          const label = active.size === 1 ? "1 note" : `${active.size} notes`;
+          const count = active.size === 1 ? "1 note" : `${active.size} notes`;
           const first = previousIds !== ids;
+          let unread = 0;
+          for (const id of active) unread += unreadByRoot.get(id) ?? 0;
+          const label = unread ? `${count}, ${unread} unread` : count;
+          // CSS supplies the digits so text selection offsets stay unchanged.
+          const children: Element["children"] = [];
+          if (first && unread) {
+            children.push({
+              type: "element",
+              tagName: "span",
+              properties: { dataUnreadCount: unread, ariaHidden: "true" },
+              children: [],
+            });
+          }
+          children.push(part);
           const highlighted = [...active].some((id) => activeSet.has(id));
           pieces.push({
             type: "element",
@@ -244,7 +259,7 @@ export function highlightPassages(
               ...(first && active.size > 1 && { dataNoteCount: active.size }),
               ...(highlighted && { dataNoteActive: "true" }),
             },
-            children: [part],
+            children,
           });
           previousIds = ids;
         } else {

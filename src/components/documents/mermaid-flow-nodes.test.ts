@@ -1,6 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { sourceToMermaidFlow } from "@/lib/documents/mermaid-flow";
-import { mermaidEdgePlans, mermaidFlowToReactFlow } from "./mermaid-flow-nodes";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Position } from "@xyflow/react";
+import { surfaceEdges } from "./mermaid-flow-surface";
+import { DiagramNotesProvider, useDiagramNotes, type DiagramNotesContextValue } from "./diagram-notes-context";
+import { MermaidNoteBadges, mermaidEdgePlans, mermaidFlowToReactFlow } from "./mermaid-flow-nodes";
+
+it("counts unread roots and nested replies separately and keeps totals after Mark all read", () => {
+  function ObjectBadges() {
+    const { notes } = useDiagramNotes()!;
+    return createElement(MermaidNoteBadges, { noteCount: notes.length, unreadCount: notes[0]?.unreadCount });
+  }
+  function render(unreadNoteIds: number[]) {
+    const value = {
+      notes: [{ id: 1 }], unreadNoteIds,
+      threadNotes: [{ id: 1, replyToId: null }, { id: 2, replyToId: 1 },
+        { id: 3, replyToId: 2 }, { id: 4, replyToId: null }],
+    } as DiagramNotesContextValue;
+    const props = { value, children: createElement(ObjectBadges) };
+    return renderToStaticMarkup(createElement(DiagramNotesProvider, props));
+  }
+  expect(render([1, 2, 3, 4])).toContain('aria-label="3 unread notes"');
+  expect(render([3])).toContain('aria-label="1 unread note"');
+  expect(render([])).not.toContain("unread");
+  expect(render([])).toContain('aria-label="1 note"');
+});
+
+it("shows both counts on an unselected native route without changing its path", () => {
+  const data = { path: "M0 0L100 0", midpoint: { x: 50, y: 0 }, noteCount: 2, unreadCount: 3 };
+  const route = createElement(surfaceEdges.nativeRoute, {
+    id: "ab", source: "a", target: "b", data,
+    sourceX: 0, sourceY: 0, targetX: 100, targetY: 0,
+    sourcePosition: Position.Right, targetPosition: Position.Left,
+  });
+  const html = renderToStaticMarkup(createElement("svg", null, route));
+  expect(html).toContain('d="M0 0L100 0"');
+  expect(html).toContain('</g><foreignObject');
+  expect(html).toContain('aria-label="2 notes"');
+  expect(html).toContain('aria-label="3 unread notes"');
+});
 
 describe("mermaidFlowToReactFlow", () => {
   it.each([['RL','left','right'],['BT','top','bottom'],['LR','right','left'],['TD','bottom','top']])(

@@ -131,6 +131,14 @@ In Tasks → List, selecting rows opens the destination picker. It lists active 
 
 Opening a document shows the full-width reader with optional Outline, Notes and Attachments panels. Select text to create an anchored note, or click its highlight to open associated notes. Clicking a Mermaid node, group or edge links the note composer to that entity; entity note badges, Show on chart and full-screen note rails highlight and display the same threads, including nested replies, New badges, reply controls and a Hide notes/Show notes toggle. Edit opens the Markdown editor. Save returns to the reader.
 
+#### Unified notes panel
+
+DOC-NP (required) · Use the same compact panel in `document-drawer.tsx` and `mermaid-flow-canvas.tsx`, inline and full screen in both reader and editor. Keep the toolbar pinned while threads scroll.
+
+- **First unread**, **Previous unread** and **Next unread** focus the exact unread entry in thread order, including nested replies. Reveal its root’s passage or chart object when available. Navigation never marks anything read. **Mark all read** explicitly covers the entire document, including hidden threads, for this caller only.
+- Keep passage focus, **Show unanchored** and **Show all notes** in the drawer. On a diagram, select a node, group or edge to filter; **All notes** restores that diagram. Keep the [existing visibility rules](#mermaid-diagrams). Show a separate unread count beside the existing count on highlights and objects, even when only replies are new.
+- Readers can inspect and play notes. Writers can start a text or voice thread on a saved object, reply with text or voice at any depth, [re-anchor a root](#re-anchor-a-thread) or confirm deletion of an individual note without entering a reason. Delete replies first. See [write and read contracts](API_TO_GUI_MAP.md#unified-notes-panel).
+
 #### Re-anchor a thread
 
 DOC-RA (required) · `/documents` → open the saved document → **Notes** panel or full-screen chart rail. A writer chooses **Re-anchor** on a text or audio root, not a reply. Use Notes for general notes and threads whose old target no longer resolves. Readers without write access can follow threads but cannot move them.

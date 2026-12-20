@@ -47,7 +47,6 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import {
   documentDiagrams,
   documentText,
@@ -60,7 +59,7 @@ import type { Passage } from "@/lib/documents/schema";
 import { DiagramNotesProvider, type DiagramNotesContextValue } from "./diagram-notes-context";
 import { createDiagramDrafts } from "./diagram-drafts";
 import { DocumentOutline, useDocumentOutline } from "./outline";
-import { VoiceNoteRecorder } from "./voice-note-recorder";
+import { NotesPanel, useNoteDrafts, type ChartScope, type NoteDrafts } from "./notes-panel";
 
 const MarkdownEditor = dynamic(() => import("./editor"), {
   ssr: false,
@@ -82,16 +81,6 @@ export type DocumentData = {
   notesSeenAt: string | null;
   unreadNoteIds: number[];
 };
-
-function timeAgo(iso: string): string {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return days < 7 ? `${days}d ago` : new Date(iso).toLocaleDateString();
-}
 
 export function DocumentButton({
   id,
@@ -205,9 +194,7 @@ function DocumentDrawer({
   const [moveError, setMoveError] = useState("");
   const selection = moving ? destination : draftSelection;
   const setSelection = moving ? setDestination : setDraftSelection;
-  const [text, setText] = useState("");
-  const [replyTo, setReplyTo] = useState<number | null>(null);
-  const [replyText, setReplyText] = useState("");
+  const documentDrafts = useNoteDrafts();
   const [removal, setRemoval] = useState<{ id: number; name: string } | null>(
     null,
   );
@@ -353,21 +340,6 @@ function DocumentDrawer({
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
     if (closeOnMobile && window.matchMedia("(max-width: 767px)").matches)
       setPanel(null);
-  }
-
-  function jumpToFirstUnread() {
-    const entry = threadEntries(notes, []).find((item) =>
-      unread.has(item.note.id),
-    );
-    if (!entry) return;
-    setFocused([]);
-    setShowUnanchored(false);
-    selectNote(entry.note, true);
-    window.setTimeout(() => {
-      window.document
-        .querySelector(`[data-note-id="${entry.note.id}"]`)
-        ?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }, 50);
   }
 
   async function markAllNotesRead() {
@@ -529,7 +501,9 @@ function DocumentDrawer({
     passage: Passage | null,
     voice = false,
     replyToId?: number,
+    draft: NoteDrafts = documentDrafts,
   ) {
+    const { setReplyTo, setReplyText, setText } = draft;
     const data = new FormData();
     data.set("documentId", String(document.id));
     if (typeof item === "string") data.set("text", item);
@@ -576,7 +550,8 @@ function DocumentDrawer({
       if (added.kind === "TEXT" || added.kind === "AUDIO") {
         if (added.kind === "TEXT") setText("");
         if (!passage?.diagram) clearSelection();
-        openNotes([added.id]);
+        if (draft === documentDrafts) openNotes([added.id]);
+        else setActiveIds([added.id]);
       }
       notify.success(
         added.kind === "TEXT" || added.kind === "AUDIO"
@@ -588,12 +563,13 @@ function DocumentDrawer({
     });
   }
 
+  const deletingNote = !!removal && notesById.has(removal.id);
   function removeAttachment() {
-    if (!removal || !reason.trim()) return;
+    if (!removal || pending || (!deletingNote && !reason.trim())) return;
     const { id: attachmentId, name: fileName } = removal;
     const data = new FormData();
     data.set("attachmentId", String(attachmentId));
-    data.set("reason", reason);
+    if (!deletingNote) data.set("reason", reason);
     startTransition(async () => {
       const result = await deleteAttachmentAction({ success: false }, data);
       if (!result.success) {
@@ -617,7 +593,7 @@ function DocumentDrawer({
       setRemoval(null);
       setReason("");
       notify.success(
-        fileName === "Note" ? "Note deleted" : "Attachment deleted",
+        deletingNote ? "Note deleted" : "Attachment deleted",
         fileName,
         `doc-attach-${document.id}`,
       );
@@ -707,18 +683,54 @@ function DocumentDrawer({
     setPanel(panel === next ? null : next);
   }
 
+  const allEntries = useMemo(() => threadEntries(notes, []), [notes]);
+  function renderNotes(chart?: ChartScope) {
+    const draft = chart?.drafts ?? documentDrafts;
+    const target = !chart || selection?.diagram?.diagramKey === chart.diagramKey ? selection : null;
+    const entries = chart && !moving
+      ? (chart.rootIds.length ? threadEntries(notes, chart.rootIds) : [])
+      : displayedNotes;
+    return (
+      <NotesPanel
+        chart={chart} drafts={draft} entries={entries} allEntries={allEntries}
+        notesById={notesById} rootNoteId={rootNoteId} activeIds={activeIds}
+        unread={unread} markingRead={markingRead} markAllNotesRead={markAllNotesRead}
+        selection={target} clearSelection={() => {
+          clearSelection();
+          setActiveIds([]);
+          setFocused([]);
+          setShowUnanchored(false);
+        }}
+        pending={pending} canManage={canManage} moving={moving} editing={editing}
+        reanchorControls={reanchorControls} diagramAnchorAvailable={diagramAnchorAvailable}
+        hasRange={id => ranges.some(r => r.id === id)} selectNote={selectNote}
+        highlight={id => setActiveIds([id])} beginReanchor={beginReanchor}
+        remove={note => {
+          if (!canManage || pending || note.id === moving?.id) return;
+          setRemoval({ id: note.id, name: "Note" });
+          setReason("");
+        }}
+        unanchoredRoots={unanchoredRoots} showUnanchored={showUnanchored}
+        filter={value => {
+          setShowUnanchored(value);
+          setFocused([]);
+          setActiveIds([]);
+        }}
+        addItem={(item, passage, voice, parent) => addItem(item, passage, voice, parent, draft)}
+        latestId={notes.at(-1)?.id}
+      />
+    );
+  }
+
   const diagramContext: DiagramNotesContextValue = {
+    renderNotes,
     chartDrafts: canManage && !editing && !repairing ? drafts : undefined,
     notes: diagramNotes,
     threadNotes: notes,
     activeNoteIds: activeIds,
     unreadNoteIds: [...unread],
     selectedAnchor: selection?.diagram ?? null,
-    canAddNote: canManage,
-    onReanchor: canManage ? beginReanchor : undefined,
     reanchorControls,
-    canAnchor: diagramAnchorAvailable,
-    pending,
     onSelectEntity: (anchor, revealNotes = true) => {
       if (moving) {
         if (!pending) setDestination(anchor ? makeDiagramPassage(anchor, version) : null);
@@ -743,14 +755,6 @@ function DocumentDrawer({
       setShowUnanchored(false);
       if (canManage && !editing && revealNotes && !notesDismissed.current) setPanel("Notes");
     },
-    onViewNote: (noteId) => {
-      const note = notesById.get(noteId);
-      if (note) selectNote(note, false);
-    },
-    onAddNote: (text, anchor) =>
-      addItem(text, makeDiagramPassage(anchor, version)),
-    onReply: (parentId, text) => addItem(text, null, false, parentId),
-    onReplyVoice: (parentId, file) => addItem(file, null, true, parentId),
   };
 
   return (
@@ -948,6 +952,7 @@ function DocumentDrawer({
                 <X />
               </Button>
             </div>
+            {panel === "Notes" ? renderNotes() : (
             <div className="space-y-4 overflow-y-auto p-3">
               {panel === "Outline" && (
                 <DocumentOutline
@@ -960,352 +965,6 @@ function DocumentDrawer({
                       setPanel(null);
                   }}
                 />
-              )}
-              {panel === "Notes" && (
-                <>
-                  {canManage && (
-                    <div hidden={!!moving} className="space-y-2">
-                      {selection && !editing ? (
-                        <div className="space-y-1">
-                          <p className="text-xs font-semibold">
-                            {selection.diagram
-                              ? `Selected diagram ${selection.diagram.entityType}`
-                              : "Selected passage"}
-                          </p>
-                          <blockquote className="max-h-20 overflow-auto border-l-2 border-primary pl-2 text-sm">
-                            {selection.diagram?.label ?? selection.quote}
-                          </blockquote>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={clearSelection}
-                          >
-                            Use whole document
-                          </Button>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          Note on the whole document. Select a passage or a
-                          diagram entity in the reader to link your note.
-                        </p>
-                      )}
-                      {selection && selection.quote.length > 8000 && (
-                        <p className="text-sm">
-                          Select up to 8,000 characters, or use the whole
-                          document.
-                        </p>
-                      )}
-                      <Textarea
-                        aria-label="Text note"
-                        placeholder="Write a note…"
-                        maxLength={4000}
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                      />
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          disabled={
-                            pending ||
-                            !text.trim() ||
-                            (selection?.quote.length ?? 0) > 8000
-                          }
-                          onClick={() => addItem(text, selection)}
-                        >
-                          Add text note
-                        </Button>
-                        <VoiceNoteRecorder
-                          onRecorded={(file) => addItem(file, selection, true)}
-                          disabled={
-                            pending || (selection?.quote.length ?? 0) > 8000
-                          }
-                        />
-                      </div>
-                    </div>
-                  )}
-                  {unread.size > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-pink-300 bg-pink-50 p-2 text-sm">
-                      <span className="font-bold text-pink-900">
-                        {unread.size} new {unread.size === 1 ? "note" : "notes"}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={jumpToFirstUnread}
-                        >
-                          Jump to first new
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={markingRead}
-                          onClick={markAllNotesRead}
-                        >
-                          {markingRead ? "Marking…" : "Mark all read"}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant={showUnanchored ? "default" : "outline"}
-                      aria-pressed={showUnanchored}
-                      disabled={!showUnanchored && unanchoredRoots.size === 0}
-                      title="Notes whose thread has no selected passage. Replies inherit their thread's passage."
-                      onClick={() => {
-                        setShowUnanchored((value) => !value);
-                        setFocused([]);
-                        setActiveIds([]);
-                      }}
-                    >
-                      {showUnanchored ? "Unanchored only" : "Show unanchored"} (
-                      {unanchoredRoots.size})
-                    </Button>
-                    {(showUnanchored || focused.length > 0) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setFocused([]);
-                          setActiveIds([]);
-                          setShowUnanchored(false);
-                        }}
-                      >
-                        Show all notes
-                      </Button>
-                    )}
-                  </div>
-                  {!displayedNotes.length && (
-                    <p className="text-sm text-muted-foreground">
-                      {showUnanchored
-                        ? "No unanchored notes. Every thread here is linked to a passage."
-                        : "No notes here yet."}
-                    </p>
-                  )}
-                  {displayedNotes.map(({ note, depth, parentAuthor }) => {
-                    const rootId = rootNoteId(note.id);
-                    const root = notesById.get(rootId);
-                    const isNew = unread.has(note.id);
-                    const isActive = activeIds.includes(rootId);
-                    const anchorDiagram = note.passage?.diagram;
-                    const rootDiagram = root?.passage?.diagram;
-                    return (
-                      <article
-                        key={note.id}
-                        data-note-id={note.id}
-                        onClick={(event) => {
-                          if (
-                            (event.target as HTMLElement).closest(
-                              "button, a, audio, input, textarea",
-                            )
-                          )
-                            return;
-                          if (window.getSelection()?.toString()) return;
-                          selectNote(note, false);
-                        }}
-                        style={
-                          depth
-                            ? {
-                                marginInlineStart: `${Math.min(depth, 3) * 0.75}rem`,
-                              }
-                            : undefined
-                        }
-                        className={`space-y-2 rounded-lg border p-3 text-sm ${isNew ? "border-pink-300 bg-pink-50/60" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            {depth > 0 && (
-                              <p className="text-xs text-muted-foreground">
-                                Reply to {parentAuthor}
-                              </p>
-                            )}
-                            <strong>
-                              {note.kind === "AUDIO"
-                                ? "Voice note"
-                                : "Text note"}
-                            </strong>
-                            {isNew ? (
-                              <span className="chip chip-pink ml-1.5 !text-[10px]">
-                                New
-                              </span>
-                            ) : null}
-                            <p className="break-words text-xs text-muted-foreground">
-                              By {note.authorName} · {timeAgo(note.createdAt)}
-                            </p>
-                          </div>
-                          {canManage && (
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              disabled={pending || moving?.id === note.id}
-                              aria-label={`Delete note ${note.id}`}
-                              onClick={() => {
-                                setRemoval({ id: note.id, name: "Note" });
-                                setReason("");
-                              }}
-                            >
-                              <Trash2 />
-                            </Button>
-                          )}
-                        </div>
-                        {anchorDiagram ? (
-                          <>
-                            <blockquote className="max-h-24 overflow-auto border-l-2 border-primary pl-2">
-                              {anchorDiagram.label}
-                            </blockquote>
-                            <p className="text-xs text-muted-foreground">
-                              {anchorDiagram.entityType} in diagram
-                            </p>
-                            {diagramAnchorAvailable(anchorDiagram) ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={editing}
-                                onClick={() => selectNote(note, true)}
-                              >
-                                Show on chart
-                              </Button>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">
-                                Original diagram entity could not be located.
-                              </p>
-                            )}
-                          </>
-                        ) : note.passage ? (
-                          <>
-                            <blockquote className="max-h-24 overflow-auto border-l-2 border-primary pl-2">
-                              {note.passage.quote}
-                            </blockquote>
-                            {ranges.some((r) => r.id === note.id) ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={editing}
-                                onClick={() => selectNote(note, true)}
-                              >
-                                Show passage
-                              </Button>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">
-                                Original passage could not be located.
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          !depth && (
-                            <p className="text-xs text-muted-foreground">
-                              Whole document
-                            </p>
-                          )
-                        )}
-                        {!note.passage && depth > 0 && root?.passage ? (
-                          rootDiagram ? (
-                            diagramAnchorAvailable(rootDiagram) ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={editing}
-                                onClick={() => selectNote(note, true)}
-                              >
-                                Show parent chart entity
-                              </Button>
-                            ) : (
-                              <p className="text-xs text-muted-foreground">
-                                Original diagram entity could not be located.
-                              </p>
-                            )
-                          ) : ranges.some((r) => r.id === rootId) ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={editing}
-                              onClick={() => selectNote(note, true)}
-                            >
-                              Show parent passage
-                            </Button>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">
-                              Original passage could not be located.
-                            </p>
-                          )
-                        ) : null}
-                        {note.kind === "AUDIO" ? (
-                          <audio
-                            controls
-                            preload="none"
-                            className="w-full"
-                            src={`/api/documents/attachments/${note.id}`}
-                          />
-                        ) : (
-                          <p className="whitespace-pre-wrap break-words">
-                            {note.noteText}
-                          </p>
-                        )}
-                        {canManage && !moving && note.replyToId == null && (
-                          <Button type="button" size="sm" variant="ghost" disabled={pending}
-                            onClick={() => beginReanchor(note)}>Re-anchor</Button>
-                        )}
-                        {canManage &&
-                          (replyTo === note.id ? (
-                            <div className="space-y-2">
-                              <Textarea
-                                aria-label={`Reply to ${note.authorName}`}
-                                placeholder="Write a reply…"
-                                maxLength={4000}
-                                autoFocus
-                                value={replyText}
-                                disabled={pending}
-                                onChange={(event) =>
-                                  setReplyText(event.target.value)
-                                }
-                              />
-                              <div className="flex flex-wrap gap-2">
-                                <Button
-                                  size="sm"
-                                  disabled={pending || !replyText.trim()}
-                                  onClick={() =>
-                                    addItem(replyText, null, false, note.id)
-                                  }
-                                >
-                                  Send reply
-                                </Button>
-                                <VoiceNoteRecorder
-                                  disabled={pending}
-                                  onRecorded={(file) =>
-                                    addItem(file, null, true, note.id)
-                                  }
-                                />
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={pending}
-                                  onClick={() => {
-                                    setReplyTo(null);
-                                    setReplyText("");
-                                  }}
-                                >
-                                  Cancel
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={pending}
-                              onClick={() => {
-                                setReplyTo(note.id);
-                                setReplyText("");
-                              }}
-                            >
-                              Reply
-                            </Button>
-                          ))}
-                      </article>
-                    );
-                  })}
-                </>
               )}
               {panel === "Attachments" && (
                 <>
@@ -1359,7 +1018,7 @@ function DocumentDrawer({
                   ))}
                 </>
               )}
-            </div>
+            </div>)}
           </aside>
         )}
       </div>
@@ -1369,17 +1028,17 @@ function DocumentDrawer({
           if (!open && !pending) setRemoval(null);
         }}
       >
-        <DialogContent>
+        <DialogContent data-note-removal="true" className="z-[120]">
           <DialogTitle>Delete {removal?.name}?</DialogTitle>
           <DialogDescription>
-            Enter a reason to permanently remove this item.
+            {deletingNote ? `Permanently delete this note by ${notesById.get(removal.id)?.authorName}? This cannot be undone.` : "Enter a reason to permanently remove this item."}
           </DialogDescription>
-          <Input
+          {!deletingNote && <Input
             aria-label="Deletion reason"
             value={reason}
             maxLength={500}
             onChange={(e) => setReason(e.target.value)}
-          />
+          />}
           <DialogFooter>
             <Button
               variant="outline"
@@ -1390,7 +1049,7 @@ function DocumentDrawer({
             </Button>
             <Button
               variant="destructive"
-              disabled={pending || !reason.trim()}
+              disabled={pending || (!deletingNote && !reason.trim())}
               onClick={removeAttachment}
             >
               Delete

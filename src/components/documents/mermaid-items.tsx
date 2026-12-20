@@ -4,6 +4,7 @@ import {useRef,useState,useMemo} from "react";
 import {useReactFlow} from "@xyflow/react";
 import {MAX_OFFSET,type LayoutNode,type Offset} from "@/lib/documents/mermaid-layout";
 import type {DiagramNoteEntry} from "./diagram-notes-context";
+import {MermaidNoteBadges} from "./mermaid-flow-nodes";
 
 export type ItemControls={
  nodes:LayoutNode[];
@@ -103,7 +104,7 @@ export function MermaidItems({url,width,height,controls}:{url:string;width:numbe
      onLostPointerCapture={()=>{drag.current=null;setMoving(null);}}
      onKeyDown={e=>{if(!onMove||!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key))return;e.stopPropagation();e.preventDefault();const step=e.shiftKey?10:1;onMove(node.id,{x:bound(pos.x+(e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0)),y:bound(pos.y+(e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0))});}}>
       {!target&&node.label}
-      {linked.length>0&&<span className="diagram-node-note-badge">{linked.length}</span>}
+      <MermaidNoteBadges noteCount={linked.length} unreadCount={linked.reduce((sum,n)=>sum+(n.unreadCount??0),0)} />
      </button>;
   })}
  </div>;

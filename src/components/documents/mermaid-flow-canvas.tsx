@@ -16,19 +16,16 @@ import { Button } from "@/components/ui/button";
 import type { Layout, Offset } from "@/lib/documents/mermaid-layout";
 import MermaidPreview, { PreviewImage } from "./mermaid-preview";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
-import { Textarea } from "@/components/ui/textarea";
+import { useNoteDrafts } from "./notes-panel";
 import { cn } from "@/lib/utils";
 import {
   mermaidDiagramKey,
   type MermaidFlow,
 } from "@/lib/documents/mermaid-flow";
 import type { DiagramAnchor } from "@/lib/documents/schema";
-import { threadEntries, threadRootIds } from "@/lib/documents/threads";
 import {
   useDiagramNotes,
-  type DiagramNotesContextValue,
 } from "./diagram-notes-context";
-import { VoiceNoteRecorder } from "./voice-note-recorder";
 import {
 
   mermaidFlowToReactFlow,
@@ -40,264 +37,14 @@ function anchorKey(anchor: DiagramAnchor) {
   return `${anchor.entityType}:${anchor.entityId}`;
 }
 
-function noteAge(iso: string): string {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (!Number.isFinite(minutes) || minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return days < 7 ? `${days}d ago` : new Date(iso).toLocaleDateString();
-}
-
-// Fullscreen portals remount the rail. Keep drafts on the chart instead.
-function useRailDrafts() {
-  const [text, setText] = useState("");
-  const [replyTo, setReplyTo] = useState<number | null>(null);
-  const [replyText, setReplyText] = useState("");
-  return { text, setText, replyTo, setReplyTo, replyText, setReplyText };
-}
-
-function DiagramNotesRail({
-  drafts, onReanchor, reanchorControls,
-  expanded, onClose, visible, onClear, saved,
-  notes,
-  threadNotes,
-  activeNoteIds,
-  unreadNoteIds,
-  selectedAnchor,
-  canAddNote,
-  pending,
-  onViewNote,
-  onAddNote,
-  onReply,
-  onReplyVoice,
-}: DiagramNotesContextValue & {
-  drafts: ReturnType<typeof useRailDrafts>;
-  expanded:boolean; onClose:()=>void;
-  visible: boolean;
-  saved: boolean;
-  onClear: () => void;
-}) {
-  const { text, setText, replyTo, setReplyTo, replyText, setReplyText } = drafts;
-  const unread = new Set(unreadNoteIds);
-  const roots = useMemo(
-    () => new Map(notes.map((note) => [note.id, note.anchor])),
-    [notes],
-  );
-  const rootIds = useMemo(() => threadRootIds(threadNotes), [threadNotes]);
-  const entries = useMemo(
-    // Empty focus means all document threads, not an empty diagram.
-    () => (roots.size ? threadEntries(threadNotes, [...roots.keys()]) : []),
-    [roots, threadNotes],
-  );
-  const list = useRef<HTMLDivElement>(null);
-  const activeId = activeNoteIds.length === 1 ? activeNoteIds[0] : undefined;
-  const latestId = threadNotes.at(-1)?.id;
-  const previousLatest = useRef(latestId);
-  useEffect(() => {
-    const added = previousLatest.current !== latestId;
-    previousLatest.current = latestId;
-    const panel = list.current;
-    if (!visible || !panel) return;
-    const target = panel.querySelector<HTMLElement>(
-      `[data-thread-note="${added ? latestId : activeId}"]`,
-    );
-    if (added && !target) return;
-    // Keep the document and diagram viewport still while the rail scrolls.
-    panel.scrollTop = target
-      ? target.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 12
-      : 0;
-  }, [visible, selectedAnchor, activeId, latestId]);
-  return (
-    <section
-      aria-label="Diagram notes"
-      className={cn("flex w-full flex-col overflow-hidden border border-border bg-background text-sm shadow-xl",expanded?"h-full":"max-h-[min(22rem,45dvh)] rounded-lg")}
-    >
-      <div className="border-b border-border px-3 py-2">
-        <div className="flex items-center justify-between"><p className="font-heading font-bold">Diagram notes ({notes.length})</p>{expanded && <Button type="button" variant="ghost" size="sm" onClick={onClose}>Close notes</Button>}</div>
-        {reanchorControls && (expanded || selectedAnchor) ? reanchorControls : (selectedAnchor ? (
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-xs text-muted-foreground">
-              Selected {selectedAnchor.entityType}: {selectedAnchor.label}
-            </p>
-            <Button type="button" size="sm" variant="ghost" onClick={onClear}>All notes</Button>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            Select a diagram item to link a note.
-          </p>
-        ))}
-      </div>
-      <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
-        {!entries.length && (
-          <p className="text-xs text-muted-foreground">
-            {selectedAnchor
-              ? "No notes on this entity yet."
-              : "No diagram notes yet."}
-          </p>
-        )}
-        {entries.map((entry) => {
-          const rootId = rootIds.get(entry.note.id) ?? entry.note.id;
-          const rootAnchor = roots.get(rootId);
-          const isNew = unread.has(entry.note.id);
-          const isActive = activeNoteIds.includes(rootId);
-          return (
-            <article
-              key={entry.note.id}
-              data-thread-note={entry.note.id}
-              className={`space-y-2 rounded-md border p-2 ${isNew ? "border-pink-300 bg-pink-50/70" : "border-border"} ${isActive ? "ring-2 ring-pink-300" : ""}`}
-              style={
-                entry.depth
-                  ? {
-                      marginInlineStart: `${Math.min(entry.depth, 3) * 0.6}rem`,
-                    }
-                  : undefined
-              }
-            >
-              {entry.depth > 0 && (
-                <p className="text-[11px] text-muted-foreground">
-                  Reply to {entry.parentAuthor}
-                </p>
-              )}
-              <button
-                type="button"
-                className="block w-full text-left"
-                onClick={() => onViewNote(entry.note.id)}
-              >
-                <span className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold">
-                    {entry.note.kind === "AUDIO" ? "Voice note" : "Text note"}
-                  </span>
-                  {isNew ? (
-                    <span className="chip chip-pink !text-[10px]">New</span>
-                  ) : null}
-                </span>
-                {rootAnchor && entry.depth === 0 ? (
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {rootAnchor.label} · {rootAnchor.entityType}
-                  </span>
-                ) : null}
-                <span className="block text-[11px] text-muted-foreground">
-                  {entry.note.authorName} · {noteAge(entry.note.createdAt)}
-                </span>
-              </button>
-              {entry.note.kind === "AUDIO" ? (
-                <audio
-                  controls
-                  preload="none"
-                  className="w-full"
-                  src={`/api/documents/attachments/${entry.note.id}`}
-                />
-              ) : (
-                <p className="whitespace-pre-wrap break-words text-xs">
-                  {entry.note.noteText}
-                </p>
-              )}
-              {canAddNote && onReanchor && !reanchorControls && entry.note.replyToId == null && (
-                <Button type="button" size="sm" variant="ghost" disabled={pending}
-                  onClick={() => onReanchor(entry.note)}>Re-anchor</Button>
-              )}
-              {canAddNote &&
-                (replyTo === entry.note.id ? (
-                  <div className="space-y-2">
-                    <Textarea
-                      aria-label={`Reply to ${entry.note.authorName}`}
-                      placeholder="Write a reply…"
-                      maxLength={4000}
-                      autoFocus
-                      value={replyText}
-                      disabled={pending}
-                      onChange={(event) => setReplyText(event.target.value)}
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={pending || !replyText.trim()}
-                        onClick={() => {
-                          onReply(entry.note.id, replyText);
-                          setReplyTo(null);
-                          setReplyText("");
-                        }}
-                      >
-                        Send reply
-                      </Button>
-                      <VoiceNoteRecorder
-                        disabled={pending}
-                        onRecorded={(file) => {
-                          onReplyVoice(entry.note.id, file);
-                          setReplyTo(null);
-                          setReplyText("");
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        onClick={() => {
-                          setReplyTo(null);
-                          setReplyText("");
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => {
-                      setReplyTo(entry.note.id);
-                      setReplyText("");
-                    }}
-                  >
-                    Reply
-                  </Button>
-                ))}
-            </article>
-          );
-        })}
-      </div>
-      {!reanchorControls && selectedAnchor && canAddNote && !saved && <p className="p-3 text-xs">Save this diagram before adding a note to this item.</p>}
-      {!reanchorControls && selectedAnchor && canAddNote && saved && (
-        <div className="space-y-2 border-t border-border p-3">
-          <Textarea
-            aria-label={`Note on ${selectedAnchor.label}`}
-            placeholder="Write a note…"
-            maxLength={4000}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-          <Button
-            type="button"
-            size="sm"
-            disabled={pending || !text.trim()}
-            onClick={() => {
-              onAddNote(text, selectedAnchor);
-              setText("");
-            }}
-          >
-            Add note
-          </Button>
-        </div>
-      )}
-    </section>
-  );
-}
-
 type CanvasProps = {flow:MermaidFlow;layout?:never;onMove?:never} | {flow?:never;layout:Layout;onMove?:(id:string,offset:Offset)=>void};
-export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow, editorView?:ReturnType<typeof mermaidFlowToReactFlow>) {
+export function useChartNotes(source:string, expanded:boolean, exit: () => void, flow?:MermaidFlow, editorView?:ReturnType<typeof mermaidFlowToReactFlow>) {
   // Undefined means initially hidden; false means explicitly dismissed.
   const [inlineOpen, setInlineOpen] = useState<boolean>();
   const [fullscreenOpen, setFullscreenOpen] = useState(true);
   const setNotesOpen = expanded ? setFullscreenOpen : setInlineOpen;
   const notesContext = useDiagramNotes();
-  const drafts = useRailDrafts();
+  const drafts = useNoteDrafts();
   const diagramKey = useMemo(
     () => flow?.diagramKey ?? mermaidDiagramKey(source),
     [flow?.diagramKey, source],
@@ -334,11 +81,13 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
     const base = editorView ?? mermaidFlowToReactFlow(flow);
     if (!notesVisible || (!diagramNotes.length && !selectedAnchor)) return base;
     const counts = new Map<string, number>();
+    const unread = new Map<string, number>();
     const active = new Set(activeNoteIds);
     const activeEntities = new Set<string>();
     for (const entry of diagramNotes) {
       const key = anchorKey(entry.anchor);
       counts.set(key, (counts.get(key) ?? 0) + 1);
+      unread.set(key, (unread.get(key) ?? 0) + (entry.unreadCount ?? 0));
       if (active.has(entry.id)) activeEntities.add(key);
     }
     const isSelected = (type: DiagramAnchor["entityType"], id: string) =>
@@ -354,7 +103,7 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
         if (!noteCount && !noteActive && !noteSelected) return node;
         return {
           ...node,
-          data: { ...node.data, noteCount, noteActive, noteSelected },
+          data: { ...node.data, noteCount, unreadCount: unread.get(key), noteActive, noteSelected },
         } as MermaidCanvasNode;
       }),
       edges: base.edges.map((edge) => {
@@ -365,6 +114,7 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
         if (!noteCount && !noteActive && !noteSelected) return edge;
         return {
           ...edge,
+          data: { ...edge.data, noteCount, unreadCount: unread.get(key) },
           className: [
             edge.className,
             noteCount ? "diagram-edge-has-notes" : "",
@@ -389,11 +139,17 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
       <MessageSquare />{notesVisible ? "Hide notes" : "Show notes"}
     </Button>
   );
-  const rail = notesContext && (
-    <div hidden={!notesVisible} className={expanded ? "absolute inset-y-0 right-0 z-40 w-[min(20rem,100vw)]" : undefined}>
-      <DiagramNotesRail {...notesContext} drafts={drafts} expanded={expanded} onClose={()=>setNotesOpen(false)}
-        visible={notesVisible} onClear={clearEntity} notes={notesContext.reanchorControls ? diagramNotes : railNotes} selectedAnchor={selectedAnchor}
-        saved={!selectedAnchor || (notesContext.canAnchor?.(selectedAnchor) ?? true)} />
+  const rail = notesContext && notesVisible && (
+    <div className={expanded ? "absolute inset-y-0 right-0 z-40 w-[min(20rem,100vw)]" : undefined}>
+      <section aria-label="Diagram notes" className={cn(
+        "flex w-full flex-col overflow-hidden border border-border bg-background text-sm shadow-xl",
+        expanded ? "h-full" : "h-[min(28rem,65dvh)] rounded-lg",
+      )}>
+        {notesContext.renderNotes({
+          diagramKey, expanded, drafts, exit, close: () => setNotesOpen(false),
+          rootIds: (notesContext.reanchorControls ? diagramNotes : railNotes).map(note => note.id),
+        })}
+      </section>
     </div>
   );
   return {rail,toggle,view,railExpanded,setFullscreenOpen,notesContext,diagramKey,diagramNotes,activeNoteIds,selectedAnchor,notesVisible,clearEntity,selectEntity};
@@ -413,7 +169,7 @@ export default function MermaidFlowCanvas(props: CanvasProps) {
 function DiagramReader({ flow, layout, onMove }: CanvasProps) {
   const [expanded, setExpanded] = useState(false);
   const source=flow ? flow.source : layout.source;
-  const {rail,toggle,view,railExpanded,setFullscreenOpen,notesContext,diagramKey,diagramNotes,activeNoteIds,selectedAnchor,notesVisible,clearEntity,selectEntity}=useChartNotes(source,expanded,flow);
+  const {rail,toggle,view,railExpanded,setFullscreenOpen,notesContext,diagramKey,diagramNotes,activeNoteIds,selectedAnchor,notesVisible,clearEntity,selectEntity}=useChartNotes(source,expanded,()=>setExpanded(false),flow);
   const surface = useFlowSurface(flow, view?.nodes ?? [], view?.edges ?? []);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
@@ -431,7 +187,7 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.querySelector("[data-note-removal]")) return;
       event.preventDefault();
       event.stopPropagation();
       setExpanded(false);

@@ -360,7 +360,7 @@ export default function MermaidFlowEditor({
   const labelRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   if (flow.state !== state) setFlow(mermaidFlowToReactFlow(state, flow));
-  const notes = useChartNotes(state.source, expanded, state, flow);
+  const notes = useChartNotes(state.source, expanded, () => setExpanded(false), state, flow);
   function onChange(next: MermaidFlow) {
     // Keep the original anchor even when source edits discard the previous layout.
     saveFlow({ ...next, diagramKey: notes.diagramKey });
@@ -379,7 +379,7 @@ export default function MermaidFlowEditor({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.querySelector("[data-note-removal]")) return;
       event.preventDefault();
       event.stopPropagation();
       setExpanded(false);

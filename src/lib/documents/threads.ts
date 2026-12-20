@@ -22,6 +22,20 @@ export function threadRootIds<T extends ThreadNode>(
   return roots;
 }
 
+export function unreadByRoot(
+  notes: ThreadNode[],
+  unreadIds: number[],
+): Map<number, number> {
+  const counts = new Map<number, number>();
+  if (!unreadIds.length) return counts;
+  const roots = threadRootIds(notes);
+  for (const id of new Set(unreadIds)) {
+    const root = roots.get(id);
+    if (root != null) counts.set(root, (counts.get(root) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** Root notes whose thread has no selected passage; replies inherit their root. */
 export function unanchoredThreadRootIds<
   T extends ThreadNode & { passage: unknown },

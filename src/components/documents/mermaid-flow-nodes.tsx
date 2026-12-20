@@ -23,9 +23,25 @@ import {
 
 export type MermaidNoteData = {
   noteCount?: number;
+  unreadCount?: number;
   noteActive?: boolean;
   noteSelected?: boolean;
 };
+export function MermaidNoteBadges({ noteCount, unreadCount = 0, group }: MermaidNoteData & { group?: boolean }) {
+  if (!noteCount) return null;
+  return (
+    <span className={group ? "diagram-group-note-badge" : "diagram-node-note-badge"}>
+      <span aria-label={`${noteCount} ${noteCount === 1 ? "note" : "notes"}`}>{noteCount}</span>
+      {unreadCount > 0 && (
+        <span className="absolute left-full ml-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-700 px-1 text-white"
+          aria-label={`${unreadCount} unread ${unreadCount === 1 ? "note" : "notes"}`}>
+          {unreadCount}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export type MermaidFlowNode = Node<
   MermaidFlow["nodes"][number]["data"] & MermaidNoteData
 >;
@@ -124,14 +140,7 @@ export function MermaidNode({ data }: NodeProps<MermaidFlowNode>) {
           <Lock />
         </span>
       ) : null}
-      {data.noteCount ? (
-        <span
-          className="diagram-node-note-badge"
-          aria-label={`${data.noteCount} ${data.noteCount === 1 ? "note" : "notes"}`}
-        >
-          {data.noteCount}
-        </span>
-      ) : null}
+      <MermaidNoteBadges noteCount={data.noteCount} unreadCount={data.unreadCount} />
       <Handle
         id="bottom"
         type="source"
@@ -198,14 +207,7 @@ export function MermaidGroupNode({ data }: NodeProps<MermaidGroupNode>) {
           </Fragment>
         ))}
       </div>
-      {data.noteCount ? (
-        <span
-          className="diagram-group-note-badge"
-          aria-label={`${data.noteCount} ${data.noteCount === 1 ? "note" : "notes"}`}
-        >
-          {data.noteCount}
-        </span>
-      ) : null}
+      <MermaidNoteBadges group noteCount={data.noteCount} unreadCount={data.unreadCount} />
     </div>
   );
 }

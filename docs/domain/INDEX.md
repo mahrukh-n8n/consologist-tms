@@ -115,6 +115,10 @@ See [task moves](ENTITY_LIFECYCLES.md#task-moves) for project transfers, hierarc
 
 See [document notes](ENTITY_LIFECYCLES.md#document-notes) for quote matching, recordings and persistence.
 
+#### Unified notes panel
+
+DOC-NP (required): [purpose](../../DOMAIN_FLOW.md#document-notes) → [views](PAGE_CONNECTIONS.md#unified-notes-panel) → [GUI and MCP](API_TO_GUI_MAP.md#unified-notes-panel) → [state](ENTITY_LIFECYCLES.md#unified-notes-panel) → [checks](UTILITY_TRACEABILITY.md#unified-notes-panel) · [verification gap](OPEN_GAPS.md#unified-notes-panel) · [user guide](../htmldocs/documents.html#unified-notes-panel).
+
 #### Re-anchor a thread
 
 DOC-RA (required): [purpose](../../DOMAIN_FLOW.md#document-notes) → [reader controls](PAGE_CONNECTIONS.md#re-anchor-a-thread) → [GUI/MCP contract](API_TO_GUI_MAP.md#re-anchor-a-thread) → [root update](ENTITY_LIFECYCLES.md#re-anchor-a-thread) → [acceptance cases](UTILITY_TRACEABILITY.md#re-anchor-a-thread) · [verification gap](OPEN_GAPS.md#re-anchor-a-thread).

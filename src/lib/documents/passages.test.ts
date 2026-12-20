@@ -111,7 +111,21 @@ it("marks only the selected note's passage as active", () => {
   );
 });
 
-it("shows the active note count once across formatting and only on the overlapping segment", () => {
+it("shows unread replies even when a single passage has no ordinary count", () => {
+  const tree: Root = { type: "root", children: [{ type: "text", value: "Pay" }] };
+  highlightPassages([{ id: 4, start: 0, end: 3 }], [], new Map([[4, 2]]))(tree);
+  const mark = tree.children[0];
+  expect(mark).toMatchObject({
+    tagName: "mark",
+    children: [
+      { properties: { dataUnreadCount: 2, ariaHidden: "true" }, children: [] },
+      { type: "text", value: "Pay" },
+    ],
+  });
+  expect(mark).not.toHaveProperty("properties.dataNoteCount");
+});
+
+it("shows ordinary and summed unread counts once across formatted overlap", () => {
   const tree: Root = {
     type: "root",
     children: [
@@ -129,7 +143,7 @@ it("shows the active note count once across formatting and only on the overlappi
     { id: 4, start: 0, end: 14 },
     { id: 9, start: 7, end: 13 },
     { id: 12, start: 7, end: 13 },
-  ])(tree);
+  ], [], new Map([[9, 2], [12, 3]]))(tree);
   const marks = tree.children
     .flatMap((node) =>
       node.type === "element" && node.tagName === "strong"
@@ -148,4 +162,12 @@ it("shows the active note count once across formatting and only on the overlappi
     ["4 9 12", undefined],
     ["4", undefined],
   ]);
+  const badges = marks.map((mark) => mark.children.filter((child) => child.type === "element"));
+  expect(badges).toMatchObject([[], [{
+    tagName: "span", properties: { dataUnreadCount: 5 }, children: [],
+  }], [], []]);
+  expect(marks[1]?.properties.ariaDescription).toContain("5 unread");
+  expect(marks.flatMap((mark) => mark.children).map((child) =>
+    child.type === "text" ? child.value : "",
+  ).join("")).toBe("Pay on Friday.");
 });

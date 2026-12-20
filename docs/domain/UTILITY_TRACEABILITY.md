@@ -239,6 +239,19 @@ GUI playback and MCP documents.get use readAttachmentFile. An MCP audio request 
 
 My Account → Profile changes the signed-in user’s full name across workspaces. Notes and comments resolve the current name from the original author ID. The form, MCP write tool and approval executor share `updateOwnName`; it trims and validates the name and requires membership in the calling workspace.
 
+#### Unified notes panel
+
+DOC-NP · Required checks, not runtime evidence. [Views](PAGE_CONNECTIONS.md#unified-notes-panel) ↔ [GUI and MCP](API_TO_GUI_MAP.md#unified-notes-panel) ↔ [stored marker and thread ancestry](ENTITY_LIFECYCLES.md#unified-notes-panel). Trace each badge back to distinct unread IDs, their roots and the caller’s marker.
+
+| Action | Condition | Expected outcome | Status | Check |
+| --- | --- | --- | --- | --- |
+| DOC-NP Navigate | Two read roots share a target; one has two unread nested replies | Root count stays two; unread counts by root are two and zero, target two | MAPPED | Compare `documents.get` order with pinned first/previous/next on a highlight and chart object; no marker change. |
+| DOC-NP Compose | Reader/editor × inline/full screen | Text and voice roots and replies retain author, parent and saved target | MAPPED | Play audio after reload, filter and reset, then re-anchor and check both badges. |
+| DOC-NP Mark | Filter hides another unread thread | Explicit GUI or `documents.mark_notes_read` clears both for caller only | MAPPED | Read back via the other adapter and a second user; add a later reply. |
+| DOC-NP Delete | Cancel, parent with replies, then confirmed leaf | Only leaf removed; default audit, no reason prompt | MAPPED | Check audit and counts after reload; file and document prompts unchanged. |
+| DOC-NP Double execution | Repeated mark or delete | One caller marker, no duplicate deletion audit | MAPPED | Repeat without intervening changes; compare persisted state. |
+| DOC-NP Data changed since load | Reply arrives before parent deletion or access revoked before approval | Reject stale or unauthorized write | MAPPED | Refresh and verify thread survives; pending, denied or disabled MCP writes have no effect. |
+
 #### Re-anchor a thread
 
 DOC-RA · Required outcomes, not runtime evidence. [Reader](PAGE_CONNECTIONS.md#re-anchor-a-thread) and [MCP](API_TO_GUI_MAP.md#re-anchor-a-thread) → [root-only update](ENTITY_LIFECYCLES.md#re-anchor-a-thread) → readers find the original discussion at the corrected location. Trace a highlight or rail entry back through the root ID and stored passage to the saved text or chart entity. Compare with `documents.get` before and after reload.

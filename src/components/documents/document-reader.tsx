@@ -9,6 +9,7 @@ import {
   type DiagramNotesContextValue,
 } from "./diagram-notes-context";
 import { highlightPassages, type NoteRange } from "@/lib/documents/passages";
+import { unreadByRoot } from "@/lib/documents/threads";
 import "./document-style.css";
 
 export function DocumentReader({
@@ -26,17 +27,22 @@ export function DocumentReader({
   onHighlight: (ids: number[]) => void;
   diagramNotes?: DiagramNotesContextValue | null;
 }) {
+  const { threadNotes, unreadNoteIds } = diagramNotes ?? {};
+  const unread = useMemo(
+    () => unreadByRoot(threadNotes ?? [], unreadNoteIds ?? []),
+    [threadNotes, unreadNoteIds],
+  );
   const content = useMemo(
     () => (
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={diagramMarkdownComponents}
-        rehypePlugins={[[highlightPassages, ranges, activeIds]]}
+        rehypePlugins={[[highlightPassages, ranges, activeIds, unread]]}
       >
         {markdown}
       </ReactMarkdown>
     ),
-    [markdown, ranges, activeIds],
+    [markdown, ranges, activeIds, unread],
   );
   return (
     <DiagramNotesProvider value={diagramNotes ?? null}>

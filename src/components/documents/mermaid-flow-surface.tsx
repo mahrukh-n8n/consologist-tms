@@ -6,10 +6,10 @@ import { nativeFlowSource, type MermaidFlow } from "@/lib/documents/mermaid-flow
 import { applyOffsets, routeIds, svgNodeId } from "./mermaid-svg-offsets";
 import { inertFrame } from "./mermaid-items";
 import { useMermaidImage } from "./mermaid-preview";
-import type { MermaidCanvasNode } from "./mermaid-flow-nodes";
+import { MermaidNoteBadges, type MermaidCanvasNode, type MermaidNoteData } from "./mermaid-flow-nodes";
 
 type Box = { x: number; y: number; width: number; height: number };
-type Route = { path: string; transform: string };
+type Route = { path: string; transform: string; midpoint: { x: number; y: number } };
 
 
 // Measure the exact SVG used for display. Subgraphs can establish their own
@@ -51,7 +51,8 @@ function measure(doc: Document, picture: {url:string; width:number; height:numbe
       matrix.e += left;
       matrix.f += top;
       // Chromium returns SVGMatrix here; its toString() is not an SVG transform.
-      paths.set(el.dataset.id, {path,transform:DOMMatrix.fromMatrix(matrix).toString()});
+      const midpoint = el.getPointAtLength(el.getTotalLength() / 2);
+      paths.set(el.dataset.id, {path,midpoint,transform:DOMMatrix.fromMatrix(matrix).toString()});
     }
   }
   return {picture, offsets, url, left, top, width, height, boxes, paths};
@@ -60,10 +61,15 @@ function measure(doc: Document, picture: {url:string; width:number; height:numbe
 // The image already contains the arrowheads and labels. Only paint the
 // matching interactive path when selected, instead of redrawing a second line.
 function RouteHit({data,selected}: EdgeProps) {
-  const {path,transform} = data as Route;
+  const {path,transform,midpoint,noteCount,unreadCount} = data as Route & MermaidNoteData;
   const active = selected || data?.active === true;
-  return <g transform={transform} opacity={active ? 1 : 0}>
-    <BaseEdge path={path} interactionWidth={16} style={{fill:'none',stroke:'#db2777',strokeWidth:3}} />
+  return <g transform={transform}>
+    <g opacity={active ? 1 : 0}>
+      <BaseEdge path={path} interactionWidth={16} style={{fill:'none',stroke:'#db2777',strokeWidth:3}} />
+    </g>
+    {noteCount ? <foreignObject x={midpoint.x} y={midpoint.y - 26} width={100} height={24} className="pointer-events-none overflow-visible">
+      <MermaidNoteBadges noteCount={noteCount} unreadCount={unreadCount} />
+    </foreignObject> : null}
   </g>;
 }
 export const surfaceEdges = {nativeRoute: RouteHit};
@@ -95,7 +101,7 @@ export function useFlowSurface(state: MermaidFlow | undefined, nodes: MermaidCan
     const ids = routeIds(edges);
     const routes = edges.map((edge,i)=>{
       const route = current.paths.get(ids[i]!) ?? current.paths.get(edge.id);
-      return {...edge,type:'nativeRoute',data:route && {...route,active:edge.className?.includes('diagram-edge-note-')}};
+      return {...edge,type:'nativeRoute',data:route && {...edge.data,...route,active:edge.className?.includes('diagram-edge-note-')}};
     });
     const positioned = matched.map(node=>{
       const {x,y,width,height} = current.boxes.get(node.id)!;

@@ -321,6 +321,8 @@ On Tasks, select one or more tasks and a destination project/list. Writers in bo
 
 ### Document notes
 
+**DOC-NP — Unified notes panel (required design).** Readers can catch up on individual replies without losing their place in a passage or diagram. The drawer, Mermaid views and MCP share one caller’s unread state. Only an explicit action marks the whole document read. See [controls, contracts and checks](docs/domain/INDEX.md#unified-notes-panel).
+
 **DOC-RA — Re-anchor a thread (required design).** A writer can move an existing discussion to the right passage or chart item without reposting it. This also restores navigation for orphaned notes and gives general notes a specific location. See the [reader flow, write contract and checks](docs/domain/INDEX.md#re-anchor-a-thread).
 
 Opening a document starts a full-width reader. Users can open Outline, Notes or Attachments on demand. Writers can attach a text or voice note to the document or a passage of its saved version, and reply to any note in its thread. A numbered highlight opens all threads covering the overlapping text. MCP readers can request the original audio for either kind of voice note through documents.get.
