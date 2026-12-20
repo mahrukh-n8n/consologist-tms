@@ -54,6 +54,7 @@ import {
   Minimize2,
   Minus,
   Play,
+  Plus,
   RectangleEllipsis,
   RectangleHorizontal,
   SendToBack,
@@ -65,6 +66,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { insertFlowNode, reconnectFlow, type Insertion } from "@/lib/documents/mermaid-topology";
+import { ConnectionTools } from "./mermaid-connection-tools";
 import { useChartNotes } from "./mermaid-flow-canvas";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { PreviewImage } from "./mermaid-preview";
@@ -441,6 +444,33 @@ export default function MermaidFlowEditor({
   const lineCount = sourceValue.split("\n").length;
   const theme = state.theme ?? "default";
   const direction = mermaidDirection(state.source);
+  const route = singleEdgeData && surface.edges.find(edge => edge.id === singleEdgeData.id)?.data;
+  const editableLink = singleEdgeData && [singleEdgeData.source, singleEdgeData.target].every(
+    id => state.nodes.some(node => node.id === id && !node.data.locked),
+  );
+  const pendingNode = useRef<string | null>(null);
+  useEffect(() => {
+    const id = pendingNode.current;
+    if (!id || !state.nodes.some(node => node.id === id)) return;
+    pendingNode.current = null;
+    setFlow(current => ({
+      ...current,
+      nodes: current.nodes.map(node => ({ ...node, selected: node.id === id })),
+      edges: current.edges.map(edge => ({ ...edge, selected: false })),
+    }));
+    requestAnimationFrame(() => labelRef.current?.select());
+  }, [state]);
+
+  function addNode(at?: Insertion) {
+    const result = insertFlowNode(state, at);
+    if (!result) {
+      notify.error("Cannot add node", `Check locks and diagram limits (${MAX_DIAGRAM_NODES} nodes, ${MAX_DIAGRAM_EDGES} connections).`);
+      return;
+    }
+    notes.clearEntity();
+    pendingNode.current = result.id;
+    onChange(result.next);
+  }
 
   function changeNodes(changes: NodeChangeset<MermaidCanvasNode>) {
     setFlow((current) => ({
@@ -988,6 +1018,19 @@ export default function MermaidFlowEditor({
           role="group"
           aria-label="Selection actions"
         >
+          <Button type="button" size="sm" onClick={() => addNode()}>
+            <Plus /> Add Node
+          </Button>
+          {singleNode && !singleNode.data.locked && (
+            <Button type="button" size="sm" variant="outline" onClick={() => addNode({ after: singleNode.id })}>
+              <Plus /> Add connected node
+            </Button>
+          )}
+          {editableLink && singleEdgeData && (
+            <Button type="button" size="sm" variant="outline" onClick={() => addNode({ between: singleEdgeData.id })}>
+              <Plus /> Insert between
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
@@ -1522,6 +1565,7 @@ export default function MermaidFlowEditor({
               onNodesChange={changeNodes}
               onEdgesChange={changeEdges}
               onConnect={connect}
+              edgesReconnectable={false}
               onNodeDoubleClick={(_, node) => {
                 setFlow((current) => ({
                   ...current,
@@ -1550,6 +1594,15 @@ export default function MermaidFlowEditor({
               maxZoom={4}
             >
               {surface.background ?? <Background />}
+              {route && editableLink && singleEdgeData && (
+                <ConnectionTools key={singleEdgeData.id} path={route.path} transform={route.transform}
+                  reverse={singleEdgeData.arrow === 'start'}
+                  insert={() => addNode({ between: singleEdgeData.id })}
+                  move={(end, to) => {
+                    const next = reconnectFlow(state, singleEdgeData.id, end, to);
+                    if (next) onChange(next);
+                  }} />
+              )}
               <Controls showInteractive={false} />
             </ReactFlow>
           )}

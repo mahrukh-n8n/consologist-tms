@@ -133,6 +133,7 @@
 .document-diagram .native-flow .diagram-group { background: transparent !important; border: none; }
 .document-diagram .native-flow .react-flow__node.dragging .diagram-node { outline: 2px dashed var(--primary); }
 .document-diagram .native-flow .react-flow__viewport-portal { z-index: -5; }
+.mermaid-flow-editor .native-flow .react-flow__edgelabel-renderer { z-index: 2000; }
 .document-diagram .native-flow .diagram-group-node { pointer-events: none; }
 .document-diagram .native-flow .diagram-group-label { visibility: visible; opacity: 0; pointer-events: auto; }
 .document-diagram .react-flow__node.selected { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 10px; }

@@ -144,6 +144,7 @@ DOC-RA (required) · `/documents` → open the saved document → **Notes** pane
 **Required:** Documents → Open and Documents → Edit show the same native Mermaid drawing. Writers can edit directly in either place. Nonwriters have read-only access: pan, zoom, fit, open full screen and inspect notes.
 
 - **Reader:** Changes stay in a local draft. Save submits the [versioned document change](ENTITY_LIFECYCLES.md#mermaid-diagrams); Cancel discards it and restores the saved chart.
+- **Flowcharts:** Add Node creates a standalone step. Select an unlocked node → Add connected node to branch from it. Select a connection → click its + to insert a step, or drag either endpoint circle onto another unlocked node. Dropping on empty space cancels. The original connection keeps its notes and label on the first segment.
 - **Document edit:** Use Insert Mermaid to search for a template or edit an existing diagram. Save with the rest of the document. Code starts collapsed for every family. Expand it for source, line numbers, Auto-update, Docs and Snippets.
 - **Either view:** Drag or use arrow keys to offset an item on the native chart. Reset returns it to Mermaid’s position. Node and connection labels update the chart only when the field loses focus and the text has changed. Label, shape and color changes retain pan and zoom. Keep the last drawing visible until the new drawing and its targets are ready. Fit diagram recenters it.
 

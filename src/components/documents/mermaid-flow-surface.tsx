@@ -50,7 +50,8 @@ function measure(doc: Document, picture: {url:string; width:number; height:numbe
     if (matrix && path && el.dataset.id) {
       matrix.e += left;
       matrix.f += top;
-      paths.set(el.dataset.id, {path,transform:matrix.toString()});
+      // Chromium returns SVGMatrix here; its toString() is not an SVG transform.
+      paths.set(el.dataset.id, {path,transform:DOMMatrix.fromMatrix(matrix).toString()});
     }
   }
   return {picture, offsets, url, left, top, width, height, boxes, paths};
