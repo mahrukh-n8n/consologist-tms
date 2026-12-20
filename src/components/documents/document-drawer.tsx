@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import {
   useEffect,
+  useSyncExternalStore,
   useMemo,
   useRef,
   useState,
@@ -57,6 +58,7 @@ import {
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 import type { Passage } from "@/lib/documents/schema";
 import { DiagramNotesProvider, type DiagramNotesContextValue } from "./diagram-notes-context";
+import { createDiagramDrafts } from "./diagram-drafts";
 import { DocumentOutline, useDocumentOutline } from "./outline";
 import { VoiceNoteRecorder } from "./voice-note-recorder";
 
@@ -190,6 +192,9 @@ function DocumentDrawer({
     "Outline" | "Notes" | "Attachments" | null
   >(null);
   const [editing, setEditing] = useState(false);
+  const [drafts] = useState(createDiagramDrafts);
+  const chartsDirty = useSyncExternalStore(drafts.subscribe, drafts.dirty, drafts.dirty);
+  const [savingCharts, setSavingCharts] = useState(false);
   const [saved, setSaved] = useState({
     title: document.title,
     markdown: document.contentMarkdown,
@@ -215,6 +220,7 @@ function DocumentDrawer({
   );
   const [markingRead, setMarkingRead] = useState(false);
   const reader = useRef<HTMLDivElement>(null);
+  const notesDismissed = useRef(false);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [pending, startTransition] = useTransition();
   const editorHost = useRef<HTMLDivElement>(null);
@@ -406,18 +412,50 @@ function DocumentDrawer({
         setPanel(null);
         setActiveIds([]);
         setShowUnanchored(false);
-      } else onClose();
+      } else if (!chartsDirty) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, panel]);
+  }, [onClose, panel, chartsDirty]);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canManage) return;
-    const data = new FormData(event.currentTarget);
+    if (!editing || drafts.dirty()) return;
+    persist(new FormData(event.currentTarget), markdown);
+  }
+
+  function saveCharts() {
+    if (!canManage || editing || pending || savingCharts || repairing || !drafts.dirty() ||
+        title !== saved.title || markdown !== saved.markdown) return;
+    try {
+      const next = drafts.apply(saved.markdown);
+      const diagrams = documentDiagrams(next);
+      for (const {anchor} of diagramNotes) {
+        if (!diagramAnchorAvailable(anchor)) continue;
+        const matches = diagrams.filter(chart => chart.key === anchor.diagramKey &&
+          chart[`${anchor.entityType}s`].some(item => item.id === anchor.entityId));
+        if (matches.length !== 1)
+          throw new Error("This would break a diagram note. Re-anchor the note first.");
+      }
+      const data = new FormData();
+      data.set("documentId", String(document.id));
+      data.set("version", String(version));
+      data.set("title", saved.title);
+      data.set("contentMarkdown", next);
+      setSavingCharts(true);
+      persist(data, next);
+    } catch (error) {
+      notify.error("Diagrams not saved", error instanceof Error ? error.message : "Check the diagram.", `doc-save-${document.id}`);
+    }
+  }
+
+  function persist(data: FormData, next: string) {
+    if (!canManage || pending) return;
     startTransition(async () => {
-      const result = await updateDocumentAction({ success: false }, data);
+      const result = await updateDocumentAction({ success: false }, data).catch(() => ({
+        success: false as const, error: "Could not save. Try again.",
+      }));
+      setSavingCharts(false);
       if (!result.success) {
         notify.error(
           "Document not saved",
@@ -426,8 +464,10 @@ function DocumentDrawer({
         );
         return;
       }
-      if (result.version) setVersion(result.version);
-      setSaved({ title, markdown });
+      setVersion(result.version ?? version + 1);
+      setSaved({ title, markdown: next });
+      setMarkdown(next);
+      drafts.clear();
       setMarkupIssues(false);
       setEditing(false);
       notify.success(
@@ -440,7 +480,7 @@ function DocumentDrawer({
   }
 
   function repairMarkup() {
-    if (!canManage || repairing) return;
+    if (!canManage || repairing || drafts.dirty()) return;
     setRepairing(true);
     const data = new FormData();
     data.set("documentId", String(document.id));
@@ -660,6 +700,7 @@ function DocumentDrawer({
     );
   }, [notes, focused, showUnanchored, unanchoredRoots, rootIds, moving]);
   function togglePanel(next: "Outline" | "Notes" | "Attachments") {
+    if (next === "Notes" || panel === "Notes") notesDismissed.current = panel === "Notes";
     setFocused([]);
     setActiveIds([]);
     setShowUnanchored(false);
@@ -667,6 +708,7 @@ function DocumentDrawer({
   }
 
   const diagramContext: DiagramNotesContextValue = {
+    chartDrafts: canManage && !editing && !repairing ? drafts : undefined,
     notes: diagramNotes,
     threadNotes: notes,
     activeNoteIds: activeIds,
@@ -677,7 +719,7 @@ function DocumentDrawer({
     reanchorControls,
     canAnchor: diagramAnchorAvailable,
     pending,
-    onSelectEntity: (anchor) => {
+    onSelectEntity: (anchor, revealNotes = true) => {
       if (moving) {
         if (!pending) setDestination(anchor ? makeDiagramPassage(anchor, version) : null);
         return;
@@ -699,7 +741,7 @@ function DocumentDrawer({
       setFocused(matching.map((entry) => entry.id));
       setActiveIds(matching.map((entry) => entry.id));
       setShowUnanchored(false);
-      if (canManage && !editing) setPanel("Notes");
+      if (canManage && !editing && revealNotes && !notesDismissed.current) setPanel("Notes");
     },
     onViewNote: (noteId) => {
       const note = notesById.get(noteId);
@@ -732,7 +774,7 @@ function DocumentDrawer({
             {saved.title}
           </h2>
         )}
-        {canManage && !editing && !moving && (
+        {canManage && !editing && !moving && !chartsDirty && (
           <Button
             size="sm"
             variant="outline"
@@ -783,6 +825,7 @@ function DocumentDrawer({
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
+          disabled={chartsDirty}
           aria-label="Close document"
         >
           <X />
@@ -805,7 +848,7 @@ function DocumentDrawer({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={repairing || pending}
+                  disabled={repairing || pending || chartsDirty}
                   onClick={repairMarkup}
                 >
                   {repairing ? "Repairing…" : "Repair markup"}
@@ -817,7 +860,7 @@ function DocumentDrawer({
               ) : null}
             </div>
           ) : null}
-          <div ref={editorHost} className="min-h-0 flex-1 overflow-auto">
+          <div ref={editorHost} inert={savingCharts} className="min-h-0 flex-1 overflow-auto">
             {editing ? (
               <DiagramNotesProvider value={diagramContext}>
               <MarkdownEditor
@@ -838,6 +881,15 @@ function DocumentDrawer({
               />
             )}
           </div>
+          {chartsDirty && !editing && (
+            <footer className="flex flex-wrap items-center gap-2 border-t border-border p-3">
+              <span className="mr-auto text-xs text-muted-foreground">Unsaved diagram changes · v{version}</span>
+              <Button variant="outline" size="sm" disabled={savingCharts} onClick={drafts.clear}>Cancel</Button>
+              {canManage && <Button size="sm" disabled={pending || savingCharts || !!moving} onClick={saveCharts}>
+                <Save />{savingCharts ? "Saving…" : "Save diagrams"}
+              </Button>}
+            </footer>
+          )}
           {editing && (
             <footer className="flex flex-wrap items-center gap-2 border-t border-border p-3">
               <form id={`save-document-${document.id}`} onSubmit={save}>
@@ -887,6 +939,7 @@ function DocumentDrawer({
                 variant="ghost"
                 aria-label={`Close ${panel}`}
                 onClick={() => {
+                  if (panel === "Notes") notesDismissed.current = true;
                   setPanel(null);
                   setActiveIds([]);
                   setShowUnanchored(false);

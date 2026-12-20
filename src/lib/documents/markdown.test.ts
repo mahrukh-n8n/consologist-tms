@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { documentDiagrams } from "./passages";
 import { mermaidDiagramKey, mermaidRenderSource, parseMermaidFlowDocument } from "./mermaid-flow";
 import {
   applyDiagramChanges,
@@ -8,6 +9,18 @@ import {
 } from "./markdown";
 
 describe("document markdown markup checks", () => {
+  it("accumulates explicit moves and reads back absolute coordinates", () => {
+    const source = "flowchart TD\nA --> B";
+    const target = { index: 0, diagramKey: mermaidDiagramKey(source), id: "A" };
+    const raw = "```mermaid\n" + source + "\n```";
+    const { x, y } = documentDiagrams(raw)[0]!.nodes[0]!.position!;
+    const first = applyDiagramChanges(raw, [{ ...target, x: x + 10, y }]);
+    const next = applyDiagramChanges(first, [{ ...target, x: x - 5, y: y + 2 }]);
+    const chart = documentDiagrams(next)[0]!;
+    expect(chart.key).toBe(target.diagramKey);
+    expect(chart.nodes[0]).toMatchObject({ position: { x: x - 5, y: y + 2 }, offset: { x: -5, y: 2 } });
+    expect(chart.nodes[1]!.offset).toBeUndefined();
+  });
   it.each([100, 1499])("keeps native routing after adding to %i independent nodes", count => {
     const source = "flowchart TD\n" + Array.from({length: count}, (_, i) => `N${i}[Task ${i}]`).join("\n");
     const diagramKey = mermaidDiagramKey(source);

@@ -3,6 +3,8 @@
 import { createContext, useContext } from "react";
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
 import type { DiagramAnchor } from "@/lib/documents/schema";
+import type { MermaidFlow } from "@/lib/documents/mermaid-flow";
+import type { createDiagramDrafts } from "./diagram-drafts";
 
 export type DiagramNoteEntry = {
   id: number;
@@ -11,6 +13,8 @@ export type DiagramNoteEntry = {
 };
 
 export type DiagramNotesContextValue = {
+  chartDrafts?: ReturnType<typeof createDiagramDrafts>;
+  onEditFlow?: (previous: MermaidFlow, next: MermaidFlow) => void;
   notes: DiagramNoteEntry[];
   threadNotes: DocumentAttachmentMeta[];
   activeNoteIds: number[];
@@ -21,7 +25,7 @@ export type DiagramNotesContextValue = {
   reanchorControls?: React.ReactNode;
   canAnchor?: (anchor: DiagramAnchor) => boolean;
   pending: boolean;
-  onSelectEntity: (anchor: DiagramAnchor | null) => void;
+  onSelectEntity: (anchor: DiagramAnchor | null, revealNotes?: boolean) => void;
   onViewNote: (noteId: number) => void;
   onAddNote: (text: string, anchor: DiagramAnchor) => void;
   onReply: (parentId: number, text: string) => void;

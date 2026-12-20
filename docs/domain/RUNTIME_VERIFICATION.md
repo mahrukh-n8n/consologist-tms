@@ -266,6 +266,8 @@ A disposable PostgreSQL fixture exercised MCP creation by two authors, project a
 
 ### Mermaid diagrams (2026-12-18)
 
+Historical checks only. The [single native drawing and reader drafts](OPEN_GAPS.md#mermaid-diagrams) still require verification.
+
 - Chromium checks against the dev server with Postgres: Insert Mermaid created a raw `mermaid` block, converted its flowchart into 4 nodes/4 edges, source edits re-converted and saved as `tms-mermaid`; screenshot-style source with YAML frontmatter, `@{ shape: rect }`, `style` hex colors and `classDef/class` produced 5 nodes/4 edges with inline fill/border/text colors; line numbers, Auto-update draft/Update diagram, Theme Dark, Direction Left to right, Snippets, shape/text/color/lock/duplicate/delete/full-screen and PNG export were exercised and persisted.
 - Document/MCP unit tests cover Mermaid parsing, style colors, direction/layout helpers, Markdown validation, passage exclusion and `documents.update`/`documents.get` round-trip plus rejection of invalid raw and stored Mermaid blocks.
 - Live MCP transport was not exercised for documents in this browser check.

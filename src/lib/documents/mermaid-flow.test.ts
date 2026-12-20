@@ -7,6 +7,7 @@ import {
   distributeMermaidNodes,
   mermaidDirection,
   mermaidRenderSource,
+  nativeFlowSource,
   prefersMermaidSource,
   mermaidFlowError,
   parseMermaidFlow,
@@ -62,14 +63,56 @@ describe("Mermaid flowchart conversion", () => {
     const node = flow.nodes.find(n => n.id === "A")!;
     node.data = { ...node.data, label: 'Check "this"', color: "blue", fill: undefined };
     const stored = parseMermaidFlowDocument(JSON.stringify(flow)).state!;
-    const canvas = mermaidRenderSource(stored, false);
+    const canvas = nativeFlowSource(stored);
     expect(canvas).toContain('A["Check #34;this#34;"]');
     expect(canvas).toContain("style A fill:#60a5fa");
-    expect(mermaidRenderSource(stored, true)).toBe(canvas);
     expect(stored.source).toBe(sample);
     stored.nodes[0]!.position.x += 30;
     expect(mermaidRenderSource(stored, false)).toBeUndefined();
-    expect(mermaidRenderSource(stored, true)).toBe(canvas);
+    expect(nativeFlowSource(stored)).toBe(canvas);
+  });
+
+  it("keeps native declarations across deletes, duplicates and edge edits", () => {
+    const source = 'flowchart LR\nsubgraph G[Tasks]\ndirection TB\nA --> B["`**Run**`"]:::hot --> C\nend\nclassDef hot fill:red,stroke-width:4px\nlinkStyle 1 stroke:blue';
+    const flow = sourceToMermaidFlow(source).state!;
+    flow.nodes[0]!.position.x++;
+    flow.groups![0]!.width++;
+    expect(nativeFlowSource(flow)).toBe(source);
+    flow.nodes.shift();
+    flow.edges.shift();
+    flow.nodes.push({ ...flow.nodes[0]!, id: "Copy" });
+    flow.edges.push({ id: "added", source: "C", target: "Copy", label: 'Say "yes"', style: "dotted", stroke: "purple" });
+    const rendered = nativeFlowSource(flow);
+    expect(rendered).not.toContain("A -->");
+    expect(rendered).toContain("subgraph G[Tasks]");
+    expect(rendered).toContain('B["`**Run**`"]:::hot');
+    expect(rendered).toContain('Copy["`**Run**`"]');
+    expect(rendered).toContain('Say #34;yes#34;');
+    expect(rendered).toContain("linkStyle 0 stroke:blue");
+    expect(rendered).toContain("linkStyle 1 stroke:purple");
+    expect(rendered).toContain("stroke-dasharray");
+    expect(flow.source).toBe(source);
+    expect(flow.edges[0]!.id).toBe("e2");
+  });
+
+  it("renders edited parallel links without replacing their note IDs", () => {
+    const flow = sourceToMermaidFlow('flowchart LR\nA -->|old| B\nA ==> B').state!;
+    Object.assign(flow.edges[0]!, { label: "**new**", arrow: "both", style: "dashed" });
+    const rendered = nativeFlowSource(flow);
+    expect(rendered).not.toContain("old");
+    expect(rendered).toContain('A e1@<-.->|"`**new**`"| B');
+    expect(rendered).toContain("A e2@==> B");
+    expect(flow.edges.map(edge => edge.id)).toEqual(["e1", "e2"]);
+  });
+
+  it("keeps unsupported authored syntax and bounded explicit offsets", () => {
+    const flow = sourceToMermaidFlow(sample).state!;
+    flow.nodes[0]!.offset = { x: 3, y: -4 };
+    expect(sourceToMermaidFlow(sample, flow).state!.nodes[0]!.offset).toEqual({ x: 3, y: -4 });
+    flow.source = "flowchart LR\nA ~~~ B";
+    expect(nativeFlowSource(flow)).toBe(flow.source);
+    flow.nodes[0]!.offset.x = 1_000_001;
+    expect(mermaidFlowError(JSON.stringify(flow))).toMatch(/offset/);
   });
 
   it("previews source unless stored canvas edits would disappear", () => {

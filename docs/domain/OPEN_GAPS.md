@@ -68,3 +68,7 @@ DOC-RA is required design, not runtime verified. Documents maintainers and QA mu
 #### Existing note verification
 
 Passage tracking retains the quoted text when an edit makes its location missing or ambiguous. These notes remain accessible in the Notes panel.
+
+### Mermaid diagrams
+
+Documents maintainers and QA: the [single native drawing](PAGE_CONNECTIONS.md#mermaid-diagrams) is required, not runtime verified. Earlier browser checks do not establish writer drafts in the reader, nonwriter restrictions or explicit offsets on legacy charts. Verify the [acceptance cases](UTILITY_TRACEABILITY.md#mermaid-diagrams) in both views and through MCP readback before closing this gap.

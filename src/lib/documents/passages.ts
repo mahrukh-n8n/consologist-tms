@@ -98,7 +98,7 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
   function addDiagram(state: {
     diagramKey?: string;
     source: string;
-    nodes: { id: string; position:Offset; data: { label: string; kind: string } }[];
+    nodes: { id: string; position:Offset; offset?: Offset; data: { label: string; kind: string } }[];
     groups?: { id: string; label: string }[];
     edges: { id: string; source: string; target: string; label?: string }[];
   }) {
@@ -108,7 +108,8 @@ export function documentDiagrams(markdown: string): DocumentDiagram[] {
       nodes: state.nodes.map((node) => ({
         id: node.id,
         label: node.data.label,
-        position:node.position,
+        position: node.position,
+        ...(node.offset ? { offset: node.offset } : {}),
         kind: node.data.kind,
       })),
       groups: (state.groups ?? []).map((group) => ({

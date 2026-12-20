@@ -82,7 +82,6 @@ import {
   distributeMermaidNodes,
   mermaidDirection,
   relayoutMermaidFlow,
-  prefersMermaidSource,
   sourceToMermaidFlow,
   withMermaidDirection,
   type MermaidDirection,
@@ -295,6 +294,46 @@ function Menu({
   );
 }
 
+function LabelField({ value, rename, labelRef, locked }: {
+  value: string;
+  rename: (label: string) => void;
+  labelRef?: React.Ref<HTMLTextAreaElement>;
+  locked?: boolean;
+}) {
+  // Keep the DOM value synchronous while the parent parses and saves edits.
+  const [draft, setDraft] = useState<string | null>(null);
+  const field = {
+    value: draft ?? value,
+    maxLength: 200,
+    onBlur: () => setDraft(null),
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const text = event.currentTarget.value;
+      setDraft(text);
+      rename(text);
+    },
+  };
+  return labelRef ? (
+    <Textarea
+      {...field}
+      ref={labelRef}
+      disabled={locked}
+      className="nodrag nowheel min-h-16 min-w-44 flex-1 py-1.5 text-sm"
+      rows={2}
+      aria-label="Node label"
+    />
+  ) : (
+    <Input
+      {...field}
+      compact
+      className="nodrag nowheel min-w-36 flex-1"
+      aria-label="Connection label"
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    />
+  );
+}
+
 export default function MermaidFlowEditor({
   state,
   onChange: saveFlow,
@@ -305,7 +344,6 @@ export default function MermaidFlowEditor({
   const flowId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [flow, setFlow] = useState(() => mermaidFlowToReactFlow(state));
   const [expanded, setExpanded] = useState(false);
-  const [preview, setPreview] = useState(() => prefersMermaidSource(state));
   const [parseError, setParseError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
@@ -323,7 +361,7 @@ export default function MermaidFlowEditor({
     // Keep the original anchor even when source edits discard the previous layout.
     saveFlow({ ...next, diagramKey: notes.diagramKey });
   }
-  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges, preview);
+  const surface = useFlowSurface(state, notes.view?.nodes ?? flow.nodes, notes.view?.edges ?? flow.edges);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -417,38 +455,25 @@ export default function MermaidFlowEditor({
             : [],
         ),
     );
-    if (!positions.size) return;
-    const nodes = state.nodes.map((node) =>
-      positions.has(node.id) && !node.data.locked
-        ? { ...node, position: positions.get(node.id)! }
-        : node,
-    );
-    if (
-      nodes.some(
-        (node, index) =>
-          node.position.x !== state.nodes[index]!.position.x ||
-          node.position.y !== state.nodes[index]!.position.y,
-      )
-    ) {
-      // Materialize all positions together on the first manual drag. Never
-      // mix the Mermaid viewport with the parser's fallback coordinates.
-      const boxes = surface.boxes;
-      onChange(boxes ? {
-        ...state,
-        nodes: nodes.map(node => {
-          const box = boxes.get(node.id);
-          if (positions.has(node.id) || !box) return node;
-          const {x,y} = box;
-          return {...node, position:{x,y}};
-        }),
-        groups: state.groups?.map(group => {
-          const box = boxes.get(group.id);
-          if (!box) return group;
-          const {x,y,width,height} = box;
-          return {...group, position:{x,y},width,height};
-        }),
-      } : { ...state, nodes });
-    }
+    savePositions(positions);
+  }
+
+  function savePositions(positions: Map<string, MermaidFlowNode["position"]>) {
+    const boxes = surface.boxes;
+    if (!boxes || !positions.size) return;
+    const nodes = state.nodes.map((node) => {
+      const target = positions.get(node.id);
+      const box = boxes.get(node.id);
+      if (!target || !box || node.data.locked) return node;
+      // Measured boxes already include the saved translation.
+      const dx = target.x - box.x;
+      const dy = target.y - box.y;
+      if (!dx && !dy) return node;
+      const x = (node.offset?.x ?? 0) + dx;
+      const y = (node.offset?.y ?? 0) + dy;
+      return { ...node, offset: x || y ? { x, y } : undefined };
+    });
+    if (nodes.some((node, i) => node !== state.nodes[i])) onChange({ ...state, nodes });
   }
 
   function changeEdges(changes: EdgeChangeset<Edge>) {
@@ -482,7 +507,7 @@ export default function MermaidFlowEditor({
   }
 
   function changeSource(value: string) {
-    const parsed = sourceToMermaidFlow(value, prefersMermaidSource(state) ? undefined : state);
+    const parsed = sourceToMermaidFlow(value, state);
     if (!parsed.state) {
       setParseError(parsed.error ?? "Invalid Mermaid syntax.");
       onChange({ ...state, source: value });
@@ -576,22 +601,16 @@ export default function MermaidFlowEditor({
     });
   }
 
-  function align(mode: Parameters<typeof alignMermaidNodes>[2]) {
-    const nodes = alignMermaidNodes(
-      state.nodes,
-      selectableSelectedNodes.map((node) => node.id),
-      mode,
-    );
-    if (nodes !== state.nodes) onChange({ ...state, nodes });
-  }
-
-  function distribute(axis: "horizontal" | "vertical") {
-    const nodes = distributeMermaidNodes(
-      state.nodes,
-      selectableSelectedNodes.map((node) => node.id),
-      axis,
-    );
-    if (nodes !== state.nodes) onChange({ ...state, nodes });
+  function arrange(mode: Parameters<typeof alignMermaidNodes>[2] | "horizontal" | "vertical") {
+    const ids = new Set(selectableSelectedNodes.map((node) => node.id));
+    const measured = state.nodes.flatMap((node) => {
+      const box = surface.boxes?.get(node.id);
+      return box && ids.has(node.id) ? [{ ...node, position: { x: box.x, y: box.y } }] : [];
+    });
+    const arranged = mode === "horizontal" || mode === "vertical"
+      ? distributeMermaidNodes(measured, ids, mode)
+      : alignMermaidNodes(measured, ids, mode);
+    savePositions(new Map(arranged.map((node) => [node.id, node.position])));
   }
 
   function duplicateSelected() {
@@ -705,10 +724,12 @@ export default function MermaidFlowEditor({
   }
 
   function autoLayout() {
-    const nextState = relayoutMermaidFlow(state, direction);
-    setDraftSource(nextState.source);
-    setParseError(null);
-    onChange(nextState);
+    onChange({
+      ...state,
+      nodes: state.nodes.map((node) =>
+        node.data.locked || !node.offset ? node : { ...node, offset: undefined },
+      ),
+    });
   }
 
   async function exportPng() {
@@ -750,8 +771,9 @@ export default function MermaidFlowEditor({
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Control" || event.key === "Meta") return;
     event.stopPropagation();
-    if (preview || (event.key !== "Delete" && event.key !== "Backspace"))
+    if (event.key !== "Delete" && event.key !== "Backspace")
       return;
     if (
       (event.target as HTMLElement).closest(
@@ -807,14 +829,6 @@ export default function MermaidFlowEditor({
           <Code2 />
           <span>Code</span>
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setPreview(!preview)}
-        >
-          {preview ? "Edit canvas" : "Mermaid preview"}
-        </Button>
         <Menu label={`Theme: ${THEME_LABELS[theme]}`} ariaLabel="Diagram theme">
           {(close) =>
             MERMAID_THEMES.map((option) => (
@@ -859,10 +873,6 @@ export default function MermaidFlowEditor({
           }
         </Menu>
         {notes.toggle}
-        {preview ? (
-          <div className="ml-auto">{fullScreenButton}</div>
-        ) : (
-          <>
             <Button
               type="button"
               size="sm"
@@ -912,11 +922,8 @@ export default function MermaidFlowEditor({
               </Button>
               {fullScreenButton}
             </div>
-          </>
-        )}
       </div>
       <div
-        hidden={preview}
         className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted px-2 pb-2"
       >
         <div
@@ -924,6 +931,11 @@ export default function MermaidFlowEditor({
           role="group"
           aria-label="Align nodes"
         >
+          {selectableSelectedNodes.length < 3 && (
+            <span className="mr-1 text-xs text-muted-foreground">
+              Ctrl/⌘-click unlocked nodes: 2 to align, 3 to space evenly.
+            </span>
+          )}
           {ALIGN_OPTIONS.map((option) => {
             const Icon = option.icon;
             return (
@@ -935,7 +947,7 @@ export default function MermaidFlowEditor({
                 aria-label={option.label}
                 title={option.label}
                 disabled={selectableSelectedNodes.length < 2}
-                onClick={() => align(option.value)}
+                onClick={() => arrange(option.value)}
               >
                 <Icon />
               </Button>
@@ -954,7 +966,7 @@ export default function MermaidFlowEditor({
             aria-label="Distribute horizontally"
             title="Distribute horizontally"
             disabled={selectableSelectedNodes.length < 3}
-            onClick={() => distribute("horizontal")}
+            onClick={() => arrange("horizontal")}
           >
             <AlignHorizontalDistributeCenter />
           </Button>
@@ -965,7 +977,7 @@ export default function MermaidFlowEditor({
             aria-label="Distribute vertically"
             title="Distribute vertically"
             disabled={selectableSelectedNodes.length < 3}
-            onClick={() => distribute("vertical")}
+            onClick={() => arrange("vertical")}
           >
             <AlignVerticalDistributeCenter />
           </Button>
@@ -1212,27 +1224,19 @@ export default function MermaidFlowEditor({
           </div>
         )}
         {singleNode && (
-          <Textarea
-            ref={labelRef}
-            className="nodrag nowheel min-h-16 min-w-44 flex-1 py-1.5 text-sm"
-            rows={2}
-            aria-label="Node label"
+          <LabelField
+            key={`node:${singleNode.id}`}
+            labelRef={labelRef}
+            locked={singleNode.data.locked}
             value={singleNode.data.label}
-            maxLength={200}
-            onChange={(event) => rename(event.target.value)}
+            rename={rename}
           />
         )}
         {singleEdge && (
-          <Input
-            compact
-            className="nodrag nowheel min-w-36 flex-1"
-            aria-label="Connection label"
+          <LabelField
+            key={`edge:${singleEdge.id}`}
             value={String(singleEdge.label ?? "")}
-            maxLength={200}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            onChange={(event) => rename(event.target.value)}
+            rename={rename}
           />
         )}
         {singleEdge && (
@@ -1504,7 +1508,7 @@ export default function MermaidFlowEditor({
               proOptions={{ hideAttribution: true }}
               id={flowId}
               className={surface.boxes ? 'native-flow' : undefined}
-              nodes={preview ? surface.nodes.map(node => ({...node, draggable:false, connectable:false})) : surface.nodes}
+              nodes={surface.nodes}
               edges={surface.edges}
               nodeTypes={mermaidNodeTypes}
               edgeTypes={surfaceEdges}
@@ -1514,10 +1518,10 @@ export default function MermaidFlowEditor({
               onInit={(value) => {
                 instance.current = value;
               }}
-              onNodesChange={preview ? undefined : changeNodes}
-              onEdgesChange={preview ? undefined : changeEdges}
-              onConnect={preview ? undefined : connect}
-              onNodeDoubleClick={preview ? undefined : (_, node) => {
+              onNodesChange={changeNodes}
+              onEdgesChange={changeEdges}
+              onConnect={connect}
+              onNodeDoubleClick={(_, node) => {
                 setFlow((current) => ({
                   ...current,
                   nodes: current.nodes.map((item) => ({
@@ -1531,14 +1535,12 @@ export default function MermaidFlowEditor({
                 }));
                 requestAnimationFrame(() => labelRef.current?.focus());
               }}
-              nodesDraggable={!preview}
-              nodesConnectable={!preview}
-              elementsSelectable={!preview}
               nodeExtent={[
                 [-1000000, -1000000],
                 [1000000, 1000000],
               ]}
               deleteKeyCode={null}
+              multiSelectionKeyCode={["Control", "Meta"]}
               fitView
               fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
               panOnScroll={false}
@@ -1550,9 +1552,9 @@ export default function MermaidFlowEditor({
               <Controls showInteractive={false} />
             </ReactFlow>
           )}
-          {!preview && !state.nodes.length && (
+          {!state.nodes.length && !state.source.trim() && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-              Paste Mermaid flowchart code to render the canvas.
+              Paste Mermaid flowchart code to render the diagram.
             </div>
           )}
         </div>

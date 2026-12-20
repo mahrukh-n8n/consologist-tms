@@ -81,7 +81,7 @@ export default function MermaidPreview({
 
 export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
   const { source, theme = "default" } = flow ?? {};
-  const [result, setResult] = useState<Diagram | string>();
+  const [result, setResult] = useState<Diagram | { source: string; theme: string; error: string }>();
   useEffect(() => {
     if (!source) return;
     let cancelled = false;
@@ -140,9 +140,7 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
         })
         .catch(() => {
           if (!cancelled)
-            setResult(
-              "Mermaid could not render this diagram. Check the source syntax.",
-            );
+            setResult({ source, theme, error: "Mermaid could not render this diagram. Check the source syntax." });
         });
     }, 180);
     return () => {
@@ -150,8 +148,8 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
       window.clearTimeout(timer);
     };
   }, [source, theme]);
-  // Keep the mounted viewport while the replacement SVG renders.
-  return source ? result : undefined;
+  if (!source || result?.source !== source || result.theme !== theme) return undefined;
+  return "error" in result ? result.error : result;
 }
 
 export function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|undefined;items?:ItemControls;onPaneClick?:()=>void}) {

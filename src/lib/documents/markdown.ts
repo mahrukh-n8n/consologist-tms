@@ -2,7 +2,7 @@ import type { Root, RootContent } from "mdast";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import { readLayout, writeLayout } from "./mermaid-layout";
-import { MAX_DIAGRAMS, MAX_DIAGRAM_NODES } from "./diagrams";
+import { MAX_DIAGRAMS, MAX_DIAGRAM_COORDINATE, MAX_DIAGRAM_NODES } from "./diagrams";
 import type { DiagramEdit, DiagramMove } from "./schema";
 import {
   independentNodeSource,
@@ -119,7 +119,7 @@ function changeFlow(state: MermaidFlow, moves: DiagramMove[], edits: DiagramEdit
         throw new Error("Diagram ID already exists.");
       return independentNodeSource(id, label!);
     });
-    const automatic = !!mermaidRenderSource(state, false);
+    const automatic = !moves.length && !!mermaidRenderSource(state, false);
     state.diagramKey ??= mermaidDiagramKey(state.source);
     state.source += "\n" + lines.join("\n");
     if (state.source.length > MAX_MERMAID_SOURCE)
@@ -158,7 +158,17 @@ function changeFlow(state: MermaidFlow, moves: DiagramMove[], edits: DiagramEdit
     if (edit.stroke !== undefined) data.stroke = edit.stroke;
     if (edit.textColor !== undefined) data.textColor = edit.textColor;
   }
-  for (const { id, x, y } of moves) editable(id).position = { x, y };
+  for (const { id, x, y } of moves) {
+    const node = editable(id);
+    const offset = {
+      x: (node.offset?.x ?? 0) + (x - node.position.x),
+      y: (node.offset?.y ?? 0) + (y - node.position.y),
+    };
+    if (Math.max(Math.abs(offset.x), Math.abs(offset.y)) > MAX_DIAGRAM_COORDINATE)
+      throw new Error("Diagram offset exceeds coordinate limit.");
+    node.offset = offset;
+    node.position = { x, y };
+  }
 }
 
 // Resolve indexed blocks through the Markdown AST; never replace matching text

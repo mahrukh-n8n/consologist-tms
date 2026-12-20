@@ -54,7 +54,10 @@ export const mermaidFlowEditorDescriptor: CodeBlockEditorDescriptor = {
     return (
       <div
         contentEditable={false}
-        onKeyDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          // React Flow listens for selection modifiers on the window.
+          if (event.key !== "Control" && event.key !== "Meta") event.stopPropagation();
+        }}
       >
         {!readOnly && (
           <div className="flex justify-end">

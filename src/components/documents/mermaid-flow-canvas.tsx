@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import {
   ReactFlow,
   Background,
@@ -18,7 +19,6 @@ import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
-  prefersMermaidSource,
   mermaidDiagramKey,
   type MermaidFlow,
 } from "@/lib/documents/mermaid-flow";
@@ -292,7 +292,8 @@ function DiagramNotesRail({
 
 type CanvasProps = {flow:MermaidFlow;layout?:never;onMove?:never} | {flow?:never;layout:Layout;onMove?:(id:string,offset:Offset)=>void};
 export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow, editorView?:ReturnType<typeof mermaidFlowToReactFlow>) {
-  const [inlineOpen, setInlineOpen] = useState(false);
+  // Undefined means initially hidden; false means explicitly dismissed.
+  const [inlineOpen, setInlineOpen] = useState<boolean>();
   const [fullscreenOpen, setFullscreenOpen] = useState(true);
   const setNotesOpen = expanded ? setFullscreenOpen : setInlineOpen;
   const notesContext = useDiagramNotes();
@@ -316,7 +317,7 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
     notesContext?.selectedAnchor?.diagramKey === diagramKey
       ? notesContext.selectedAnchor
       : null;
-  const notesVisible = expanded ? fullscreenOpen : inlineOpen;
+  const notesVisible = expanded ? fullscreenOpen : !!inlineOpen;
   // A restored draft can still point at the old entity. Keep the moved
   // thread visible until the next selection, without retargeting the draft.
   const railNotes = useMemo(() => selectedAnchor
@@ -379,8 +380,8 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
   const railExpanded=expanded && !!notesContext && notesVisible;
   function selectEntity(entityType: DiagramAnchor["entityType"],entityId:string,label:string) {
     if (!notesContext) return;
-    setNotesOpen(true);
-    notesContext.onSelectEntity({diagramKey,entityType,entityId,label:label.trim().slice(0,8000)||entityId});
+    if (!expanded && inlineOpen === undefined) setInlineOpen(true);
+    notesContext.onSelectEntity({diagramKey,entityType,entityId,label:label.trim().slice(0,8000)||entityId}, !expanded && inlineOpen !== false);
   }
   const toggle = notesContext && (
     <Button type="button" size="sm" variant="outline" onClick={()=>setNotesOpen(!notesVisible)}
@@ -398,14 +399,22 @@ export function useChartNotes(source:string, expanded:boolean, flow?:MermaidFlow
   return {rail,toggle,view,railExpanded,setFullscreenOpen,notesContext,diagramKey,diagramNotes,activeNoteIds,selectedAnchor,notesVisible,clearEntity,selectEntity};
 }
 
-export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
+const MermaidFlowEditor = dynamic(() => import("./mermaid-flow-editor"), { ssr: false });
+
+export default function MermaidFlowCanvas(props: CanvasProps) {
+  const notesContext = useDiagramNotes();
+  const { flow } = props;
+  if (flow && notesContext?.onEditFlow) {
+    return <MermaidFlowEditor state={flow} onChange={(next) => notesContext.onEditFlow!(flow, next)} />;
+  }
+  return <DiagramReader {...props} />;
+}
+
+function DiagramReader({ flow, layout, onMove }: CanvasProps) {
   const [expanded, setExpanded] = useState(false);
   const source=flow ? flow.source : layout.source;
   const {rail,toggle,view,railExpanded,setFullscreenOpen,notesContext,diagramKey,diagramNotes,activeNoteIds,selectedAnchor,notesVisible,clearEntity,selectEntity}=useChartNotes(source,expanded,flow);
-  const [sourceMode, setSourceMode] = useState(
-    () => !!flow && prefersMermaidSource(flow) && !diagramNotes.length && !selectedAnchor,
-  );
-  const surface=useFlowSurface(flow,view?.nodes??[],view?.edges??[],sourceMode);
+  const surface = useFlowSurface(flow, view?.nodes ?? [], view?.edges ?? []);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -453,16 +462,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
       <div className="flex flex-wrap justify-end gap-2 border-b border-border p-2">
         {layout && onMove && <div className="mr-auto flex items-center gap-2 text-xs">Drag items to arrange · arrows to nudge
         <Button type="button" size="sm" variant="outline" disabled={!layout.nodes.some(n=>n.offset.x||n.offset.y)} onClick={()=>onMove("",{x:0,y:0})}>Reset layout</Button></div>}
-        {flow?.source.trim() && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setSourceMode(!sourceMode)}
-          >
-            {sourceMode ? "Canvas" : "Mermaid preview"}
-          </Button>
-        )}
+
         {toggle}
         <Button
           type="button"
@@ -495,7 +495,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
           <ReactFlow<MermaidCanvasNode, Edge>
             proOptions={{ hideAttribution: true }}
             className={surface.boxes ? 'native-flow' : undefined}
-            nodes={surface.nodes}
+            nodes={surface.nodes.map((node) => ({ ...node, draggable: false, connectable: false }))}
             edges={surface.edges}
             nodeTypes={mermaidNodeTypes}
             edgeTypes={surfaceEdges}
@@ -541,7 +541,7 @@ export default function MermaidFlowCanvas({ flow,layout,onMove }: CanvasProps) {
             <Controls showInteractive={false} />
           </ReactFlow>
         )}
-        {flow && !sourceMode && !flow.nodes.length && (
+        {flow && !flow.nodes.length && !flow.source.trim() && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
             Empty diagram
           </div>

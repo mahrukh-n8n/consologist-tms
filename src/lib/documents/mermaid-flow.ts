@@ -105,6 +105,7 @@ export const mermaidFlowSchema = z
         z.strictObject({
           id: idSchema,
           position: z.strictObject({ x: coordinate, y: coordinate }),
+          offset: z.strictObject({ x: coordinate, y: coordinate }).optional(),
           data: z.strictObject({
             label,
             kind: z.enum(DIAGRAM_NODE_KINDS),
@@ -377,8 +378,16 @@ export function parseMermaidFlowDocument(
     const state = parsed.data;
     if (!state.groups?.length && /^\s*subgraph\b/im.test(state.source)) {
       const upgraded = sourceToMermaidFlow(state.source, state);
-      if (upgraded.state)
-        return { state: normalizeLegacyEdgeTypes(upgraded.state) };
+      if (upgraded.state?.groups) {
+        // Legacy group IDs were nodes. Upgrade only that representation, not
+        // saved edits, deletions, positions or the IDs used by notes.
+        const groups = upgraded.state.groups;
+        const groupIds = new Set(groups.map(group => group.id));
+        const nodes = state.nodes.filter(node => !groupIds.has(node.id));
+        const ids = new Set(nodes.map(node => node.id));
+        for (const group of groups) group.nodeIds = group.nodeIds.filter(id => ids.has(id));
+        return { state: normalizeLegacyEdgeTypes({ ...state, nodes, groups }) };
+      }
     }
     return { state: normalizeLegacyEdgeTypes(state) };
   }
@@ -1500,7 +1509,16 @@ function parseSubgraphHeader(
   return { rawId: ref.rawId, label: decodeMermaidLabel(after) };
 }
 
-export function parseMermaidFlow(source: string):
+// Capture native syntax alongside the editable projection only when rendering.
+class FlowSyntax {
+  ids = new Map<string, string>();
+  declarations = new Map<string, Set<string>>();
+  headers = new Map<string, string>();
+  links: string[] = [];
+  directives: string[] = [];
+}
+
+export function parseMermaidFlow(source: string, syntax?: FlowSyntax):
   | {
       nodes: MermaidFlowNode[];
       edges: MermaidFlowEdge[];
@@ -1551,6 +1569,8 @@ export function parseMermaidFlow(source: string):
     if (groupMap.size >= MAX_DIAGRAM_NODES)
       return { error: `Mermaid diagram supports up to ${MAX_DIAGRAM_NODES} groups.` };
     const id = safeNodeId(parsedGroup.rawId, idMap, usedIds);
+    syntax?.ids.set(id, parsedGroup.rawId);
+    syntax?.headers.set(id, line);
     const group: RawGroup = {
       id,
       rawId: parsedGroup.rawId,
@@ -1623,6 +1643,8 @@ export function parseMermaidFlow(source: string):
       if (currentGroup) currentGroup.direction = nextDirection;
       continue;
     }
+    if (/^(?:linkStyle|click|accTitle|accDescr|classDef|class|style)\b/i.test(line))
+      syntax?.directives.push(line);
     if (/^(?:linkStyle|click|accTitle|accDescr)\b/i.test(line)) continue;
     const classDefMatch = /^classDef\s+([A-Za-z0-9_-]+)\s+(.+)$/i.exec(line);
     if (classDefMatch) {
@@ -1655,8 +1677,18 @@ export function parseMermaidFlow(source: string):
       });
       continue;
     }
+    function readRef(start: number) {
+      const ref = parseNodeRef(line, start);
+      if (syntax && ref && !groupMap.has(ref.rawId)) {
+        const declarations = syntax.declarations.get(ref.rawId) ?? new Set<string>();
+        const text = line.slice(start, ref.next).trim();
+        if (text !== ref.rawId) declarations.add(text);
+        syntax.declarations.set(ref.rawId, declarations);
+      }
+      return ref;
+    }
     let pos = 0;
-    const first = parseNodeRef(line, pos);
+    const first = readRef(pos);
     if (!first) return { error: `Unsupported Mermaid syntax: ${line}` };
     const firstId = referenceId(first);
     if (!firstId) return nodeLimit;
@@ -1667,7 +1699,7 @@ export function parseMermaidFlow(source: string):
       if (pos >= line.length) break;
       if (line[pos] === "&") {
         pos++;
-        const extra = parseNodeRef(line, pos);
+        const extra = readRef(pos);
         if (!extra)
           return { error: `Unsupported Mermaid node list in: ${line}` };
         const id = referenceId(extra);
@@ -1678,8 +1710,9 @@ export function parseMermaidFlow(source: string):
       }
       const link = parseLink(line, pos);
       if (!link) return { error: `Unsupported Mermaid syntax: ${line}` };
+      const nativeLink = syntax && line.slice(pos, link.next).trim();
       pos = link.next;
-      const target = parseNodeRef(line, pos);
+      const target = readRef(pos);
       if (!target) return { error: `Unsupported Mermaid edge in: ${line}` };
       const targetId = referenceId(target);
       if (!targetId) return nodeLimit;
@@ -1693,7 +1726,7 @@ export function parseMermaidFlow(source: string):
         while (next < line.length && /\s/.test(line[next]!)) next++;
         if (line[next] !== "&") break;
         if (targets.length >= maxTargets) return edgeLimit;
-        const extra = parseNodeRef(line, next + 1);
+        const extra = readRef(next + 1);
         if (!extra)
           return { error: `Unsupported Mermaid node list in: ${line}` };
         const id = referenceId(extra);
@@ -1703,6 +1736,7 @@ export function parseMermaidFlow(source: string):
       }
       for (const sourceId of sources)
         for (const targetId of targets) {
+          if (nativeLink) syntax?.links.push(nativeLink);
           edgeList.push({
             source: sourceId,
             target: targetId,
@@ -1717,6 +1751,7 @@ export function parseMermaidFlow(source: string):
   }
 
   const rawNodes = [...nodeMap.values()];
+  if (syntax) for (const node of rawNodes) syntax.ids.set(node.id, node.rawId);
   for (const rawId of classAssignments.keys()) {
     const group = groupMap.get(rawId);
     if (group) {
@@ -1854,31 +1889,113 @@ export function independentNodeSource(id: string, label: string): string {
   return `${id}[${quotedLabel(label)}]`;
 }
 
-// Render-only overrides: keep the authored source (and its note key) intact.
-export function mermaidRenderSource(flow: MermaidFlow, preview: boolean) {
+// Markdown addition layout detector only. Never gate rendering on this result.
+export function mermaidRenderSource(flow: MermaidFlow, preview: false) {
+  if (preview !== false) return undefined;
   const generated = sourceToMermaidFlow(flow.source).state;
-  if (!generated) return preview ? flow.source : undefined;
+  if (!generated) return undefined;
   const canonical = mermaidFlowSchema.safeParse(generated);
   const stored = mermaidFlowSchema.safeParse(flow);
-  if (!canonical.success || !stored.success) return preview ? flow.source : undefined;
+  if (!canonical.success || !stored.success) return undefined;
   const base = normalizeLegacyEdgeTypes(canonical.data);
   const saved = normalizeLegacyEdgeTypes(stored.data);
   const originals = new Map(base.nodes.map(node => [node.id, node]));
-  if (!preview && (flow.nodes.length !== base.nodes.length ||
-    flow.nodes.some(({id, position}) => {
+  if (flow.nodes.length !== base.nodes.length ||
+    flow.nodes.some(({id, position, offset}) => {
       const prior = originals.get(id)?.position;
-      return prior?.x !== position.x || prior.y !== position.y;
+      return offset?.x || offset?.y || prior?.x !== position.x || prior.y !== position.y;
     }) || JSON.stringify(saved.groups) !== JSON.stringify(base.groups) ||
-    JSON.stringify(saved.edges) !== JSON.stringify(base.edges))) return undefined;
+    JSON.stringify(saved.edges) !== JSON.stringify(base.edges)) return undefined;
 
-  const lines = [flow.source];
-  for (const {id, data} of flow.nodes) {
-    const original = originals.get(id)?.data;
-    if (!original) continue;
+  return flow.source;
+}
+
+function nativeLabel(value: string) {
+  const wrapped = value.length > 1 && value.startsWith("`") && value.endsWith("`");
+  const quoted = quotedLabel(wrapped ? value.slice(1, -1) : value);
+  return wrapped || value.includes("**") ? '"`' + quoted.slice(1, -1) + '`"' : quoted;
+}
+
+function nativeLink(edge: MermaidFlowEdge) {
+  const dashed = edge.style === "dashed" || edge.style === "dotted";
+  const head = edge.arrow === "both" ? "<" : "";
+  const line = edge.arrow === "none" ? (dashed ? "-.-" : "---") : (dashed ? "-.->" : "-->");
+  const label = edge.label ? `|${nativeLabel(edge.label).replaceAll("|", "#124;")}|` : "";
+  return head + line + label;
+}
+
+// Keep the original source and note identity independent of render-only edits.
+export function nativeFlowSource(flow: MermaidFlow): string {
+  const syntax = new FlowSyntax();
+  const base = parseMermaidFlow(flow.source, syntax);
+  if ("error" in base) return flow.source;
+  const originals = new Map(base.nodes.map(node => [node.id, node]));
+  const nodes = new Set(flow.nodes.map(node => node.id));
+  const raw = (id: string) => syntax.ids.get(id) ?? id;
+  const priorEdges = new Map(base.edges.map((edge, index) => [edge.id, { edge, index }]));
+  const changed = (edge: MermaidFlowEdge, prior: MermaidFlowEdge) =>
+    edge.source !== prior.source || edge.target !== prior.target ||
+    (edge.label ?? "") !== (prior.label ?? "") ||
+    (edge.arrow !== undefined && edge.arrow !== prior.arrow) ||
+    (edge.style !== undefined && edge.style !== prior.style);
+  const rebuild = base.nodes.some(node => !nodes.has(node.id)) ||
+    base.edges.some((prior, i) => {
+      const edge = flow.edges[i];
+      return !edge || changed(edge, prior) || edge.animated || edge.type === "straight";
+    });
+  const lines = [flow.source || "flowchart TB"];
+  const directives: string[] = [];
+  if (rebuild) {
+    const header = /^\s*(?:flowchart|graph)\b[^;\n]*/im.exec(flow.source);
+    if (!header) return flow.source;
+    lines[0] = flow.source.slice(0, header.index + header[0].length);
+    const remaining = new Set(nodes);
+    function declare(id: string) {
+      if (!remaining.delete(id)) return;
+      const declarations = syntax.declarations.get(raw(id));
+      if (declarations?.size) lines.push(...declarations);
+      else lines.push(raw(id));
+    }
+    const children = new Map<string | undefined, MermaidFlowGroup[]>();
+    for (const group of flow.groups ?? base.groups) {
+      const siblings = children.get(group.parentId) ?? [];
+      siblings.push(group);
+      children.set(group.parentId, siblings);
+    }
+    function scope(parent?: string) {
+      for (const group of children.get(parent) ?? []) {
+        lines.push(syntax.headers.get(group.id) ?? `subgraph ${group.id}[${nativeLabel(group.label)}]`);
+        if (group.direction) lines.push(`direction ${group.direction}`);
+        scope(group.id);
+        group.nodeIds.forEach(declare);
+        lines.push("end");
+      }
+    }
+    scope();
+    remaining.forEach(declare);
+    const indices = new Map(flow.edges.map((edge, i) => [edge.id, i]));
+    const retained = new Set([...nodes, ...base.groups.map(g => g.id)].map(raw));
+    for (const directive of syntax.directives) {
+      const link = /^linkStyle\s+([\d,]+)\s+(.+)$/i.exec(directive);
+      const target = /^(style|click|class)\s+([\w.,-]+)\s+(.+)$/i.exec(directive);
+      if (link) {
+        const next = link[1]!.split(",").map(i => indices.get(`e${Number(i) + 1}`))
+          .filter(i => i !== undefined);
+        if (next.length) directives.push(`linkStyle ${next.join(",")} ${link[2]}`);
+      } else if (target) {
+        const ids = target[2]!.split(",").filter(id => retained.has(id));
+        if (ids.length) directives.push(`${target[1]} ${ids.join(",")} ${target[3]}`);
+      } else directives.push(directive);
+    }
+  }
+  for (const node of flow.nodes) {
+    const id = raw(node.id);
+    const data = node.data;
+    const original: Partial<MermaidFlowNode["data"]> = originals.get(node.id)?.data ?? {};
     if (data.label !== original.label || data.kind !== original.kind) {
       const shape = SHAPE_DELIMITERS.find(s => s.kind === data.kind && s.open !== "(((")
         ?? (data.kind === "end" ? {open:"([", close:"])"} : {open:"[", close:"]"});
-      lines.push(`${id}${shape.open}${quotedLabel(data.label)}${shape.close}`);
+      lines.push(`${id}${shape.open}${nativeLabel(data.label)}${shape.close}`);
     }
     const styles: string[] = [];
     if (data.fill !== original.fill || data.color !== original.color) {
@@ -1889,9 +2006,28 @@ export function mermaidRenderSource(flow: MermaidFlow, preview: boolean) {
     if (data.textColor && data.textColor !== original.textColor) styles.push(`color:${data.textColor}`);
     if (data.fontSize) styles.push(`font-size:${{sm:12,md:16,lg:20}[data.fontSize]}px`);
     if (data.align) styles.push(`text-align:${data.align}`);
-    if (styles.length) lines.push(`style ${id} ${styles.join(",")}`);
+    if (styles.length) directives.push(`style ${id} ${styles.join(",")}`);
   }
-  return lines.join("\n");
+  flow.edges.forEach((edge, index) => {
+    const prior = priorEdges.get(edge.id);
+    if (rebuild || index >= base.edges.length) {
+      const original = prior && !changed(edge, prior.edge) && syntax.links[prior.index];
+      const reverse = !original && edge.arrow === "start";
+      const from = raw(reverse ? edge.target : edge.source);
+      const to = raw(reverse ? edge.source : edge.target);
+      lines.push(`${from} ${edge.id}@${original || nativeLink(edge)} ${to}`);
+    }
+    const stroke = edge.stroke ?? MERMAID_COLORS.find(c => c.value === edge.color)?.stroke;
+    const css = stroke ? [`stroke:${stroke}`] : [];
+    if (edge.style === "dotted") css.push("stroke-dasharray:2 4");
+    if (edge.style === "dashed" && prior?.edge.style !== "dashed") css.push("stroke-dasharray:6 4");
+    if (css.length) directives.push(`linkStyle ${index} ${css.join(",")}`);
+    if (edge.animated || edge.type === "straight") {
+      const options = [edge.animated && "animate: true", edge.type === "straight" && "curve: linear"];
+      directives.push(`${edge.id}@{ ${options.filter(Boolean).join(", ")} }`);
+    }
+  });
+  return [...lines, ...directives].join("\n");
 }
 
 // Canvas edits are stored separately and may not exist in the source.
@@ -1927,8 +2063,9 @@ export function sourceToMermaidFlow(
     const prior = previousNodes.get(node.id);
     return {
       ...node,
-      position:
-        prior && !groupedNodeIds.has(node.id) ? prior.position : node.position,
+      ...(prior?.offset ? { offset: prior.offset } : {}),
+      position: prior && (prior.offset || !groupedNodeIds.has(node.id))
+        ? prior.position : node.position,
       data: {
         ...node.data,
         ...(node.data.color
