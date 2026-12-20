@@ -300,16 +300,17 @@ function LabelField({ value, rename, labelRef, locked }: {
   labelRef?: React.Ref<HTMLTextAreaElement>;
   locked?: boolean;
 }) {
-  // Keep the DOM value synchronous while the parent parses and saves edits.
+  // Keep typing local: renaming serializes the document and redraws Mermaid.
   const [draft, setDraft] = useState<string | null>(null);
   const field = {
     value: draft ?? value,
     maxLength: 200,
-    onBlur: () => setDraft(null),
+    onBlur: () => {
+      if (draft !== null && draft !== value && !locked) rename(draft);
+      setDraft(null);
+    },
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const text = event.currentTarget.value;
-      setDraft(text);
-      rename(text);
+      setDraft(event.currentTarget.value);
     },
   };
   return labelRef ? (

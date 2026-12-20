@@ -145,7 +145,7 @@ DOC-RA (required) · `/documents` → open the saved document → **Notes** pane
 
 - **Reader:** Changes stay in a local draft. Save submits the [versioned document change](ENTITY_LIFECYCLES.md#mermaid-diagrams); Cancel discards it and restores the saved chart.
 - **Document edit:** Use Insert Mermaid to search for a template or edit an existing diagram. Save with the rest of the document. Code starts collapsed for every family. Expand it for source, line numbers, Auto-update, Docs and Snippets.
-- **Either view:** Drag or use arrow keys to offset an item on the native chart. Reset returns it to Mermaid’s position. Label, shape and color changes retain pan and zoom. Keep the last drawing visible until the new drawing and its targets are ready. Fit diagram recenters it.
+- **Either view:** Drag or use arrow keys to offset an item on the native chart. Reset returns it to Mermaid’s position. Node and connection labels update the chart only when the field loses focus and the text has changed. Label, shape and color changes retain pan and zoom. Keep the last drawing visible until the new drawing and its targets are ready. Fit diagram recenters it.
 
 Show notes → select a saved item to inspect its thread. Writers can comment or reply. Save new items or changed source before attaching a note. After a [diagram-only update](API_TO_GUI_MAP.md#diagram-only-updates), reopen the document to check the change. Show on chart should still open the original thread after a stored node is renamed, restyled or moved.
 
