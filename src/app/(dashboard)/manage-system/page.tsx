@@ -29,7 +29,7 @@ export default async function ManageSystemPage() {
         <h1 className="page-title">Manage System</h1>
         <p className="text-sm text-muted-foreground">{company.name}</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4">
         {[["Groups", groups.length], ["Projects", projects], ["Members", members], ["Pending approvals", pending]].map(([label, value]) => (
           <Card key={String(label)}><CardHeader><CardTitle className="text-sm text-muted-foreground">{label}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{value}</p></CardContent></Card>
         ))}

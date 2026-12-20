@@ -47,7 +47,7 @@ export default async function WidgetsPage() {
     ["Overdue", overdue],
   ] as const;
   return (
-    <div className="section-gap">
+    <div className="section-gap min-w-0 wrap-anywhere max-sm:gap-5!">
       <header>
         <p className="eyebrow text-primary">Overview</p>
         <h1 className="page-title">Widgets</h1>
@@ -55,13 +55,13 @@ export default async function WidgetsPage() {
           A quick pulse on projects, tasks and what is due next.
         </p>
       </header>
-      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map(([label, value], index) => (
           <div key={label} className="stat-block block-lift">
             <div className={`stat-accent ${ACCENTS[index]}`} />
-            <div className="p-5">
+            <div className="p-3 sm:p-5">
               <p className="eyebrow text-muted-foreground">{label}</p>
-              <p className="font-heading text-5xl font-black leading-none">
+              <p className="font-heading text-3xl leading-none font-black sm:text-5xl">
                 {value}
               </p>
             </div>
@@ -80,7 +80,7 @@ export default async function WidgetsPage() {
               <Link
                 key={task.id}
                 href={`/tasks/${task.id}`}
-                className="flex items-center justify-between gap-2 rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)] hover:-translate-y-0.5"
+                className="flex min-h-11 flex-col items-start gap-2 rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)] hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <span className="font-bold">{task.title}</span>
                 <span className="chip chip-cyan">

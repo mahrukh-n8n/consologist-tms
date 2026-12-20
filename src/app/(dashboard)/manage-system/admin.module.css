@@ -1,0 +1,66 @@
+.admin {
+  display: contents;
+}
+
+@media (width < 64rem) {
+  .admin {
+    overflow-wrap: anywhere;
+  }
+
+  .admin :is(button, input:not([type="checkbox"]), select, summary, a, label:has(input[type="checkbox"])) {
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  .admin :is(input:not([type="checkbox"]), select) {
+    min-width: 0;
+    font-size: 1rem;
+  }
+
+  .admin button {
+    height: auto;
+    white-space: normal;
+  }
+
+  .admin summary {
+    padding-block: 0.75rem;
+  }
+
+  .admin form > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Keep the restore form and every audit field in the same reading column. */
+  .admin :is(table, tbody, tr, td) {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin tr {
+    padding-block: 0.5rem;
+  }
+
+  .admin td {
+    padding: 0.25rem 0;
+  }
+
+  .admin td[data-label] {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .admin td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-weight: 600;
+  }
+}
+
+@media (width < 40rem) {
+  .admin form > div {
+    width: 100%;
+    flex-basis: auto;
+  }
+}

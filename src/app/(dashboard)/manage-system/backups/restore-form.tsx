@@ -85,7 +85,8 @@ export function RestoreForm({ backupId }: { backupId: number }) {
             name="confirm"
             placeholder="Type RESTORE"
             compact
-            className="w-36"
+            aria-label="Type RESTORE to confirm"
+            className="w-full sm:w-36"
           />
           <Button
             id={`execute-${backupId}`}

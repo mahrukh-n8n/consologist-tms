@@ -45,6 +45,10 @@ export default async function DashboardLayout({
     orderBy: { createdAt: "asc" },
   });
 
+  const workspaceOptions = memberships.map(({ company }) => (
+    <option key={company.id} value={company.id}>{company.name}</option>
+  ));
+
   registerAppPages();
   const pages = pageRegistry.getPages();
 
@@ -125,8 +129,8 @@ export default async function DashboardLayout({
       permissions={pagePermissions}
       approvalRequiredPages={approvalRequiredPages}
     >
-      <div className="min-h-screen lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-screen flex-col border-r-2 border-ink bg-card lg:flex">
+      <div className="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+        <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r-2 border-ink bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:flex">
           <div className="border-b-2 border-ink bg-primary p-4 text-primary-foreground">
             <p className="eyebrow opacity-75">Consologist</p>
             <p className="font-heading text-2xl font-black uppercase leading-none tracking-tight">
@@ -139,7 +143,7 @@ export default async function DashboardLayout({
               {company.name}
             </p>
           </div>
-          <div className="min-h-0 flex-1">
+          <div className="min-h-24 flex-1 overflow-y-auto">
             <SidebarNav sections={navSections} />
           </div>
           <div className="border-t-2 border-ink p-3">
@@ -158,10 +162,28 @@ export default async function DashboardLayout({
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-30 border-b-2 border-ink bg-background/95 backdrop-blur">
+          <header className="sticky top-0 z-30 border-b-2 border-ink bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur [@media(max-height:400px)]:static">
             <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <MobileNav sections={navSections} workspace={company.name} />
+                <MobileNav sections={navSections} workspace={company.name}>
+                  <form action={switchWorkspaceAction} className="grid gap-2 sm:hidden">
+                    <select
+                      name="companyId"
+                      defaultValue={String(company.id)}
+                      aria-label="Switch workspace"
+                      className="block-input w-full text-base"
+                    >
+                      {workspaceOptions}
+                    </select>
+                    <button type="submit" className="min-h-11 rounded-xl bg-primary text-sm font-bold text-primary-foreground">
+                      Switch workspace
+                    </button>
+                  </form>
+                  <p className="text-sm text-muted-foreground">{user.email}</p>
+                  <form action={logoutAction}>
+                    <button type="submit" className="min-h-11 text-sm font-bold underline">Sign out</button>
+                  </form>
+                </MobileNav>
                 <div className="min-w-0">
                   <p className="eyebrow text-muted-foreground">Workspace</p>
                   <p className="truncate font-heading text-sm font-extrabold uppercase">
@@ -169,7 +191,7 @@ export default async function DashboardLayout({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <ThemeToggle />
                 <form
                   action={switchWorkspaceAction}
@@ -181,21 +203,14 @@ export default async function DashboardLayout({
                     defaultValue={String(company.id)}
                     aria-label="Switch workspace"
                     data-compact="true"
-                    className="block-input max-w-48 font-semibold"
+                    className="block-input max-w-48 font-semibold max-lg:min-h-11 max-lg:text-base"
                   >
-                    {memberships.map((membership) => (
-                      <option
-                        key={membership.company.id}
-                        value={membership.company.id}
-                      >
-                        {membership.company.name}
-                      </option>
-                    ))}
+                    {workspaceOptions}
                   </select>
                   <button
                     id="workspace-switch"
                     type="submit"
-                    className="h-control-sm px-1 text-xs font-extrabold uppercase underline"
+                    className="h-control-sm px-1 text-xs font-extrabold uppercase underline max-lg:min-h-11"
                   >
                     Switch
                   </button>
@@ -210,18 +225,10 @@ export default async function DashboardLayout({
                     .join("")
                     .slice(0, 2)}
                 </span>
-                <form action={logoutAction} className="sm:hidden">
-                  <button
-                    type="submit"
-                    className="text-xs font-extrabold uppercase underline"
-                  >
-                    Sign out
-                  </button>
-                </form>
               </div>
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1500px] flex-1 p-4 sm:p-6 lg:p-10">
+          <main className="mx-auto min-w-0 w-full max-w-[1500px] flex-1 p-3 sm:p-6 lg:p-10">
             <PageAccessGuard
               registeredPages={pages}
               alwaysAccessibleKeys={alwaysAccessibleKeys}

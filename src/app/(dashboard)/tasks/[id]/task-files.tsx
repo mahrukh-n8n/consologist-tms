@@ -150,7 +150,7 @@ export function TaskFiles({
           {files.map((file) => (
             <li
               key={file.id}
-              className="flex items-center justify-between gap-3 rounded-xl border-2 border-ink bg-card px-3 py-2 shadow-[2px_2px_0_var(--ink)]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink bg-card px-3 py-2 shadow-[2px_2px_0_var(--ink)]"
             >
               <a
                 href={file.webViewLink}
@@ -159,7 +159,7 @@ export function TaskFiles({
                 className="flex min-w-0 items-center gap-2 text-sm font-bold text-primary underline"
               >
                 <FileText className="size-4 shrink-0" />
-                <span className="truncate">{file.name}</span>
+                <span className="min-w-0 py-2">{file.name}</span>
               </a>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="text-xs text-muted-foreground">

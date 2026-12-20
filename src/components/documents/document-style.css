@@ -30,6 +30,48 @@
 .tms-prose code:not(pre > code) { background: var(--muted); padding: .1rem .3rem; border-radius: 4px; }
 .tms-prose pre { background: #0f172a; color: #e2e8f0; padding: .8rem; border-radius: 8px; overflow-x: auto; }
 
+@media (width < 80rem) {
+  .document-drawer > header,
+  .document-drawer footer {
+    padding: .5rem;
+    gap: .375rem;
+    max-height: 30dvh;
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  .document-drawer footer { padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+  .document-drawer :is(header, footer, aside), .tms-prose { overflow-wrap: anywhere; }
+  .document-drawer :is(input, textarea, select), .tms-markdown-editor select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .tms-markdown-editor > div:first-child,
+  .tms-markdown-editor > div:first-child > div,
+  .tms-mdx [role="toolbar"] { flex-wrap: wrap; }
+  .tms-mdx [role="toolbar"] { position: static; }
+  .tms-mdx [class*="_contentEditable"] { padding: .5rem !important; }
+  .tms-prose table { display: block; max-width: 100%; overflow-x: auto; }
+  .document-drawer :is(header, footer, aside) button,
+  .tms-markdown-editor > div:first-child button,
+  .tms-mdx [role="toolbar"] button,
+  .document-diagram button:not(.react-flow__node button, .react-flow__edge button) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .diagram-quick button { padding-inline: .5rem; }
+  .diagram-quick button[aria-label] span { display: none; }
+  .diagram-tools { flex-shrink: 0; }
+  .diagram-tools > div > div { min-width: 0; max-width: 100%; }
+  .document-diagram .diagram-menu {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: min(22rem, 92vw);
+    max-height: 75dvh;
+    overflow: auto;
+  }
+}
+
 /* Toolbar dropdowns (heading selector) must escape the editor box */
 .tms-mdx [class*="_toolbarRoot"] {
   overflow: visible !important;

@@ -55,7 +55,7 @@ export default async function LoginPage({
             </a>
           </div>
         ) : null}
-        <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
           <Link className="text-primary underline" href="/forgot-password">Forgot password?</Link>
           <span>No account? <Link className="text-primary underline" href="/register">Create one</Link></span>
         </div>

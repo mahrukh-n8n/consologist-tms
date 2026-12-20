@@ -21,7 +21,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 export type NavSectionView = { title: string; items: { label: string; href: string }[] };
 
-export function SidebarNav({ sections }: { sections: NavSectionView[] }) {
+export function SidebarNav({ sections, onNavigate }: { sections: NavSectionView[]; onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Main" className="flex flex-col gap-3 overflow-hidden px-3 py-3">
@@ -36,16 +36,17 @@ export function SidebarNav({ sections }: { sections: NavSectionView[] }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group flex min-h-9 items-center gap-2.5 rounded-xl border-2 px-2.5 py-1 text-sm font-bold transition",
+                    "group flex min-h-11 lg:min-h-9 items-center gap-2.5 rounded-xl border-2 px-2.5 py-1 text-sm font-bold transition",
                     active
                       ? "border-ink bg-accent text-accent-foreground shadow-[3px_3px_0_var(--ink)]"
                       : "border-transparent hover:border-ink hover:bg-muted"
                   )}
                 >
                   <Icon className={cn("size-4 shrink-0", active ? "text-ink" : "text-primary")} />
-                  <span className="truncate">{item.label}</span>
+                  <span className="lg:truncate">{item.label}</span>
                 </Link>
               );
             })}

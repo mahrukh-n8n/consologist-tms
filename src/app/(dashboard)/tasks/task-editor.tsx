@@ -170,14 +170,14 @@ function TaskEditDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/40 p-2 sm:p-8"
       role="dialog"
       aria-modal="true"
       aria-label={`Edit ${task.title}`}
     >
       <form
         action={action}
-        className="block-card w-full max-w-3xl space-y-4 p-4 sm:p-6"
+        className="block-card min-w-0 w-full max-w-3xl space-y-4 p-3 sm:p-6"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-xl font-extrabold uppercase">
@@ -341,7 +341,7 @@ function TaskEditDialog({
           minHeight={180}
         />
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>

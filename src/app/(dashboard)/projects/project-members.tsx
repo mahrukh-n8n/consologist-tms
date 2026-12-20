@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Input } from "@/components/ui/input";
 import { notify } from "@/lib/notifications/client";
 import {
   addProjectMemberAction,
@@ -50,7 +50,6 @@ function MemberAccess({
     setProjectMemberAccessAction,
     { success: false },
   );
-  const formRef = useRef<HTMLFormElement>(null);
   const [value, setValue] = useState(member.accessOverride);
 
   useEffect(() => {
@@ -79,21 +78,25 @@ function MemberAccess({
   }
 
   return (
-    <form ref={formRef} action={action} className="min-w-48">
+    <form action={action} className="min-w-0 max-sm:w-full sm:w-48">
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="userId" value={member.userId} />
-      <input type="hidden" name="accessOverride" value={value} />
-      <SearchableSelect
+      <select
         id={`member-access-${projectId}-${member.userId}`}
-        noClear
-        value={value}
-        onChange={(next) => {
-          setValue(next);
-          formRef.current?.requestSubmit();
+        aria-label={`Project access for ${member.name}`}
+        name="accessOverride"
+        className="w-full rounded-lg border-2 border-ink bg-card px-2 py-2 text-base max-lg:min-h-11 sm:text-sm"
+        value={state.error && !pending ? member.accessOverride : value}
+        onChange={(event) => {
+          setValue(event.currentTarget.value);
+          event.currentTarget.form?.requestSubmit();
         }}
-        options={ACCESS_OPTIONS}
         disabled={pending}
-      />
+      >
+        {ACCESS_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
     </form>
   );
 }
@@ -114,12 +117,17 @@ export function ProjectMembers({
   const [selectedUserId, setUserId] = useState(
     addable[0] ? String(addable[0].id) : "",
   );
-  const userId = addable.some(
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const candidates = addable.filter((candidate) =>
+    `${candidate.name} ${candidate.email}`.toLowerCase().includes(query),
+  );
+  const userId = candidates.some(
     (candidate) => String(candidate.id) === selectedUserId,
   )
     ? selectedUserId
-    : addable[0]
-      ? String(addable[0].id)
+    : candidates[0]
+      ? String(candidates[0].id)
       : "";
   const [addState, addAction, adding] = useActionState<ProjectState, FormData>(
     addProjectMemberAction,
@@ -170,13 +178,13 @@ export function ProjectMembers({
         <button
           type="button"
           aria-label={`Manage members of ${projectName}`}
-          className="inline-flex items-center gap-1 underline"
+          className="inline-flex items-center gap-1 underline max-lg:min-h-11"
         >
           <Users className="size-3.5" /> Members ({members.length})
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] max-sm:p-4">
+        <DialogHeader className="pr-7">
           <DialogTitle>{projectName} — members</DialogTitle>
           <DialogDescription>
             Workspace role is inherited unless a project override is set. Read
@@ -195,11 +203,11 @@ export function ProjectMembers({
                   key={member.userId}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm shadow-[2px_2px_0_var(--ink)]"
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold">
+                  <span className="min-w-0 basis-full sm:flex-1">
+                    <span className="block font-bold sm:truncate">
                       {member.name}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground sm:truncate">
                       {member.email} · {member.role.toLowerCase()}
                     </span>
                   </span>
@@ -219,6 +227,8 @@ export function ProjectMembers({
                         variant="ghost"
                         size="sm"
                         disabled={removing}
+                        className="max-lg:min-h-11"
+                        aria-label={`Remove ${member.name}`}
                       >
                         Remove
                       </Button>
@@ -236,23 +246,37 @@ export function ProjectMembers({
             >
               <input type="hidden" name="projectId" value={projectId} />
               <input type="hidden" name="userId" value={userId} />
-              <p className="text-xs font-extrabold uppercase">
+              <label htmlFor={`add-member-${projectId}`} className="block text-xs font-extrabold uppercase">
                 Add workspace member
-              </p>
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="min-w-56 flex-1">
-                  <SearchableSelect
-                    id={`add-member-${projectId}`}
-                    noClear
-                    value={userId}
-                    onChange={setUserId}
-                    options={addable.map((candidate) => ({
-                      value: String(candidate.id),
-                      label: `${candidate.name} · ${candidate.email}`,
-                    }))}
-                  />
-                </div>
-                <Button type="submit" size="sm" disabled={adding || !userId}>
+              </label>
+              {addable.length > 1 || search ? (
+                <Input
+                  type="search"
+                  aria-label="Filter workspace members"
+                  placeholder="Filter by name or email"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                />
+              ) : null}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <select
+                  id={`add-member-${projectId}`}
+                  className="min-w-0 rounded-lg border-2 border-ink bg-card px-2 py-2 text-base max-lg:min-h-11 sm:flex-1 sm:text-sm"
+                  value={userId}
+                  disabled={adding || !userId}
+                  onChange={(event) => setUserId(event.target.value)}
+                >
+                  {!userId && <option value="">No matches</option>}
+                  {candidates.map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.name} · {candidate.email}
+                    </option>
+                  ))}
+                </select>
+                <Button type="submit" size="sm" className="max-lg:min-h-11" disabled={adding || !userId}>
                   <UserPlus className="mr-1.5 size-4" />{" "}
                   {adding ? "Adding…" : "Add"}
                 </Button>

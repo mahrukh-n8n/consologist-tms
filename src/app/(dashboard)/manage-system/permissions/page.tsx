@@ -124,7 +124,7 @@ export default async function PermissionsPage() {
             return (
               <div
                 key={m.id}
-                className="flex items-center justify-between rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)]"
+                className="flex items-center justify-between max-lg:flex-wrap max-lg:gap-2 rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)]"
               >
                 <span>
                   {m.user.fullName} · {m.user.email}

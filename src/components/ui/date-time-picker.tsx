@@ -58,7 +58,7 @@ export function DateTimePicker({
   }
 
   return (
-    <div className={cn(compact ? "space-y-1" : "space-y-2", className)}>
+    <div className={cn("min-w-0", compact ? "space-y-1" : "space-y-2", className)}>
       <input type="hidden" name={name} value={value} />
       <div className="flex items-center gap-2">
         <Popover>
@@ -86,7 +86,7 @@ export function DateTimePicker({
             </button>
           </PopoverTrigger>
           <PopoverContent
-            className="block-card max-w-[calc(100vw-2rem)] overflow-x-auto p-3"
+            className="w-80 rounded-xl border-2 border-ink p-2 shadow-[var(--block-shadow-sm)]"
             align="start"
           >
             <DayPicker
@@ -94,7 +94,7 @@ export function DateTimePicker({
               selected={date}
               onSelect={(next) => commit(next)}
               showOutsideDays
-              className="tms-daypicker"
+              className="tms-daypicker [--rdp-day-width:min(2.5rem,12vw)]! [--rdp-day_button-width:var(--rdp-day-width)]! [--rdp-day_button-height:var(--rdp-day-height)]!"
             />
             {!dateOnly ? (
               <div className="mt-3 border-t-2 border-ink pt-3">

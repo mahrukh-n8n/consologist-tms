@@ -1,3 +1,4 @@
+import styles from "../tasks.module.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -115,7 +116,7 @@ export default async function TaskDetailPage({
   const row = presentTask(task);
 
   return (
-    <div className="section-gap">
+    <div className={`${styles.surface} section-gap`}>
       <div>
         <Link
           className="inline-flex items-center gap-1 text-sm font-extrabold uppercase underline"
@@ -192,7 +193,7 @@ export default async function TaskDetailPage({
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card>
             <CardHeader>
@@ -254,11 +255,11 @@ export default async function TaskDetailPage({
                   {children.map((child) => (
                     <li
                       key={child.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm shadow-[2px_2px_0_var(--ink)]"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-ink bg-card px-3 py-2 text-sm shadow-[2px_2px_0_var(--ink)]"
                     >
                       <Link
                         href={`/tasks/${child.id}`}
-                        className="min-w-0 truncate font-bold underline"
+                        className="min-w-0 py-2 font-bold underline"
                       >
                         {child.title}
                       </Link>
@@ -294,7 +295,7 @@ export default async function TaskDetailPage({
                       key={comment.id}
                       className="rounded-xl border-2 border-ink bg-card p-3 shadow-[3px_3px_0_var(--ink)]"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-extrabold">
                           {comment.user.fullName}
                         </p>

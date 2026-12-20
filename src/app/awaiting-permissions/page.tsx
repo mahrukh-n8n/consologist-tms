@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { logoutAction } from "../(dashboard)/actions";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,8 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export default async function AwaitingPermissionsPage() {
   await requireAuth();
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-6">
-      <Card className="w-full max-w-md">
+    <main className="flex min-h-dvh items-center justify-center bg-muted/40 p-4 sm:p-6 wrap-anywhere">
+      <Card className="mt-[env(safe-area-inset-top)] w-full min-w-0 max-w-md">
         <CardHeader>
           <CardTitle>Awaiting permissions</CardTitle>
           <CardDescription>
@@ -16,7 +16,9 @@ export default async function AwaitingPermissionsPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>Ask a workspace administrator to assign your permission template.</p>
-          <Button asChild variant="outline"><Link href="/login">Back to sign in</Link></Button>
+          <form action={logoutAction}>
+            <Button type="submit" variant="outline">Sign out</Button>
+          </form>
         </CardContent>
       </Card>
     </main>

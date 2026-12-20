@@ -48,13 +48,14 @@ export function ApprovalButtons({ id }: { id: number }) {
           {approving ? "Approving…" : "Approve"}
         </Button>
       </form>
-      <form action={rejectSubmit} className="flex items-center gap-2">
+      <form action={rejectSubmit} className="flex min-w-0 flex-col gap-2 max-sm:w-full sm:flex-row sm:items-center">
         <input type="hidden" name="id" value={id} />
         <Input
           name="reason"
           placeholder="Rejection reason"
           compact
-          className="w-48"
+          aria-label="Rejection reason"
+          className="w-full sm:w-48"
           required
         />
         <Button

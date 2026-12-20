@@ -146,7 +146,7 @@ export default async function AccountPage() {
               {keys.map((key) => (
                 <div
                   key={key.id}
-                  className="flex items-center justify-between rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)] text-sm"
+                  className="flex items-center justify-between max-lg:flex-wrap max-lg:gap-2 rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)] text-sm"
                 >
                   <span>
                     {key.label ?? "Unlabeled"} · …{key.keyPrefix} ·{" "}

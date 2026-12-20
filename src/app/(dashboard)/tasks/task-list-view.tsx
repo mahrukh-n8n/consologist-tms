@@ -114,16 +114,19 @@ export function TaskListView({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [dragId, setDragId] = useState<number | null>(null);
   const [moveListId, setMoveListId] = useState("");
+  const [moveParentId, setMoveParentId] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const toggle = (id: number) =>
+  const toggle = (id: number) => {
+    setMoveParentId("");
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
 
   async function runBulk(payload: Record<string, unknown>, label: string) {
     setBusy(true);
@@ -218,7 +221,7 @@ export function TaskListView({
   return (
     <div className="space-y-4">
       {selectedIds.length > 0 ? (
-        <div className="block-card grid grid-cols-2 items-center gap-2 p-3 sm:flex sm:flex-wrap">
+        <div id="task-selection" tabIndex={-1} className="block-card grid scroll-mt-24 grid-cols-2 items-center gap-2 p-3 sm:flex sm:flex-wrap max-sm:[&>button]:px-1">
           <span className="chip chip-purple justify-self-start">
             {selectedIds.length} selected
           </span>
@@ -256,10 +259,10 @@ export function TaskListView({
           >
             <ArchiveRestore className="size-3.5" /> Unarchive
           </Button>
-          <div className="col-span-full flex w-full items-center gap-2 sm:w-auto">
+          <div className="col-span-full flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <SearchableSelect
               compact
-              className="min-w-0 flex-1 sm:w-44 sm:flex-none"
+              className="min-w-0 basis-full sm:w-44 sm:flex-none"
               placeholder="Destination project / list"
               id="bulk-move-list"
               value={moveListId}
@@ -296,6 +299,35 @@ export function TaskListView({
               Subtasks move too. Only destination project members stay assigned.
             </p>
           )}
+          {selectedIds.length === 1 && (
+            <div className="col-span-full flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <SearchableSelect
+                compact
+                className="min-w-0 basis-full sm:w-44 sm:flex-none"
+                id="bulk-move-parent"
+                placeholder="Parent on this page"
+                value={moveParentId}
+                onChange={setMoveParentId}
+                options={groups.flatMap((group) => group.tasks
+                  .filter((task) => !selected.has(task.id))
+                  .map((task) => ({
+                    value: String(task.id),
+                    label: `#${task.id} ${task.title} · ${group.projectName} / ${group.listName}`,
+                  })))}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !moveParentId || selected.has(Number(moveParentId))}
+                onClick={() => runBulk(
+                  { taskIds: selectedIds, action: "move", parentId: Number(moveParentId) },
+                  "Subtask moved",
+                )}
+              >
+                Set parent
+              </Button>
+            </div>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -313,7 +345,7 @@ export function TaskListView({
           <div className="col-span-full flex w-full items-center gap-2 sm:w-auto">
             <Input
               compact
-              className="flex-1 sm:w-36 sm:flex-none"
+              className="min-w-0 flex-1 sm:w-36 sm:flex-none"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Delete reason"
@@ -353,8 +385,8 @@ export function TaskListView({
                   {group.listName}
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Drop a task here to move it to this list. Indented rows are
-                  subtasks of the task above.
+                  Select tasks to move them<span className="hidden lg:inline">, or drop one here</span>. Select one task
+                  to set its parent.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -373,51 +405,53 @@ export function TaskListView({
             {group.tasks.length === 0 ? null : (
               <>
                 {/* Mobile cards */}
-                <div className="space-y-2 md:hidden">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden">
                   {rows.map(({ task, depth }) => {
                     const inline = toInline(task, parentTitles, depth);
                     return (
                       <article
                         key={task.id}
-                        draggable
-                        onDragStart={(event) => dragStart(event, task.id)}
-                        onDragOver={(event) => event.preventDefault()}
-                        onDrop={(event) => dropOnTask(event, task.id)}
                         className="block-card space-y-2 p-3"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <label className="flex min-w-0 items-center gap-2">
+                          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
                             <input
                               type="checkbox"
                               checked={selected.has(task.id)}
                               onChange={() => toggle(task.id)}
                               aria-label={`Select ${task.title}`}
                             />
-                            <InlineTitle task={inline} scope="m" />
+                            Select
                           </label>
+                          {selected.has(task.id) && (
+                            <a href="#task-selection" className="inline-flex min-h-11 items-center text-sm font-bold underline">
+                              Actions ({selectedIds.length})
+                            </a>
+                          )}
                         </div>
+                        <InlineTitle task={inline} scope="m" />
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 text-xs [&>div]:space-y-1">
                           <div>
                             <p className="eyebrow text-muted-foreground">
                               Status
                             </p>
-                            <InlineStatus task={inline} />
+                            <InlineStatus task={inline} scope="m" />
                           </div>
                           <div>
                             <p className="eyebrow text-muted-foreground">
                               Priority
                             </p>
-                            <InlinePriority task={inline} />
+                            <InlinePriority task={inline} scope="m" />
                           </div>
                           <div>
                             <p className="eyebrow text-muted-foreground">Due</p>
-                            <InlineDue task={inline} />
+                            <InlineDue task={inline} scope="m" />
                           </div>
                           <div>
                             <p className="eyebrow text-muted-foreground">
                               Assignees
                             </p>
-                            <InlineAssignees task={inline} members={members} />
+                            <InlineAssignees task={inline} members={members} scope="m" />
                           </div>
                           <div>
                             <p className="eyebrow text-muted-foreground">
@@ -438,8 +472,8 @@ export function TaskListView({
                 </div>
 
                 {/* Desktop table */}
-                <div className="block-card hidden overflow-x-auto md:block">
-                  <table className="block-table">
+                <div className="block-card hidden overflow-x-auto lg:block">
+                  <table className="block-table min-w-[68rem]">
                     <thead>
                       <tr>
                         <th className="w-8" />

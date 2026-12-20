@@ -87,6 +87,8 @@ export function SearchableSelect({
     top: number;
     left: number;
     width: number;
+    maxHeight: number;
+    flip: boolean;
   } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -111,21 +113,44 @@ export function SearchableSelect({
       setDropdownPos(null);
       return;
     }
-    const rect = containerRef.current.getBoundingClientRect();
-    const viewportPadding = 12;
-    const width = Math.min(
-      Math.max(rect.width, inlineMode ? 720 : 320),
-      window.innerWidth - viewportPadding * 2,
-    );
-    const left = Math.min(
-      Math.max(rect.left + window.scrollX, window.scrollX + viewportPadding),
-      window.scrollX + window.innerWidth - width - viewportPadding,
-    );
-    setDropdownPos({
-      top: rect.bottom + window.scrollY + 4,
-      left,
-      width,
-    });
+    const viewport = window.visualViewport;
+    const reposition = () => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const left = (viewport?.offsetLeft ?? 0) + 12;
+      const top = (viewport?.offsetTop ?? 0) + 12;
+      const availableWidth = (viewport?.width ?? window.innerWidth) - 24;
+      const bottom = top + (viewport?.height ?? window.innerHeight) - 24;
+      const width = Math.min(
+        Math.max(rect.width, inlineMode ? 720 : 320),
+        availableWidth,
+      );
+      const below = Math.max(top, rect.bottom + 4);
+      const above = Math.min(bottom, rect.top - 4);
+      const flip = bottom - below < (inlineMode ? 500 : 260) && above - top > bottom - below;
+      setDropdownPos({
+        top: flip ? above : below,
+        left: Math.max(left, Math.min(rect.left, left + availableWidth - width)),
+        width,
+        flip,
+        maxHeight: flip ? above - top : bottom - below,
+      });
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && dropdownRef.current?.contains(event.target)) return;
+      reposition();
+    };
+    reposition();
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", reposition);
+    viewport?.addEventListener("resize", reposition);
+    viewport?.addEventListener("scroll", reposition);
+    return () => {
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", reposition);
+      viewport?.removeEventListener("resize", reposition);
+      viewport?.removeEventListener("scroll", reposition);
+    };
   }, [isOpen, inlineMode]);
 
   // Sync searchText when value changes from outside
@@ -145,8 +170,9 @@ export function SearchableSelect({
     if (inlineMode) setSearchText("");
   }, [value, inlineMode]);
 
+  const positioned = dropdownPos !== null;
   useEffect(() => {
-    if (!inlineMode || !isOpen || !dropdownPos) return;
+    if (!inlineMode || !isOpen || !positioned) return;
     inputRef.current?.focus();
     updateScrollButtons();
     const strip = chipScrollRef.current;
@@ -156,7 +182,7 @@ export function SearchableSelect({
       strip?.removeEventListener("scroll", updateScrollButtons);
       window.removeEventListener("resize", updateScrollButtons);
     };
-  }, [inlineMode, isOpen, dropdownPos, filterCategories, updateScrollButtons]);
+  }, [inlineMode, isOpen, positioned, filterCategories, updateScrollButtons]);
 
   useEffect(() => {
     if (!inlineMode || !isOpen || !activeCategory) return;
@@ -299,10 +325,7 @@ export function SearchableSelect({
           >
             <div className="flex w-full items-start justify-between gap-2">
               <span
-                className={cn(
-                  "inline-flex items-center gap-2",
-                  inlineMode && "min-w-0",
-                )}
+                className="inline-flex min-w-0 items-center gap-2"
               >
                 {option.imageUrl && (
                   <Image
@@ -334,7 +357,7 @@ export function SearchableSelect({
               {option.category && (
                 <span
                   className={cn(
-                    "ml-2 shrink-0 text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded",
+                    "ml-2 max-w-[40%] truncate shrink-0 text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded",
                     inlineMode &&
                       "max-w-28 truncate bg-transparent px-0 text-xs sm:max-w-40",
                   )}
@@ -355,7 +378,7 @@ export function SearchableSelect({
   );
 
   return (
-    <div ref={containerRef} className={cn("relative", className)}>
+    <div ref={containerRef} className={cn("relative min-w-0", className)}>
       {inlineMode ? (
         <button
           ref={triggerRef}
@@ -446,9 +469,11 @@ export function SearchableSelect({
           <div
             ref={dropdownRef}
             id={dropdownId}
-            className="z-50 rounded-md border bg-popover shadow-md"
+            className="z-50 overflow-auto overscroll-contain wrap-anywhere rounded-md border bg-popover shadow-md"
             style={{
-              position: "absolute",
+              position: "fixed",
+              maxHeight: dropdownPos.maxHeight,
+              transform: dropdownPos.flip ? "translateY(-100%)" : undefined,
               top: dropdownPos.top,
               left: dropdownPos.left,
               width: dropdownPos.width,

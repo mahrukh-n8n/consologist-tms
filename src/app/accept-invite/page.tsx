@@ -17,8 +17,8 @@ export default async function AcceptInvitePage({
   const valid = invitation && !invitation.accepted && invitation.expiresAt > new Date();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-6">
-      <Card className="w-full max-w-md">
+    <main className="flex min-h-dvh items-center justify-center bg-muted/40 p-4 sm:p-6 wrap-anywhere max-lg:[&_input]:text-base">
+      <Card className="mt-[env(safe-area-inset-top)] w-full min-w-0 max-w-md">
         <CardHeader>
           <CardTitle>Accept invitation</CardTitle>
           <CardDescription>
@@ -46,7 +46,7 @@ export default async function AcceptInvitePage({
             </p>
           )}
           <p className="mt-4 text-sm text-muted-foreground">
-            <Link className="text-primary underline" href="/login">Back to sign in</Link>
+            <Link className="inline-flex items-center text-primary underline max-lg:min-h-11" href="/login">Back to sign in</Link>
           </p>
         </CardContent>
       </Card>

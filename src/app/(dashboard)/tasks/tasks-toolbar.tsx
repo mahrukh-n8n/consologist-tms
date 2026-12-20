@@ -115,7 +115,7 @@ export function TasksToolbar({
 
       {panel === "lists" ? (
         <div className="rounded-xl border border-border bg-card p-3">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="font-heading text-sm font-extrabold uppercase">
               Task lists
             </p>
@@ -220,8 +220,8 @@ export function TasksToolbar({
             aria-label="Close task drawer"
             onClick={() => setPanel(null)}
           />
-          <aside className="h-full w-full max-w-xl overflow-y-auto border-l border-border bg-background p-4 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between">
+          <aside className="h-dvh min-w-0 w-full max-w-xl overflow-y-auto overscroll-contain border-l border-border bg-background px-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:px-4">
+            <div className="sticky top-0 z-10 mb-3 flex items-center justify-between bg-background py-2">
               <p className="font-heading text-lg font-extrabold uppercase">
                 New task
               </p>

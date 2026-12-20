@@ -83,7 +83,7 @@ export function BlockSelect({
                 >
                   <span
                     className={cn(
-                      "chip",
+                      "chip min-w-0 max-w-full truncate",
                       option.tone ? `chip-${option.tone}` : "chip-paper",
                     )}
                   >

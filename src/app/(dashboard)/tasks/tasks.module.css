@@ -1,0 +1,58 @@
+.surface {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.surface :global(.chip) {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.surface pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.surface :global(.grid) > :is(div, section, article, form) {
+  min-width: 0;
+}
+
+@media (width < 64rem), (pointer: coarse) {
+  .surface :global(.block-input),
+  .surface button:not(:global(.absolute)),
+  .surface summary,
+  .surface a:global(.chip) {
+    min-height: 2.75rem;
+  }
+
+  .surface :is(input:not([type=checkbox]), textarea) {
+    font-size: 1rem;
+  }
+
+  .surface input[type=checkbox] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .surface :is(a, button):has(> svg:only-child):not(:global(.picker-trigger), :global(.absolute)) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Cards can be narrow even on a large screen (board and matrix). */
+.surface article :global(.task-title-row) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.surface article :global(.task-title-row) > button:first-of-type {
+  flex-basis: 80%;
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+  padding: .375rem;
+}

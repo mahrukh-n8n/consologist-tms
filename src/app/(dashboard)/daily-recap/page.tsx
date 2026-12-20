@@ -8,7 +8,7 @@ function Section({ label, rows }: { label: string; rows: Row[] }) {
   return (
     <Card>
       <CardHeader><CardTitle className="text-sm text-muted-foreground">{label} ({rows.length})</CardTitle></CardHeader>
-      <CardContent className="space-y-1 text-sm">
+      <CardContent className="space-y-2 pt-4 text-sm leading-relaxed lg:space-y-1">
         {rows.length === 0 ? <p className="text-muted-foreground">None.</p> : rows.map((row) => <p key={row.id}>{row.title}</p>)}
       </CardContent>
     </Card>
@@ -26,9 +26,9 @@ export default async function DailyRecapPage() {
     prisma.task.findMany({ where: { ...base, dueAt: { gte: start, lt: end } }, select: { id: true, title: true }, take: 50 }),
   ]);
   return (
-    <div className="section-gap">
+    <div className="section-gap min-w-0 wrap-anywhere max-sm:gap-5!">
       <h1 className="page-title">Daily recap</h1>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Section label="Completed today" rows={completed} />
         <Section label="Updated today" rows={updated} />
         <Section label="Due today" rows={due} />

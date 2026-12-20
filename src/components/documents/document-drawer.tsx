@@ -132,7 +132,7 @@ export function DocumentButton({
           onClick={open}
           disabled={pending}
           aria-label={`Open document ${title}`}
-          className="break-words text-left font-bold underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none disabled:opacity-60"
+          className="max-w-full whitespace-normal text-left font-bold [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none disabled:opacity-60"
         >
           {title}
         </button>
@@ -759,7 +759,7 @@ function DocumentDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-background"
+      className="document-drawer fixed inset-0 z-50 flex h-dvh flex-col bg-background"
       role="dialog"
       aria-modal="true"
       aria-label={`Document ${saved.title}`}
@@ -774,7 +774,7 @@ function DocumentDrawer({
             className="min-w-36 flex-1 font-bold"
           />
         ) : (
-          <h2 className="min-w-36 flex-1 break-words font-heading font-bold">
+          <h2 className="max-h-[12dvh] min-w-36 flex-1 overflow-auto break-words font-heading font-bold">
             {saved.title}
           </h2>
         )}
@@ -864,7 +864,7 @@ function DocumentDrawer({
               ) : null}
             </div>
           ) : null}
-          <div ref={editorHost} inert={savingCharts} className="min-h-0 flex-1 overflow-auto">
+          <div ref={editorHost} inert={savingCharts} className="min-h-0 flex-1 overflow-auto overscroll-contain">
             {editing ? (
               <DiagramNotesProvider value={diagramContext}>
               <MarkdownEditor
@@ -934,7 +934,7 @@ function DocumentDrawer({
         {panel && (
           <aside
             aria-label={panel}
-            className="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col border-l border-border bg-background md:static md:w-80 md:shrink-0"
+            className="absolute inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-border bg-background md:static md:w-80 md:shrink-0"
           >
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
               <h3 className="font-heading font-bold">{panel}</h3>

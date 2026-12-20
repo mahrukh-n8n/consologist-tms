@@ -31,7 +31,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   }
 
   return (
-    <div className={cn("inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1", className)} role="group" aria-label="Theme">
+    <div className={cn("inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1 max-lg:[&>button]:min-h-11 max-lg:[&>button]:min-w-11", className)} role="group" aria-label="Theme">
       <button
         type="button"
         onClick={() => apply("flat")}
@@ -41,7 +41,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           theme === "flat" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
         )}
       >
-        <LayoutPanelTop className="size-3.5" /> Flat
+        <LayoutPanelTop className="size-3.5" /> <span className="max-sm:sr-only">Flat</span>
       </button>
       <button
         type="button"
@@ -52,7 +52,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           theme === "block" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
         )}
       >
-        <Sparkles className="size-3.5" /> Block
+        <Sparkles className="size-3.5" /> <span className="max-sm:sr-only">Block</span>
       </button>
     </div>
   );

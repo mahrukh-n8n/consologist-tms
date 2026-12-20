@@ -39,7 +39,7 @@ export function EventCreateForm({
     <form
       ref={ref}
       action={action}
-      className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4 [&>div]:min-w-0"
     >
       <div className="space-y-1.5">
         <Label htmlFor="create-event-projectId">Project</Label>
@@ -81,7 +81,7 @@ export function EventCreateForm({
         />
       </div>
       <div className="flex items-end col-span-full">
-        <Button type="submit" variant="accent" disabled={pending}>
+        <Button type="submit" variant="accent" disabled={pending} className="max-sm:w-full max-lg:min-h-11">
           <CalendarPlus className="size-4" />
           {pending ? "Adding…" : "Add event"}
         </Button>

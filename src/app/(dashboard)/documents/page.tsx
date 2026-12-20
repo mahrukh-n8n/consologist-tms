@@ -81,7 +81,7 @@ export default async function DocumentsPage({
   }
 
   return (
-    <div className="section-gap">
+    <div className="section-gap min-w-0 [overflow-wrap:anywhere] [&_form>*]:min-w-0 [&_form>*]:max-w-full [&_select]:max-w-full max-lg:[&_button]:min-h-11 max-lg:[&_a]:min-h-11">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow text-primary">Project knowledge</p>
@@ -181,7 +181,7 @@ export default async function DocumentsPage({
                 key={doc.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-4"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 max-w-full max-sm:w-full">
                   <h2 className="break-words font-bold">
                     <DocumentButton
                       asTitle
@@ -218,7 +218,7 @@ export default async function DocumentsPage({
             ))}
           </ul>
         )}
-        <div className="flex gap-3 text-sm font-semibold underline">
+        <div className="flex flex-wrap gap-3 text-sm font-semibold underline">
           {afterId && <Link href={href(archived)}>First page</Link>}
           {result.length > DOCUMENT_PAGE_SIZE && (
             <Link href={href(archived, documents[documents.length - 1]!.id)}>

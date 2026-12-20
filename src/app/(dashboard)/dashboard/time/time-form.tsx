@@ -39,7 +39,7 @@ export function TimeCreateForm({
     <form
       ref={ref}
       action={action}
-      className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4 [&>div]:min-w-0"
     >
       <div className="space-y-1.5">
         <Label htmlFor="create-time-projectId">Project</Label>
@@ -70,6 +70,7 @@ export function TimeCreateForm({
           id="create-time-minutes"
           name="minutes"
           type="number"
+          inputMode="numeric"
           min={1}
           max="1440"
           required
@@ -85,7 +86,7 @@ export function TimeCreateForm({
         />
       </div>
       <div className="col-span-full">
-        <Button type="submit" variant="accent" disabled={pending}>
+        <Button type="submit" variant="accent" disabled={pending} className="max-sm:w-full max-lg:min-h-11">
           <Clock className="size-4" />
           {pending ? "Logging…" : "Add record"}
         </Button>

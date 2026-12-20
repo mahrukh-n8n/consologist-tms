@@ -288,7 +288,7 @@ function Menu({
       {open && (
         <>
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full z-30 mt-1 min-w-44 rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg">
+          <div className="diagram-menu absolute left-0 top-full z-30 mt-1 min-w-44 rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg">
             {children(() => setOpen(false))}
           </div>
         </>
@@ -353,6 +353,7 @@ export default function MermaidFlowEditor({
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [draftSource, setDraftSource] = useState(state.source);
   const [codeCollapsed, setCodeCollapsed] = useState(true);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -823,7 +824,8 @@ export default function MermaidFlowEditor({
       size="sm"
       variant="outline"
       onClick={() => {
-        if (!expanded) notes.setFullscreenOpen(true);
+        if (!expanded) notes.setFullscreenOpen(window.matchMedia('(min-width: 768px)').matches);
+        setToolsOpen(false);
         setExpanded(!expanded);
       }}
       aria-label={expanded ? "Exit full screen" : "Full screen Mermaid editor"}
@@ -849,8 +851,18 @@ export default function MermaidFlowEditor({
       data-document-diagram="true"
       onKeyDown={handleKeyDown}
     >
+      <div className="diagram-quick flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-muted p-2 xl:hidden">
+        <Button type="button" size="sm" variant="outline" aria-expanded={toolsOpen}
+          onClick={() => setToolsOpen(!toolsOpen)}>Tools <ChevronDown /></Button>
+        <Button type="button" size="sm" variant="outline" aria-pressed={!codeCollapsed}
+          onClick={() => { setToolsOpen(false); setCodeCollapsed(!codeCollapsed); }}>Code</Button>
+        {notes.toggle}
+        {fullScreenButton}
+      </div>
+      <div className={cn("diagram-tools xl:contents", toolsOpen ? "max-h-[32dvh] overflow-auto" : "hidden")}>
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted p-2">
         <Button
+          className="hidden xl:inline-flex"
           type="button"
           size="sm"
           variant={codeCollapsed ? "outline" : "default"}
@@ -903,7 +915,7 @@ export default function MermaidFlowEditor({
             ))
           }
         </Menu>
-        {notes.toggle}
+        <div className="hidden xl:contents">{notes.toggle}</div>
             <Button
               type="button"
               size="sm"
@@ -951,7 +963,7 @@ export default function MermaidFlowEditor({
                 <FileDown />
                 {exporting ? "Exporting…" : "Export PNG"}
               </Button>
-              {fullScreenButton}
+              <div className="hidden xl:contents">{fullScreenButton}</div>
             </div>
       </div>
       <div
@@ -1420,19 +1432,20 @@ export default function MermaidFlowEditor({
           </Button>
         )}
       </div>
+      </div>
       <div
         className={cn(
-          "grid min-h-0",
+          "grid min-h-0 max-xl:overflow-auto",
           expanded ? "flex-1" : "h-[560px]",
           codeCollapsed
             ? "grid-cols-1"
-            : "grid-cols-1 grid-rows-[220px_minmax(0,1fr)] lg:grid-cols-[minmax(280px,36%)_1fr] lg:grid-rows-1",
+            : "grid-cols-1 grid-rows-[260px_minmax(200px,1fr)] lg:grid-cols-[minmax(280px,36%)_1fr] lg:grid-rows-1",
         )}
       >
         {!codeCollapsed && (
           <div className="flex min-h-0 flex-col border-b border-border lg:border-b-0 lg:border-r">
             <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border bg-card px-2 py-1.5">
-              <div className="flex items-center gap-1">
+              <div className="contents">
                 <span className="px-1 text-[11px] font-bold uppercase text-muted-foreground">
                   Code
                 </span>
@@ -1508,7 +1521,7 @@ export default function MermaidFlowEditor({
                   if (gutterRef.current)
                     gutterRef.current.scrollTop = event.currentTarget.scrollTop;
                 }}
-                className="min-h-0 flex-1 resize-none bg-card p-3 pl-2 font-mono text-xs leading-5 outline-none"
+                className="min-h-0 min-w-0 flex-1 resize-none bg-card p-3 pl-2 font-mono text-xs leading-5 outline-none max-xl:pb-14"
               />
               {!autoUpdate && (
                 <Button

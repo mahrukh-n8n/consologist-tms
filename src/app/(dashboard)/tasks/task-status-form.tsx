@@ -14,7 +14,7 @@ export function TaskStatusForm({
 }) {
   const [value, setValue] = useState(status);
   return (
-    <form action={updateTaskStatusAction} className="flex items-center gap-1.5">
+    <form action={updateTaskStatusAction} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="status" value={value} />
       <BlockSelect

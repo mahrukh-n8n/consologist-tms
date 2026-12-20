@@ -115,21 +115,21 @@ export function TaskTable({
         <p className="text-xs text-muted-foreground">
           Every cell is editable inline. Columns are saved in this browser.
         </p>
-        <details className="relative">
+        <details className="relative ml-auto">
           <summary
             id="task-columns-toggle"
             className="inline-flex cursor-pointer list-none items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-bold uppercase"
           >
             <Columns3 className="size-3.5" /> Columns ({visible.length + 1})
           </summary>
-          <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-border bg-popover p-2 shadow-lg">
+          <div className="absolute right-0 z-20 mt-1 max-h-[60dvh] w-56 max-w-[calc(100vw-3rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-2 shadow-lg">
             <p className="px-2 pb-1 text-[11px] font-bold uppercase text-muted-foreground">
               Task (always shown)
             </p>
             {COLUMNS.map((column) => (
               <label
                 key={column.key}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted"
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted max-lg:min-h-11"
               >
                 <input
                   type="checkbox"
@@ -143,8 +143,8 @@ export function TaskTable({
         </details>
       </div>
 
-      <div className="block-card overflow-x-auto">
-        <table className="block-table">
+      <div className="block-card overflow-x-auto" role="region" aria-label="Task columns" tabIndex={0}>
+        <table className="block-table min-w-[16rem]">
           <thead>
             <tr>
               <th>Task</th>
@@ -163,11 +163,11 @@ export function TaskTable({
                   ?.lists ?? [];
               return (
                 <tr key={row.id}>
-                  <td className="min-w-56">
+                  <td className="min-w-64">
                     <InlineTitle task={row} />
                   </td>
                   {visible.map((column) => (
-                    <td key={column.key} className="align-middle">
+                    <td key={column.key} className="min-w-44 align-middle">
                       {column.key === "status" ? (
                         <InlineStatus task={row} />
                       ) : null}

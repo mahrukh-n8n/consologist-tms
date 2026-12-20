@@ -1,5 +1,7 @@
 "use client";
 
+import styles from "./tasks.module.css";
+
 import Link from "next/link";
 import {
   createContext,
@@ -119,9 +121,9 @@ export function TaskDrawerProvider({
                 ? `Task details: ${data.task.title}`
                 : "Task details"
             }
-            className="relative flex h-full w-full max-w-2xl flex-col border-l-2 border-ink bg-background shadow-[-8px_0_0_var(--ink)]"
+            className={`${styles.surface} relative flex h-dvh w-full max-w-2xl flex-col border-l-2 border-ink bg-background shadow-[-8px_0_0_var(--ink)]`}
           >
-            <header className="flex items-start justify-between gap-3 border-b-2 border-ink bg-card px-4 py-3">
+            <header className="flex max-h-[30dvh] shrink-0 items-start justify-between gap-2 overflow-y-auto border-b-2 border-ink bg-card px-3 py-2 sm:px-4 sm:py-3">
               <div className="min-w-0">
                 <p className="eyebrow text-muted-foreground">
                   Task details · created{" "}
@@ -153,7 +155,7 @@ export function TaskDrawerProvider({
               </div>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4">
               {loading && !data ? (
                 <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" /> Loading task…
@@ -296,7 +298,7 @@ export function TaskDrawerProvider({
                             key={comment.id}
                             className="rounded-xl border-2 border-ink bg-card p-3 shadow-[2px_2px_0_var(--ink)]"
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-sm font-extrabold">
                                 {comment.authorName}
                               </p>

@@ -39,7 +39,7 @@ export function SubtaskForm({
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="listId" value={listId} />
       <input type="hidden" name="parentId" value={parentId} />
-      <div className="min-w-56 flex-1">
+      <div className="min-w-0 flex-1 basis-56">
         <Input
           compact
           name="title"

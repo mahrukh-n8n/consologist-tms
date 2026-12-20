@@ -144,7 +144,7 @@ export function TaskFilters({
   return (
     <div className="block-card p-3">
       <div className="mb-3 flex flex-wrap items-end gap-2 border-b border-border pb-3">
-        <div className="w-52 space-y-1">
+        <div className="w-full space-y-1 sm:w-52">
           <Label htmlFor="filter-saved">Saved filters</Label>
           <SearchableSelect
             id="filter-saved"
@@ -174,7 +174,7 @@ export function TaskFilters({
         ) : null}
         <form
           action={saveAction}
-          className="flex flex-1 flex-wrap items-end gap-2"
+          className="flex min-w-0 flex-wrap items-end gap-2 max-sm:basis-full sm:flex-1"
         >
           <input
             type="hidden"
@@ -200,7 +200,7 @@ export function TaskFilters({
           </Button>
         </form>
       </div>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 md:grid-cols-3 xl:flex xl:flex-wrap max-xl:[&>div]:w-full">
         <div className="min-w-48 flex-1 space-y-1">
           <Label htmlFor="filter-q">Search</Label>
           <Input

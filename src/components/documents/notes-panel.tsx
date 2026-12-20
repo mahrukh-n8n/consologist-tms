@@ -185,7 +185,7 @@ export function NotesPanel({
   const blocked = pending || !!unsaved || (selection?.quote.length ?? 0) > 8000;
   return (
     <>
-      <div className="shrink-0 border-b border-border bg-background px-2 py-1">
+      <div className="max-h-[45%] shrink-0 overflow-auto border-b border-border bg-background px-2 py-1">
         {chart && (
           <div className="flex items-center justify-between">
             <strong>Diagram notes</strong>
@@ -301,7 +301,7 @@ export function NotesPanel({
       </div>
       <div
         ref={list}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 [overflow-wrap:anywhere]"
       >
         {canManage && (
           <div hidden={!!moving} className="space-y-2">

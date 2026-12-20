@@ -151,7 +151,7 @@ export function ArchivedPanel({
                 <div className="min-w-0">
                   <Link
                     href={`/tasks/${task.id}`}
-                    className="truncate font-bold underline"
+                    className="inline-block max-w-full py-2 font-bold underline"
                   >
                     {task.title}
                   </Link>

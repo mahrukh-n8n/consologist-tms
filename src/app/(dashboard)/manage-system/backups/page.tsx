@@ -74,7 +74,7 @@ export default async function BackupsPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
-                <thead>
+                <thead className="max-lg:sr-only">
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="py-2 pr-4">File</th>
                     <th className="py-2 pr-4">Sources</th>
@@ -87,10 +87,10 @@ export default async function BackupsPage() {
                   {backups.map((backup) => (
                     <Fragment key={backup.id}>
                     <tr className="border-b last:border-0">
-                      <td className="py-2 pr-4 font-medium">{backup.fileName}</td>
-                      <td className="py-2 pr-4">{backup.sourceCount}</td>
-                      <td className="py-2 pr-4">{backup.storageLocations.join(", ")}</td>
-                      <td className="py-2 pr-4">{backup.createdAt.toISOString().slice(0, 19).replace("T", " ")}</td>
+                      <td data-label="File" className="py-2 pr-4 font-medium">{backup.fileName}</td>
+                      <td data-label="Sources" className="py-2 pr-4">{backup.sourceCount}</td>
+                      <td data-label="Storage" className="py-2 pr-4">{backup.storageLocations.join(", ")}</td>
+                      <td data-label="Created" className="py-2 pr-4">{backup.createdAt.toISOString().slice(0, 19).replace("T", " ")}</td>
                       <td className="py-2 pr-4 text-right">
                         <form action={deleteBackupAction}>
                           <input type="hidden" name="id" value={backup.id} />

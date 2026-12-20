@@ -30,7 +30,7 @@ export function InviteForm() {
         <SearchableSelect
           id="role"
           noClear
-          className="w-40"
+          className="w-full sm:w-40"
           value={role}
           onChange={setRole}
           options={[

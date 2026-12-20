@@ -34,7 +34,7 @@ export function TagForm({
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="taskId" value={taskId} />
-      <div className="min-w-56 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
         <Label htmlFor="tags">Add tags</Label>
         <TagInput id="tags" />
       </div>

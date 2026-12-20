@@ -29,7 +29,7 @@ export default async function AuditPage({
         <p className="text-sm text-muted-foreground">Immutable write, permission and alert evidence.</p>
       </div>
 
-      <div className="flex gap-2 text-sm">
+      <div className="flex flex-wrap gap-2 text-sm">
         {TABS.map(([key, label]) => (
           <a
             key={key}
@@ -88,7 +88,7 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">No records.</p>;
   return (
     <table className="w-full min-w-[640px] text-sm">
-      <thead>
+      <thead className="max-lg:sr-only">
         <tr className="border-b text-left text-muted-foreground">
           {head.map((h) => <th key={h} className="py-2 pr-4">{h}</th>)}
         </tr>
@@ -96,7 +96,7 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
       <tbody>
         {rows.map((row, index) => (
           <tr key={index} className="border-b last:border-0">
-            {row.map((cell, i) => <td key={i} className="py-2 pr-4">{cell}</td>)}
+            {row.map((cell, i) => <td key={i} data-label={head[i]} className="py-2 pr-4">{cell}</td>)}
           </tr>
         ))}
       </tbody>

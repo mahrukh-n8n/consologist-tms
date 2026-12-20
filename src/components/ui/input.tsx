@@ -9,7 +9,7 @@ export const Input = React.forwardRef<
     type={type}
     data-compact={compact}
     className={cn(
-      "block-input flex w-full text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+      "block-input max-md:text-base flex w-full text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}
     ref={ref}

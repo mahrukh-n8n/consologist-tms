@@ -58,8 +58,8 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="section-gap">
-      <section className="block-card relative overflow-hidden p-6 sm:p-8">
+    <div className="section-gap min-w-0 wrap-anywhere max-sm:gap-5!">
+      <section className="block-card relative overflow-hidden p-4 sm:p-8">
         <div
           className="absolute -right-8 -top-8 size-40 rounded-full border-2 border-ink bg-lime opacity-70"
           aria-hidden
@@ -74,7 +74,7 @@ export default async function DashboardPage() {
           <p className="page-subtitle mt-3">
             Here is what is moving across {company.name} right now.
           </p>
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 grid grid-cols-1 gap-3 max-sm:[&>a]:justify-center sm:flex sm:flex-wrap sm:gap-2">
             <Link
               href="/tasks"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-ink bg-accent px-4 font-extrabold uppercase shadow-[4px_4px_0_var(--ink)] transition hover:-translate-y-0.5"
@@ -99,14 +99,14 @@ export default async function DashboardPage() {
             className="stat-block block-lift"
           >
             <div className={`stat-accent ${ACCENTS[index % ACCENTS.length]}`} />
-            <div className="flex items-start justify-between p-5">
+            <div className="flex items-start justify-between p-3 sm:p-5">
               <div>
                 <p className="eyebrow text-muted-foreground">{stat.label}</p>
-                <p className="font-heading text-5xl font-black leading-none">
+                <p className="font-heading text-3xl leading-none font-black sm:text-5xl">
                   {stat.value}
                 </p>
               </div>
-              <span className="flex size-10 items-center justify-center rounded-xl border-2 border-ink bg-card">
+              <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-card sm:flex">
                 <stat.icon className="size-5" />
               </span>
             </div>
@@ -114,13 +114,13 @@ export default async function DashboardPage() {
         ))}
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle>Up next</CardTitle>
             <Link
               href="/tasks"
-              className="text-xs font-extrabold uppercase underline"
+              className="inline-flex items-center text-xs font-extrabold uppercase underline max-lg:min-h-11"
             >
               All tasks
             </Link>
@@ -135,10 +135,10 @@ export default async function DashboardPage() {
                 <Link
                   key={task.id}
                   href={`/tasks/${task.id}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border-2 border-ink bg-card px-3 py-2 shadow-[2px_2px_0_var(--ink)] transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_var(--ink)]"
+                  className="flex flex-col gap-2 rounded-xl border-2 border-ink bg-card px-3 py-2 shadow-[2px_2px_0_var(--ink)] transition hover:-translate-y-0.5 hover:shadow-[4px_4px_0_var(--ink)] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-bold">{task.title}</p>
+                    <p className="font-bold lg:truncate">{task.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {task.assignees.map((a) => a.user.fullName).join(", ") ||
                         "Unassigned"}{" "}
@@ -148,9 +148,9 @@ export default async function DashboardPage() {
                         : "no due date"}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex flex-wrap items-start gap-1 lg:max-w-[55%] lg:shrink-0 lg:justify-end">
                     {task.tags.slice(0, 2).map(({ tag }) => (
-                      <span key={tag.id} className="chip chip-cyan">
+                      <span key={tag.id} className="chip chip-cyan max-w-full whitespace-normal!">
                         {tag.title}
                       </span>
                     ))}

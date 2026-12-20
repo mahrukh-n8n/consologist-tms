@@ -19,9 +19,9 @@ export default async function DiscussionsPage({ searchParams }: { searchParams: 
       <Card><CardHeader><CardTitle>New discussion</CardTitle></CardHeader><CardContent>
         {projects.length === 0 ? <p className="text-sm text-muted-foreground">Create a project first.</p> : (
           <NotifyForm action={createDiscussionAction} actionId="create-discussion" submitLabel="Add discussion" successTitle="Discussion created" errorTitle="Discussion not created"
-            className="space-y-3"
+            className="grid grid-cols-1 gap-3 sm:[&>button]:justify-self-start [&>div]:min-w-0 [&_.mdxeditor-toolbar]:overflow-x-auto"
             fields={[
-              { kind: "select", name: "projectId", label: "Project", required: true, options: projects.map((p) => ({ value: String(p.id), label: p.name })) },
+              { kind: "select", name: "projectId", label: "Project", required: true, noClear: true, defaultValue: projects.find((p) => p.id === projectId)?.id.toString(), options: projects.map((p) => ({ value: String(p.id), label: p.name })) },
               { kind: "text", name: "title", label: "Title", required: true },
               { kind: "markdown", name: "body", label: "Body", placeholder: "Write the discussion — headings, lists, links" },
             ]} />
@@ -29,10 +29,10 @@ export default async function DiscussionsPage({ searchParams }: { searchParams: 
       </CardContent></Card>
       <Card><CardHeader><CardTitle>Recent ({discussions.length})</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">
         {discussions.length === 0 ? <p className="text-muted-foreground">No discussions.</p> : discussions.map((d) => (
-          <div key={d.id} className="rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)]">
+          <div key={d.id} className="rounded-xl border-2 border-ink bg-card p-2 [overflow-wrap:anywhere] shadow-[2px_2px_0_var(--ink)]">
             <p className="font-medium">{d.title}</p>
             <p className="text-xs text-muted-foreground">{d.project.name} · {d.createdAt.toISOString().slice(0,10)}</p>
-            {d.body ? <MarkdownView markdown={d.body} className="mt-1 text-muted-foreground" /> : null}
+            {d.body ? <MarkdownView markdown={d.body} className="mt-1 overflow-x-auto text-muted-foreground" /> : null}
           </div>
         ))}
       </CardContent></Card>

@@ -8,8 +8,8 @@ import { createWorkspaceAction } from "./actions";
 export default async function NewCompanyPage() {
   await requireAuth();
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <Card className="w-full max-w-md">
+    <main className="flex min-h-dvh items-center justify-center p-4 sm:p-6 wrap-anywhere max-lg:[&_input]:text-base">
+      <Card className="mt-[env(safe-area-inset-top)] w-full min-w-0 max-w-md">
         <CardHeader>
           <CardTitle>Create a workspace</CardTitle>
           <CardDescription>You are not a member of a workspace yet.</CardDescription>

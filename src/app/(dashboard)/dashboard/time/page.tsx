@@ -13,18 +13,18 @@ export default async function TimePage() {
   ]);
   const total = records.reduce((sum, r) => sum + r.minutes, 0);
   return (
-    <div className="section-gap">
+    <div className="section-gap min-w-0 wrap-anywhere max-sm:gap-5!">
       <h1 className="page-title">Time</h1>
-      <Card><CardHeader><CardTitle>Log time</CardTitle></CardHeader><CardContent>
+      <Card><CardHeader><CardTitle>Log time</CardTitle></CardHeader><CardContent className="pt-4">
         {projects.length === 0 ? <p className="text-sm text-muted-foreground">Create a project first.</p> : (
           <TimeCreateForm projects={projects} />
         )}
       </CardContent></Card>
-      <Card><CardHeader><CardTitle>Total {Math.floor(total/60)}h {total%60}m ({records.length} records)</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">
+      <Card><CardHeader><CardTitle>Total {Math.floor(total/60)}h {total%60}m ({records.length} records)</CardTitle></CardHeader><CardContent className="space-y-2 pt-4 text-sm">
         {records.length === 0 ? <p className="text-muted-foreground">No time records.</p> : records.map((r) => (
-          <div key={r.id} className="flex items-center justify-between rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)]">
+          <div key={r.id} className="flex flex-col gap-1 rounded-xl border-2 border-ink bg-card p-2 shadow-[2px_2px_0_var(--ink)] sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <span>{r.description || "Time entry"} · {r.project.name}</span>
-            <span className="text-xs text-muted-foreground">{r.date.toISOString().slice(0,10)} · {r.minutes}m</span>
+            <span className="shrink-0 text-muted-foreground sm:text-xs">{r.date.toISOString().slice(0,10)} · {r.minutes}m</span>
           </div>
         ))}
       </CardContent></Card>

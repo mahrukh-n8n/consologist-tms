@@ -57,7 +57,7 @@ export default async function ProjectsPage() {
   }
 
   return (
-    <div className="section-gap">
+    <div className="section-gap min-w-0 [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow text-primary">Structure</p>
@@ -66,13 +66,13 @@ export default async function ProjectsPage() {
             Groups hold projects. Projects hold tasks, documents and files.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <span className="chip chip-purple">{groups.length} groups</span>
           <span className="chip chip-lime">{projectCount} projects</span>
         </div>
       </header>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -86,6 +86,7 @@ export default async function ProjectsPage() {
             <NotifyForm
               action={createGroupAction}
               actionId="create-group"
+              className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
               submitLabel="Create group"
               successTitle="Group created"
               errorTitle="Group not created"
@@ -123,11 +124,13 @@ export default async function ProjectsPage() {
                 submitLabel="Create project"
                 successTitle="Project created"
                 errorTitle="Project not created"
-                className="grid gap-3 sm:grid-cols-2"
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                 fields={[
                   {
                     kind: "select",
                     name: "groupId",
+                    noClear: true,
+                    className: "min-w-0 space-y-1",
                     label: "Group",
                     required: true,
                     options: groups.map((g) => ({
@@ -171,9 +174,9 @@ export default async function ProjectsPage() {
         ) : (
           groups.map((group, index) => (
             <Card key={group.id}>
-              <CardHeader className="flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <FolderOpen className="size-5" /> {group.name}
+              <CardHeader className="items-start sm:flex-row sm:items-center sm:justify-between">
+                <CardTitle className="flex min-w-0 max-w-full items-center gap-2">
+                  <FolderOpen className="size-5 shrink-0" /> <span>{group.name}</span>
                 </CardTitle>
                 <span className="chip chip-paper">
                   {group.projects.length} projects
@@ -185,7 +188,7 @@ export default async function ProjectsPage() {
                     No projects in this group.
                   </p>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {group.projects.map((project, projectIndex) => (
                       <article
                         key={project.id}
@@ -204,7 +207,7 @@ export default async function ProjectsPage() {
                               className="mt-1 line-clamp-2 text-xs text-muted-foreground"
                             />
                           ) : null}
-                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold">
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold max-lg:gap-y-1 max-lg:[&>a]:inline-flex max-lg:[&>a]:min-h-11 max-lg:[&>a]:items-center max-lg:[&>a]:px-1">
                             <Link
                               className="underline"
                               href={`/tasks?projectId=${project.id}`}

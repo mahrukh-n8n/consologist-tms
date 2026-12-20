@@ -1,3 +1,4 @@
+import styles from "./tasks.module.css";
 import Link from "next/link";
 import { CircleHelp, Grid2x2, LayoutGrid, List, Table2 } from "lucide-react";
 import { requireCompany } from "@/lib/company/require-company";
@@ -297,14 +298,14 @@ export default async function TasksPage({
         name: status.name,
       }))}
     >
-      <div className="space-y-3">
+      <div className={`${styles.surface} space-y-3`}>
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="eyebrow text-primary">Work board</p>
             <h1 className="page-title">Tasks</h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border border-border bg-card p-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 rounded-xl border border-border bg-card p-1 sm:inline-flex sm:w-auto">
               {[
                 { key: "list", label: "List", icon: List },
                 { key: "board", label: "Board", icon: LayoutGrid },
@@ -315,7 +316,7 @@ export default async function TasksPage({
                   key={item.key}
                   href={viewHref(item.key)}
                   aria-current={view === item.key ? "page" : undefined}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold uppercase ${view === item.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold uppercase max-lg:min-h-11 ${view === item.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
                 >
                   <item.icon className="size-3.5" /> {item.label}
                 </Link>
@@ -444,7 +445,7 @@ export default async function TasksPage({
         {pages > 1 && (
           <nav
             aria-label="Task pages"
-            className="flex items-center gap-3 text-sm"
+            className="flex flex-wrap items-center gap-3 text-sm [&_a]:py-3"
           >
             {page > 1 && (
               <Link

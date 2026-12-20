@@ -125,7 +125,7 @@ export function InlineTitle({
   }
 
   const depth = task.depth ?? 0;
-  const indent = depth > 0 ? { paddingLeft: depth * 14 } : undefined;
+  const indent = depth > 0 ? { paddingLeft: Math.min(depth, 3) * 14 } : undefined;
 
   if (editing) {
     return (
@@ -169,7 +169,7 @@ export function InlineTitle({
       className="flex min-w-0 flex-col gap-0.5 [td_&]:max-w-80"
       style={indent}
     >
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="task-title-row flex min-w-0 items-center gap-1">
         {task.parentId ? (
           <CornerDownRight
             className="size-3 shrink-0 text-muted-foreground"

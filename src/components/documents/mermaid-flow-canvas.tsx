@@ -136,7 +136,7 @@ export function useChartNotes(source:string, expanded:boolean, exit: () => void,
   const toggle = notesContext && (
     <Button type="button" size="sm" variant="outline" onClick={()=>setNotesOpen(!notesVisible)}
       aria-expanded={notesVisible} aria-label={notesVisible ? "Hide diagram notes" : "Show diagram notes"}>
-      <MessageSquare />{notesVisible ? "Hide notes" : "Show notes"}
+      <MessageSquare /><span>{notesVisible ? "Hide notes" : "Show notes"}</span>
     </Button>
   );
   const rail = notesContext && notesVisible && (
@@ -225,7 +225,7 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
           size="sm"
           variant="outline"
           onClick={() => {
-            if (!expanded) setFullscreenOpen(true);
+            if (!expanded) setFullscreenOpen(window.matchMedia('(min-width: 768px)').matches);
             setExpanded(!expanded);
           }}
           aria-label={expanded ? "Exit full screen" : "Full screen diagram"}

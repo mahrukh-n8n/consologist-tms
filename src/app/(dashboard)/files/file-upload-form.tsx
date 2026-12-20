@@ -18,15 +18,15 @@ export function FileUploadForm({ projects }: { projects: { id: number; name: str
   }, [state]);
   if (projects.length === 0) return <p className="text-sm text-muted-foreground">Create a project first.</p>;
   return (
-    <form ref={ref} action={action} className="flex flex-wrap items-end gap-3">
-      <div className="space-y-1">
+    <form ref={ref} action={action} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="min-w-0 max-w-full space-y-1 sm:max-w-xs">
         <Label htmlFor="projectId">Project</Label>
         <SearchableSelect id="projectId" noClear value={projectId} onChange={setProjectId} options={projects.map((p) => ({ value: String(p.id), label: p.name }))} />
         <input type="hidden" name="projectId" value={projectId} />
       </div>
-      <div className="space-y-1">
+      <div className="min-w-0 max-w-full space-y-1">
         <Label htmlFor="file">File</Label>
-        <Input id="file" name="file" type="file" required />
+        <Input id="file" name="file" type="file" className="min-w-0 truncate max-lg:min-h-11" required />
       </div>
       <Button type="submit" disabled={pending}>{pending ? "Uploading…" : "Upload"}</Button>
     </form>

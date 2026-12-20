@@ -177,10 +177,11 @@
 
 html {
   color-scheme: light dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
-  overflow-x: clip;
   background:
     radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--purple) 14%, transparent) 0 18%, transparent 19%),
     radial-gradient(circle at 88% 22%, color-mix(in srgb, var(--pink) 12%, transparent) 0 14%, transparent 15%),
@@ -218,9 +219,11 @@ body {
 .block-lift {
   transition: transform var(--motion) ease, box-shadow var(--motion) ease;
 }
-.block-lift:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: var(--block-shadow-lg);
+@media (hover: hover) {
+  .block-lift:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--block-shadow-lg);
+  }
 }
 
 .page-title {
@@ -309,6 +312,32 @@ body {
 
 .section-gap { display: flex; flex-direction: column; gap: 3rem; }
 .grid-gap { display: grid; gap: 1.25rem; }
+
+@media (width < 40rem) {
+  .section-gap { gap: 1.5rem; }
+  .grid-gap { gap: 1rem; }
+  .page-title, [data-theme="flat"] .page-title {
+    font-size: clamp(1.5rem, 7vw, 1.85rem);
+    line-height: 1.12;
+  }
+  .page-title, .page-subtitle, .eyebrow, .stat-block, .chip {
+    overflow-wrap: anywhere;
+  }
+  .chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .block-card, .block-card-flat, .grid-gap > * { min-width: 0; }
+}
+
+/* Keep native field focus from zooming the entire page on touch devices. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea, select {
+    font-size: max(1rem, 16px);
+    scroll-margin-block: 1rem;
+  }
+}
 
 .block-table {
   width: 100%;
