@@ -129,6 +129,11 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
             const { width, height } = root.viewBox.baseVal;
             if (!(width > 0 && height > 0))
               throw new Error("Missing diagram bounds");
+            // An <img> SVG with width="100%" has a 300x150 intrinsic size, so the
+            // browser rasterizes it small and upscales it. Pin the real size.
+            root.setAttribute("width", String(width));
+            root.setAttribute("height", String(height));
+            root.style.removeProperty("max-width");
             if (!cancelled)
               setResult({
                 source, theme, width,

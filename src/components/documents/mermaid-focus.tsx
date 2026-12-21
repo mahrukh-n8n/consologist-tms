@@ -35,6 +35,36 @@ export function MermaidFocus({ diagramKey, items, onSelect }: {
 
     // Let initial fitView and SVG hit-target measurement finish first.
     let frame = 0;
+    let measured = { width: 0, height: 0 };
+    let settles = 0;
+    const apply = () => {
+      const target = root.querySelector(selector);
+      if (!target) return;
+      const { clientWidth, clientHeight } = root;
+      if (!clientWidth || !clientHeight) return;
+      const bounds = target.getBoundingClientRect();
+      if (!(bounds.width || bounds.height)) return;
+      measured = { width: clientWidth, height: clientHeight };
+      const center = screenToFlowPosition({
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2,
+      });
+      const zoom = Math.min(2, 0.75 * getZoom() * Math.min(
+        clientWidth / bounds.width, clientHeight / bounds.height,
+      ));
+      void setViewport({
+        x: clientWidth / 2 - center.x * zoom,
+        y: clientHeight / 2 - center.y * zoom,
+        zoom,
+      });
+    };
+    // A selected node opens toolbars that change the pane height, so re-center
+    // while the pane settles instead of trusting the first measurement.
+    const settle = () => {
+      if (root.clientWidth !== measured.width ||
+          root.clientHeight !== measured.height) apply();
+      if (++settles < 9) frame = requestAnimationFrame(settle);
+    };
     const focus = () => {
       const target = root.querySelector(selector);
       if (!target) return;
@@ -49,21 +79,11 @@ export function MermaidFocus({ diagramKey, items, onSelect }: {
       if (!(bounds.width || bounds.height) ||
           !root.clientWidth || !root.clientHeight) return;
       observer.disconnect();
-      const center = screenToFlowPosition({
-        x: bounds.left + bounds.width / 2,
-        y: bounds.top + bounds.height / 2,
-      });
-      const zoom = Math.min(2, 0.75 * getZoom() * Math.min(
-        root.clientWidth / bounds.width, root.clientHeight / bounds.height,
-      ));
       handled.current = focusRequest;
-      void setViewport({
-        x: root.clientWidth / 2 - center.x * zoom,
-        y: root.clientHeight / 2 - center.y * zoom,
-        zoom,
-      });
+      apply();
       root.scrollIntoView({ block: "center", inline: "nearest" });
       onFocusHandled?.(focusRequest);
+      frame = requestAnimationFrame(settle);
     };
     const observer = new MutationObserver(() => {
       cancelAnimationFrame(frame);
