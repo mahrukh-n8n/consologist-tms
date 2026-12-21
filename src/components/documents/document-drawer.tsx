@@ -55,7 +55,7 @@ import {
   makePassage,
 } from "@/lib/documents/passages";
 import type { DocumentAttachmentMeta } from "@/lib/documents/attachment";
-import type { Passage } from "@/lib/documents/schema";
+import type { DiagramAnchor, Passage } from "@/lib/documents/schema";
 import { DiagramNotesProvider, type DiagramNotesContextValue } from "./diagram-notes-context";
 import { createDiagramDrafts } from "./diagram-drafts";
 import { DocumentOutline, useDocumentOutline } from "./outline";
@@ -189,6 +189,7 @@ function DocumentDrawer({
     markdown: document.contentMarkdown,
   });
   const [draftSelection, setDraftSelection] = useState<Passage | null>(null);
+  const [focusRequest, setFocusRequest] = useState<DiagramAnchor | null>(null);
   const [moving, setMoving] = useState<DocumentAttachmentMeta | null>(null);
   const [destination, setDestination] = useState<Passage | null>(null);
   const [moveError, setMoveError] = useState("");
@@ -322,11 +323,15 @@ function DocumentDrawer({
   }
 
   /** Highlight the selected note's passage in pink and bring it into view. */
-  function selectNote(note: DocumentAttachmentMeta, closeOnMobile: boolean) {
+  function selectNote(note: DocumentAttachmentMeta, reveal: boolean) {
     const rootId = rootNoteId(note.id);
     const root = notesById.get(rootId);
     setActiveIds([rootId]);
     const diagramAnchor = root?.passage?.diagram;
+    if (reveal && diagramAnchor) {
+      if (!moving) setDraftSelection(makeDiagramPassage(diagramAnchor, version));
+      setFocusRequest({ ...diagramAnchor });
+    }
     const diagram =
       diagramAnchor &&
       window.document.querySelector<HTMLElement>(
@@ -338,7 +343,7 @@ function DocumentDrawer({
       reader.current
         ?.querySelector<HTMLElement>(`mark[data-note-ids~="${rootId}"]`)
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
-    if (closeOnMobile && window.matchMedia("(max-width: 767px)").matches)
+    if (reveal && window.matchMedia("(max-width: 767px)").matches)
       setPanel(null);
   }
 
@@ -730,6 +735,10 @@ function DocumentDrawer({
     activeNoteIds: activeIds,
     unreadNoteIds: [...unread],
     selectedAnchor: selection?.diagram ?? null,
+    focusRequest,
+    onFocusHandled: (request) => {
+      setFocusRequest((current) => current === request ? null : current);
+    },
     reanchorControls,
     onSelectEntity: (anchor, revealNotes = true) => {
       if (moving) {

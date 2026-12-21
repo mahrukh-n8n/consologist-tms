@@ -62,7 +62,7 @@ type Props = {
   editing: boolean;
   diagramAnchorAvailable: (anchor: DiagramAnchor) => boolean;
   hasRange: (id: number) => boolean;
-  selectNote: (note: Note, close: boolean) => void;
+  selectNote: (note: Note, reveal: boolean) => void;
   highlight: (id: number) => void;
   beginReanchor: (note: Note) => void;
   remove: (note: Note) => void;
@@ -176,8 +176,11 @@ export function NotesPanel({
       chart &&
       notesById.get(rootNoteId(note.id))?.passage?.diagram?.diagramKey ===
         chart.diagramKey;
-    if (chart && (local || !reveal)) return highlight(rootNoteId(note.id));
-    if (chart?.expanded) chart.exit();
+    if (chart && !reveal) return highlight(rootNoteId(note.id));
+    if (chart?.expanded) {
+      if (!local) chart.exit();
+      else if (window.matchMedia("(max-width: 767px)").matches) chart.close();
+    }
     selectNote(note, reveal);
   }
   const unsaved =

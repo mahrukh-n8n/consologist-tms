@@ -1,6 +1,7 @@
 "use client";
 
 import {MermaidItems, type ItemControls} from "./mermaid-items";
+import { MermaidFocus } from "./mermaid-focus";
 import { useEffect, useState } from "react";
 import { MAX_DIAGRAM_EDGES } from "@/lib/documents/diagrams";
 import {
@@ -187,6 +188,7 @@ export function PreviewImage({result,items,onPaneClick}:{result:Diagram|string|u
       fitViewOptions={fit}
     >
       <FitOnResize />
+      {items && <MermaidFocus diagramKey={items.diagramKey} items />}
       <Controls showInteractive={false} fitViewOptions={fit} />
     </ReactFlow>
   );

@@ -186,6 +186,8 @@
 .document-diagram .native-flow .diagram-group-node { pointer-events: none; }
 .document-diagram .native-flow .diagram-group-label { visibility: visible; opacity: 0; pointer-events: auto; }
 .document-diagram .react-flow__node.selected { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 10px; }
+.document-diagram .native-flow .react-flow__node.selected,
+.document-diagram [data-item][aria-pressed="true"] { outline: 3px solid #db2777; outline-offset: 3px; }
 .document-diagram .diagram-node {
   position: relative;
   display: flex;

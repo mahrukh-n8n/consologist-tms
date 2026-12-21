@@ -6,7 +6,9 @@ import {MAX_OFFSET,type LayoutNode,type Offset} from "@/lib/documents/mermaid-la
 import type {DiagramNoteEntry} from "./diagram-notes-context";
 import {MermaidNoteBadges} from "./mermaid-flow-nodes";
 
+
 export type ItemControls={
+ diagramKey:string;
  nodes:LayoutNode[];
  onMove?:(id:string,offset:Offset)=>void;
  onSelect?:(node:LayoutNode)=>void;
@@ -76,6 +78,7 @@ export function MermaidItems({url,width,height,controls}:{url:string;width:numbe
   return {left,top,width:right-left,height:bottom-top,url:`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`};
  },[targets,positions,svg,width,height,url]);
  return <div className="relative" style={{width,height}}>
+
   {/* Measure once in a scriptless isolated document. Never inject SVG into the reader. */}
   {!targets && <iframe title="Measure diagram" aria-hidden tabIndex={-1} sandbox="allow-same-origin" srcDoc={inertFrame} style={{position:'absolute',visibility:'hidden',pointerEvents:'none',width,height,border:0}} onLoad={event=>{
     const doc=event.currentTarget.contentDocument;if(!doc?.body)return;
@@ -94,7 +97,7 @@ export function MermaidItems({url,width,height,controls}:{url:string;width:numbe
      const start=drag.current!;
      return {x:bound(node.offset.x+(e.clientX-start.startX)/start.zoom),y:bound(node.offset.y+(e.clientY-start.startY)/start.zoom)};
     };
-    return <button key={node.id} type="button" data-item={node.id} data-mapped={!!target} aria-label={`${onMove?'Move':'Select'} ${node.label}`} title={node.label}
+    return <button key={node.id} type="button" data-item={node.id} data-mapped={!!target} aria-pressed={selectedId===node.id} aria-label={`${onMove?'Move':'Select'} ${node.label}`} title={node.label}
      className={`nodrag nopan pointer-events-auto absolute touch-none rounded-sm hover:ring-2 focus-visible:ring-2 ${active?'ring-2 ring-pink-500 bg-pink-400/15':'ring-primary'} ${onMove?'cursor-grab active:cursor-grabbing':'cursor-pointer'} ${target?'':'border bg-card px-2 text-xs text-foreground'}`}
      style={{left:(target?.left??0)+pos.x,top:(target?.top??height+8+i*26)+pos.y,width:target?.width,height:target?.height,minWidth:8,minHeight:8,zIndex:moving?.id===node.id?101:undefined}}
      onClick={()=>onSelect?.(node)}

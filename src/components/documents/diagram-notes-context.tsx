@@ -23,6 +23,8 @@ export type DiagramNotesContextValue = {
   activeNoteIds: number[];
   unreadNoteIds: number[];
   selectedAnchor: DiagramAnchor | null;
+  focusRequest?: DiagramAnchor | null;
+  onFocusHandled?: (request: DiagramAnchor) => void;
   renderNotes: (chart: ChartScope) => React.ReactNode;
   reanchorControls?: React.ReactNode;
   onSelectEntity: (anchor: DiagramAnchor | null, revealNotes?: boolean) => void;

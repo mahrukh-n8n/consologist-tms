@@ -69,6 +69,7 @@ import { Button } from "@/components/ui/button";
 import { insertFlowNode, reconnectFlow, type Insertion } from "@/lib/documents/mermaid-topology";
 import { ConnectionTools } from "./mermaid-connection-tools";
 import { useChartNotes } from "./mermaid-flow-canvas";
+import { MermaidFocus } from "./mermaid-focus";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { PreviewImage } from "./mermaid-preview";
 import { Input } from "@/components/ui/input";
@@ -1606,6 +1607,17 @@ export default function MermaidFlowEditor({
               minZoom={0.001}
               maxZoom={4}
             >
+              <MermaidFocus diagramKey={notes.diagramKey} onSelect={({ entityType, entityId }) => {
+                setFlow(current => ({
+                  ...current,
+                  nodes: current.nodes.map(node => ({
+                    ...node, selected: entityType !== "edge" && node.id === entityId,
+                  })),
+                  edges: current.edges.map(edge => ({
+                    ...edge, selected: entityType === "edge" && edge.id === entityId,
+                  })),
+                }));
+              }} />
               {surface.background ?? <Background />}
               {route && editableLink && singleEdgeData && (
                 <ConnectionTools key={singleEdgeData.id} path={route.path} transform={route.transform}

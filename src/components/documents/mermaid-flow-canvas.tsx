@@ -15,6 +15,7 @@ import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Layout, Offset } from "@/lib/documents/mermaid-layout";
 import MermaidPreview, { PreviewImage } from "./mermaid-preview";
+import { MermaidFocus } from "./mermaid-focus";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { useNoteDrafts } from "./notes-panel";
 import { cn } from "@/lib/utils";
@@ -79,12 +80,13 @@ export function useChartNotes(source:string, expanded:boolean, exit: () => void,
   const view = useMemo(() => {
     if(!flow)return null;
     const base = editorView ?? mermaidFlowToReactFlow(flow);
-    if (!notesVisible || (!diagramNotes.length && !selectedAnchor)) return base;
+    if (!notesVisible && editorView) return base;
+    if (!selectedAnchor && (!notesVisible || !diagramNotes.length)) return base;
     const counts = new Map<string, number>();
     const unread = new Map<string, number>();
     const active = new Set(activeNoteIds);
     const activeEntities = new Set<string>();
-    for (const entry of diagramNotes) {
+    for (const entry of notesVisible ? diagramNotes : []) {
       const key = anchorKey(entry.anchor);
       counts.set(key, (counts.get(key) ?? 0) + 1);
       unread.set(key, (unread.get(key) ?? 0) + (entry.unreadCount ?? 0));
@@ -103,6 +105,7 @@ export function useChartNotes(source:string, expanded:boolean, exit: () => void,
         if (!noteCount && !noteActive && !noteSelected) return node;
         return {
           ...node,
+          ...(!editorView && noteSelected && { selected: true }),
           data: { ...node.data, noteCount, unreadCount: unread.get(key), noteActive, noteSelected },
         } as MermaidCanvasNode;
       }),
@@ -114,6 +117,7 @@ export function useChartNotes(source:string, expanded:boolean, exit: () => void,
         if (!noteCount && !noteActive && !noteSelected) return edge;
         return {
           ...edge,
+          ...(!editorView && noteSelected && { selected: true }),
           data: { ...edge.data, noteCount, unreadCount: unread.get(key) },
           className: [
             edge.className,
@@ -244,14 +248,14 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
       >
         {surface.frame}
         {layout ? (
-          <MermaidPreview flow={layout} onPaneClick={clearEntity} items={{nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:notesVisible?selectedAnchor?.entityId:undefined}}/>
+          <MermaidPreview flow={layout} onPaneClick={clearEntity} items={{diagramKey,nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:selectedAnchor?.entityId}}/>
         ) : surface.imageOnly ? (
           <PreviewImage result={surface.image} onPaneClick={clearEntity} />
         ) : (
           <ReactFlow<MermaidCanvasNode, Edge>
             proOptions={{ hideAttribution: true }}
             className={surface.boxes ? 'native-flow' : undefined}
-            nodes={surface.nodes.map((node) => ({ ...node, draggable: false, connectable: false }))}
+            nodes={surface.nodes.map((node) => ({ ...node, selectable: !!notesContext, draggable: false, connectable: false }))}
             edges={surface.edges}
             nodeTypes={mermaidNodeTypes}
             edgeTypes={surfaceEdges}
@@ -283,7 +287,7 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
             nodesConnectable={false}
             nodesFocusable={false}
             edgesFocusable={false}
-            elementsSelectable={false}
+            elementsSelectable={!!notesContext}
             onNodesChange={() => {}}
             onEdgesChange={() => {}}
             fitView
@@ -293,6 +297,7 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
             minZoom={0.001}
             maxZoom={4}
           >
+            <MermaidFocus diagramKey={diagramKey} />
             {surface.background ?? <Background />}
             <Controls showInteractive={false} />
           </ReactFlow>
