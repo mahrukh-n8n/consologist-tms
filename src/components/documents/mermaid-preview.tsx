@@ -13,6 +13,7 @@ import {
 import {
   MAX_MERMAID_SOURCE,
   mermaidLayout,
+  withMermaidLayout,
   type MermaidFlow,
 } from "@/lib/documents/mermaid-flow";
 
@@ -20,7 +21,47 @@ import {
 // even when one document contains diagrams with different themes.
 let queue = Promise.resolve();
 let sequence = 0;
-let elkRegistered = false;
+
+type MermaidApi = typeof import("mermaid")["default"];
+
+// The ELK renderer ships as a separate Mermaid package. Load it on demand and
+// fall back to Dagre if it is unavailable, so a diagram always renders.
+let elkLoader: Promise<boolean> | undefined;
+function registerElk(mermaid: MermaidApi): Promise<boolean> {
+  elkLoader ??= import("@mermaid-js/layout-elk")
+    .then(({ default: elkLayouts }) => {
+      mermaid.registerLayoutLoaders(elkLayouts);
+      return true;
+    })
+    .catch((error: unknown) => {
+      console.warn("ELK layout unavailable, using Dagre", error);
+      return false;
+    });
+  return elkLoader;
+}
+
+// The ELK renderer stringifies its graph for a debug log. Graph nodes can hold
+// DOM elements, which are circular in React apps; keep that log harmless.
+async function renderSvg(
+  mermaid: MermaidApi,
+  id: string,
+  source: string,
+  host: HTMLElement,
+) {
+  const nativeStringify = JSON.stringify;
+  JSON.stringify = ((value: unknown, ...rest: unknown[]) => {
+    try {
+      return nativeStringify(value, ...(rest as []));
+    } catch {
+      return '""';
+    }
+  }) as typeof JSON.stringify;
+  try {
+    return await mermaid.render(id, source, host);
+  } finally {
+    JSON.stringify = nativeStringify;
+  }
+}
 const fit = { padding: 0.12, maxZoom: 1 };
 
 // Mermaid puts independent nodes in one strip. At fit zoom a large strip
@@ -94,15 +135,6 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
           if (cancelled) return;
           const { default: mermaid } = await import("mermaid");
           if (cancelled) return;
-          // The ELK renderer is a separate standard Mermaid package; load it
-          // only for diagrams that ask for it.
-          if (!elkRegistered && mermaidLayout(source) === "elk") {
-            const { default: elkLayouts } = await import(
-              "@mermaid-js/layout-elk"
-            );
-            mermaid.registerLayoutLoaders(elkLayouts);
-            elkRegistered = true;
-          }
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",
@@ -116,11 +148,35 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
             "position:fixed;inset:0;visibility:hidden;pointer-events:none";
           document.body.append(host);
           try {
-            const { svg } = await mermaid.render(
-              `tmsMermaid${++sequence}`,
-              source,
-              host,
-            );
+            const wantsElk = mermaidLayout(source) === "elk";
+            const elkReady = wantsElk ? await registerElk(mermaid) : false;
+            let renderSource =
+              wantsElk && !elkReady
+                ? withMermaidLayout(source, "dagre")
+                : source;
+            let svg: string;
+            try {
+              svg = (
+                await renderSvg(
+                  mermaid,
+                  `tmsMermaid${++sequence}`,
+                  renderSource,
+                  host,
+                )
+              ).svg;
+            } catch (error) {
+              if (!wantsElk || renderSource !== source) throw error;
+              console.warn("ELK render failed, retrying with Dagre", error);
+              renderSource = withMermaidLayout(source, "dagre");
+              svg = (
+                await renderSvg(
+                  mermaid,
+                  `tmsMermaid${++sequence}`,
+                  renderSource,
+                  host,
+                )
+              ).svg;
+            }
             // Mermaid returns HTML-compatible SVG (e.g. <br> in multiline labels).
             // Serialize it as XML before handing it to the SVG image decoder.
             const root = new DOMParser()
@@ -155,7 +211,8 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
             host.remove();
           }
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          console.error("Mermaid render failed", error);
           if (!cancelled)
             setResult({ source, theme, error: "Mermaid could not render this diagram. Check the source syntax." });
         });

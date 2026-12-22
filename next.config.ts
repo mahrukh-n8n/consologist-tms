@@ -37,6 +37,10 @@ const nextConfig: NextConfig = {
     },
   },
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
+  // The ELK Mermaid renderer is loaded on demand; keep it in the standalone image.
+  outputFileTracingIncludes: {
+    "/**": ["./node_modules/@mermaid-js/layout-elk/**"],
+  },
   // Skip type checking during Docker build — validated locally via git hooks
   typescript: { ignoreBuildErrors: true },
 };
