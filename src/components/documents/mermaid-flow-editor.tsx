@@ -82,6 +82,10 @@ import {
   MERMAID_THEMES,
   MERMAID_COLORS as COLORS,
   MERMAID_DIRECTIONS,
+  MERMAID_LAYOUTS,
+  mermaidLayout,
+  withMermaidLayout,
+  type MermaidLayout,
   alignMermaidNodes,
   distributeMermaidNodes,
   mermaidDirection,
@@ -114,6 +118,10 @@ const DIRECTION_LABELS: Record<MermaidDirection, string> = {
   LR: "Left to right",
   BT: "Bottom to top",
   RL: "Right to left",
+};
+const LAYOUT_LABELS: Record<MermaidLayout, string> = {
+  dagre: "Dagre · wide",
+  elk: "ELK · compact",
 };
 const SHAPES: {
   value: MermaidFlowNode["data"]["kind"];
@@ -446,6 +454,7 @@ export default function MermaidFlowEditor({
   const lineCount = sourceValue.split("\n").length;
   const theme = state.theme ?? "default";
   const direction = mermaidDirection(state.source);
+  const layout = mermaidLayout(state.source);
   const route = singleEdgeData && surface.edges.find(edge => edge.id === singleEdgeData.id)?.data;
   const editableLink = singleEdgeData && [singleEdgeData.source, singleEdgeData.target].every(
     id => state.nodes.some(node => node.id === id && !node.data.locked),
@@ -756,6 +765,14 @@ export default function MermaidFlowEditor({
     onChange(nextState);
   }
 
+  function setLayout(next: MermaidLayout) {
+    if (next === layout) return;
+    const source = withMermaidLayout(state.source, next);
+    setDraftSource(source);
+    setParseError(null);
+    onChange({ ...state, source });
+  }
+
   function autoLayout() {
     onChange({
       ...state,
@@ -912,6 +929,26 @@ export default function MermaidFlowEditor({
                 }}
               >
                 {DIRECTION_LABELS[option]}
+              </button>
+            ))
+          }
+        </Menu>
+        <Menu label={`Layout: ${LAYOUT_LABELS[layout]}`} ariaLabel="Diagram layout">
+          {(close) =>
+            MERMAID_LAYOUTS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={cn(
+                  "block w-full rounded px-2 py-1.5 text-left hover:bg-muted",
+                  option === layout && "bg-muted font-semibold",
+                )}
+                onClick={() => {
+                  setLayout(option);
+                  close();
+                }}
+              >
+                {LAYOUT_LABELS[option]}
               </button>
             ))
           }

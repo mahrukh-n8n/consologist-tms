@@ -12,6 +12,7 @@ import {
 } from "@xyflow/react";
 import {
   MAX_MERMAID_SOURCE,
+  mermaidLayout,
   type MermaidFlow,
 } from "@/lib/documents/mermaid-flow";
 
@@ -19,6 +20,7 @@ import {
 // even when one document contains diagrams with different themes.
 let queue = Promise.resolve();
 let sequence = 0;
+let elkRegistered = false;
 const fit = { padding: 0.12, maxZoom: 1 };
 
 // Mermaid puts independent nodes in one strip. At fit zoom a large strip
@@ -92,6 +94,15 @@ export function useMermaidImage(flow?: Pick<MermaidFlow, "source" | "theme">) {
           if (cancelled) return;
           const { default: mermaid } = await import("mermaid");
           if (cancelled) return;
+          // The ELK renderer is a separate standard Mermaid package; load it
+          // only for diagrams that ask for it.
+          if (!elkRegistered && mermaidLayout(source) === "elk") {
+            const { default: elkLayouts } = await import(
+              "@mermaid-js/layout-elk"
+            );
+            mermaid.registerLayoutLoaders(elkLayouts);
+            elkRegistered = true;
+          }
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",

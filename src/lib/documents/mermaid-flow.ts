@@ -41,7 +41,11 @@ export const MERMAID_COLORS = [
 
 /** Stable key for linking notes to entities in one Mermaid source block. */
 export function mermaidDiagramKey(source: string): string {
-  const normalized = source.trim();
+  // Layout, theme and other config directives are presentation only: changing
+  // them must not orphan the notes anchored to this diagram.
+  const normalized = source
+    .replace(/^%%\{\s*[\s\S]*?\}%%\s*$/gm, "")
+    .trim();
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
   for (let index = 0; index < normalized.length; index++) {
@@ -62,6 +66,8 @@ export const MERMAID_THEMES = [
 export const MERMAID_DIRECTIONS = ["TB", "LR", "BT", "RL"] as const;
 export type MermaidTheme = (typeof MERMAID_THEMES)[number];
 export type MermaidDirection = (typeof MERMAID_DIRECTIONS)[number];
+export const MERMAID_LAYOUTS = ["dagre", "elk"] as const;
+export type MermaidLayout = (typeof MERMAID_LAYOUTS)[number];
 
 const idSchema = z
   .string()
@@ -2134,6 +2140,52 @@ export function withMermaidDirection(
       (_, kind: string, space: string) => `${kind}${space || " "}${direction}`,
     );
   return source.replace(/(flowchart|graph)\b/i, `$1 ${direction}`);
+}
+
+/** Mermaid's layout engine request, read from a `%%{init}%%` directive. */
+export function mermaidLayout(source: string): MermaidLayout {
+  return /"defaultRenderer"\s*:\s*"elk[\w.]*"/i.test(source) ||
+    /defaultRenderer\s*:\s*['"]?elk[\w.]*/i.test(source)
+    ? "elk"
+    : "dagre";
+}
+
+/** Keep the layout engine in the source so standard Mermaid readers agree. */
+export function withMermaidLayout(
+  source: string,
+  layout: MermaidLayout,
+): string {
+  const blocks = /^%%\{\s*init\s*:[\s\S]*?\}%%\s*$\r?\n?/gm;
+  // Merge every directive into one block: Mermaid honours a single init.
+  const merged: Record<string, unknown> = {};
+  const body = source.replace(blocks, (block) => {
+    try {
+      const config = JSON.parse(
+        block.replace(/^%%\{\s*init\s*:\s*/, "").replace(/\}%%\s*$/, ""),
+      ) as Record<string, unknown>;
+      for (const [key, value] of Object.entries(config ?? {})) {
+        const prior = merged[key];
+        merged[key] =
+          value && typeof value === "object" && prior && typeof prior === "object"
+            ? { ...(prior as object), ...(value as object) }
+            : value;
+      }
+    } catch {
+      // Leave unparsable directives out rather than corrupting the source.
+    }
+    return "";
+  });
+  const flowchart = merged.flowchart as Record<string, unknown> | undefined;
+  if (flowchart) {
+    delete flowchart.defaultRenderer;
+    if (!Object.keys(flowchart).length) delete merged.flowchart;
+  }
+  if (layout === "elk")
+    merged.flowchart = { ...(merged.flowchart as object), defaultRenderer: "elk" };
+  const directive = Object.keys(merged).length
+    ? `%%{init: ${JSON.stringify(merged)}}%%\n`
+    : "";
+  return `${directive}${body.trimStart()}`;
 }
 
 export function relayoutMermaidFlow(
