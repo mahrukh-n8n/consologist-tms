@@ -12,6 +12,7 @@ vi.hoisted(() => {
 vi.mock("@/modules/auth-rbac/middleware/page-access", () => ({
   requirePageAccess: vi.fn(),
   requireWriteGate: async () => ({ needsApproval: false }),
+  getPageApprovalRequired: async () => false,
 }));
 
 it("isolates two keys for one user and honors changes on the next call in an open session", async () => {

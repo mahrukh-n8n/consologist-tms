@@ -25,7 +25,7 @@ export const fileTools: McpToolDefinition[] = [
     description: "Upload a base64 file to Google Drive (max 10 MB) and record its metadata.",
     inputSchema: uploadFileSchema,
     requiredPageKey: "files",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { projectId: number; name: string; mimeType: string; base64: string };
       const bytes = Buffer.from(data.base64, "base64");

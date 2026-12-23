@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
-import { requirePageWrite, requireWriteGate } from "@/modules/auth-rbac/middleware/page-access";
+import { requireProjectPageWrite } from "@/lib/projects/page-write";
 import { gkUpdateTaskDescription } from "@/lib/mutations/tasks";
 import { deleteCommentWithAudit, deleteTaskWithAudit } from "@/lib/audit/delete-with-audit";
 import { attachTags, detachTag, tagTitlesSchema, tagIdSchema } from "@/lib/tasks/tags";
@@ -12,7 +12,7 @@ export type ActionState = { success: boolean; error?: string };
 export async function deleteTaskAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requireWriteGate(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const reason = String(formData.get("reason") ?? "").trim();
     if (!reason) return { success: false, error: "A deletion reason is required." };
     await deleteTaskWithAudit(prisma, { companyId: company.id, actorId: user.id, taskId: Number(formData.get("taskId")), reason });
@@ -23,7 +23,7 @@ export async function deleteTaskAction(_prev: ActionState, formData: FormData): 
 export async function updateTaskDescriptionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const taskId = Number(formData.get("taskId"));
     if (!Number.isInteger(taskId) || taskId <= 0) return { success: false, error: "Invalid task." };
     await prisma.$transaction((tx) =>
@@ -43,7 +43,7 @@ export async function updateTaskDescriptionAction(_prev: ActionState, formData: 
 export async function attachTagAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requireWriteGate(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = tagTitlesSchema.safeParse({
       taskId: formData.get("taskId"),
       titles: String(formData.get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean),
@@ -57,11 +57,11 @@ export async function attachTagAction(_prev: ActionState, formData: FormData): P
 
 export async function detachTagAction(formData: FormData): Promise<void> {
   const { user, company } = await requireCompany();
-  await requireWriteGate(user.id, company.id, "tasks");
+  await requireProjectPageWrite(user.id, company.id, "tasks");
   const parsed = tagIdSchema.safeParse({ tagId: formData.get("tagId") });
   const taskId = Number(formData.get("taskId"));
   if (!parsed.success || !Number.isInteger(taskId)) throw new Error("Invalid tag request.");
-  await detachTag(prisma, company.id, taskId, parsed.data.tagId);
+  await detachTag(prisma, company.id, user.id, taskId, parsed.data.tagId);
   revalidatePath(`/tasks/${taskId}`);
 }
 
@@ -69,7 +69,7 @@ export async function detachTagAction(formData: FormData): Promise<void> {
 export async function deleteCommentAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requireWriteGate(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const reason = String(formData.get("reason") ?? "").trim();
     if (!reason) return { success: false, error: "A deletion reason is required." };
     await deleteCommentWithAudit(prisma, {

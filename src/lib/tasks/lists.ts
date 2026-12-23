@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { assertProjectWrite } from "@/lib/projects/access";
 
 type Db = PrismaClient;
 
@@ -55,6 +56,7 @@ export async function gkCreateTaskList(
     select: { id: true },
   });
   if (!project) throw new Error("Project not found in this workspace.");
+  await assertProjectWrite(db, companyId, userId, input.projectId);
 
   const duplicate = await db.taskList.findFirst({
     where: { projectId: input.projectId, name: { equals: input.name, mode: "insensitive" } },
@@ -75,6 +77,7 @@ export async function gkCreateTaskList(
 export async function renameTaskList(
   db: Db,
   companyId: number,
+  userId: number,
   input: z.infer<typeof renameTaskListSchema>
 ) {
   const list = await db.taskList.findFirst({
@@ -82,6 +85,7 @@ export async function renameTaskList(
     select: { id: true, projectId: true },
   });
   if (!list) throw new Error("Task list not found in this workspace.");
+  await assertProjectWrite(db, companyId, userId, list.projectId);
   const duplicate = await db.taskList.findFirst({
     where: { projectId: list.projectId, name: { equals: input.name, mode: "insensitive" }, id: { not: list.id } },
     select: { id: true },
@@ -93,13 +97,15 @@ export async function renameTaskList(
 export async function archiveTaskList(
   db: Db,
   companyId: number,
+  userId: number,
   input: z.infer<typeof archiveTaskListSchema>
 ) {
   const list = await db.taskList.findFirst({
     where: { id: input.listId, project: { group: { companyId } } },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
   if (!list) throw new Error("Task list not found in this workspace.");
+  await assertProjectWrite(db, companyId, userId, list.projectId);
   return db.taskList.update({ where: { id: list.id }, data: { archived: input.archived } });
 }
 
@@ -123,6 +129,7 @@ export async function deleteTaskListWithAudit(
       },
     });
     if (!list) throw new Error("Task list not found in this workspace.");
+    await assertProjectWrite(tx, input.companyId, input.actorId, list.projectId);
     if (list.project.id && (await tx.taskList.count({ where: { projectId: list.projectId } })) <= 1) {
       throw new Error("A project needs at least one task list.");
     }

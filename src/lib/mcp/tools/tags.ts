@@ -50,7 +50,7 @@ export const tagTools: McpToolDefinition[] = [
     description: "Add create-on-the-go tags to a task.",
     inputSchema: tagTitlesSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { taskId: number; titles: string[] };
       await attachTags(ctx.db, ctx.companyId, ctx.userId, data.taskId, data.titles);
@@ -62,10 +62,10 @@ export const tagTools: McpToolDefinition[] = [
     description: "Remove a tag from a task.",
     inputSchema: tagIdSchema.extend({ taskId: tagIdSchema.shape.tagId }),
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { taskId: number; tagId: number };
-      await detachTag(ctx.db, ctx.companyId, data.taskId, data.tagId);
+      await detachTag(ctx.db, ctx.companyId, ctx.userId, data.taskId, data.tagId);
       return commitResult({ detached: true });
     },
   },

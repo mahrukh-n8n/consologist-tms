@@ -26,7 +26,7 @@ export type McpSessionContext = {
 // ── Tool Access ──────────────────────────────────────────────────────────────
 
 /** Access level required to invoke a tool. */
-export type McpAccessLevel = "READ" | "WRITE";
+export type McpAccessLevel = "READ" | "WRITE" | "PROJECT_WRITE";
 
 // ── Staged Response Envelope ─────────────────────────────────────────────────
 
@@ -188,7 +188,11 @@ export type McpToolDefinition<TDb = unknown> = {
    */
   requiredPageKey: string;
 
-  /** READ tools call requirePageAccess; WRITE tools call requireWriteGate. */
+  /**
+   * READ tools call requirePageAccess; WRITE tools call requireWriteGate.
+   * PROJECT_WRITE tools require page read access and let the domain gatekeeper
+   * enforce project-level write/comment access.
+   */
   accessLevel: McpAccessLevel;
 
   /**
@@ -223,7 +227,9 @@ export type McpApiKeyValidator = (
 /**
  * Callback: check and enforce page-level permissions.
  * For READ: calls requirePageAccess. For WRITE: calls requireWriteGate.
- * Returns writeGate for WRITE calls (includes needsApproval).
+ * For PROJECT_WRITE: requires page read access and returns needsApproval; the
+ * domain gatekeeper enforces project-level access.
+ * Returns writeGate for write calls (includes needsApproval).
  */
 export type McpPermissionChecker = (
   userId: number,

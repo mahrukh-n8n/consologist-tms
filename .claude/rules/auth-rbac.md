@@ -183,6 +183,18 @@ export async function createPurchaseOrder(formData: FormData) {
 
 **Update/delete actions that DON'T need approval routing:** Use `requirePageWrite` directly. `requirePageWrite` blocks makers with approval from all non-creation mutations.
 
+### Project-scoped pages (Documents, Tasks, Files)
+
+For project-scoped resources, the project member access override is authoritative:
+`READ_WRITE`, `COMMENT` or `READ_ONLY` applies inside that project regardless of
+the page-level write permission; `INHERIT` follows the workspace role. Server
+actions use `requireProjectPageWrite` / `requireProjectWriteGate` from
+`@/lib/projects/page-write` (page access must still not be `NONE`, and approval
+rules still apply), and the domain gatekeeper calls
+`assertProjectWrite`/`assertProjectComment`. The same `PROJECT_WRITE` access
+level is used by MCP tools for these gates. UI buttons follow the per-project
+access returned by `getProjectAccess`/`getProjectAccessMap`.
+
 ### Delete Access Pattern (for soft-deletes or cascading deletes)
 When deleting requires checking write access, use `getPageAccessLevel()` + compare:
 

@@ -67,7 +67,7 @@ it("reads in thread order without marking, then explicitly marks only the caller
   });
   expect(db.documentNoteRead.upsert).not.toHaveBeenCalled();
   expect(await call("mark_notes_read")).toMatchObject({ kind: "commit", payload: { notesSeenAt: expect.any(String) } });
-  expect(permissionChecker).toHaveBeenCalledWith(9, 8, "documents", "WRITE");
+  expect(permissionChecker).toHaveBeenCalledWith(9, 8, "documents", "PROJECT_WRITE");
   expect(db.documentNoteRead.upsert).toHaveBeenCalledWith(expect.objectContaining({
     where: { documentId_userId: { documentId: 1, userId: 9 } },
   }));

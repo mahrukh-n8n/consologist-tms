@@ -71,11 +71,32 @@ export async function assertProjectAccess(
   if (!project) throw new Error("Project not found in this workspace.");
 }
 
+function resolveProjectAccess(
+  member: { role: ProjectRole; accessOverride: string },
+  workspaceRole: Role | undefined,
+): EffectiveProjectAccess {
+  if (member.role === ProjectRole.OWNER) return "WRITE";
+
+  switch (member.accessOverride) {
+    case "READ_ONLY":
+      return "READ";
+    case "COMMENT":
+      return "COMMENT";
+    case "READ_WRITE":
+      return "WRITE";
+    case "INHERIT":
+    default:
+      if (workspaceRole === Role.READ_ONLY) return "READ";
+      if (workspaceRole === Role.COMMENT) return "COMMENT";
+      return "WRITE";
+  }
+}
+
 /**
  * Effective project access.
  *
  * Workspace admins -> WRITE. Project OWNER -> WRITE. Otherwise the member's
- * per-project override wins; INHERIT falls back to the workspace role.
+ * explicit project override wins; INHERIT falls back to the workspace role.
  */
 export async function getProjectAccess(
   db: Db,
@@ -90,26 +111,53 @@ export async function getProjectAccess(
     select: { role: true, accessOverride: true },
   });
   if (!member) return null;
-  if (member.role === ProjectRole.OWNER) return "WRITE";
-
-  switch (member.accessOverride) {
-    case "READ_ONLY":
-      return "READ";
-    case "COMMENT":
-      return "COMMENT";
-    case "READ_WRITE":
-      return "WRITE";
-    case "INHERIT":
-    default: {
-      const workspace = await db.userCompanyRole.findUnique({
-        where: { userId_companyId: { userId, companyId } },
-        select: { role: true },
-      });
-      if (workspace?.role === Role.READ_ONLY) return "READ";
-      if (workspace?.role === Role.COMMENT) return "COMMENT";
-      return "WRITE";
-    }
+  if (member.accessOverride === "INHERIT") {
+    const workspace = await db.userCompanyRole.findUnique({
+      where: { userId_companyId: { userId, companyId } },
+      select: { role: true },
+    });
+    return resolveProjectAccess(member, workspace?.role);
   }
+  return resolveProjectAccess(member, undefined);
+}
+
+/** Resolve effective project access for several visible projects at once. */
+export async function getProjectAccessMap(
+  db: Db,
+  companyId: number,
+  userId: number,
+  projectIds: number[],
+  seeAll?: boolean,
+): Promise<Map<number, EffectiveProjectAccess>> {
+  const result = new Map<number, EffectiveProjectAccess>();
+  if (projectIds.length === 0) return result;
+  if (seeAll ?? (await canSeeAllProjects(db, userId, companyId))) {
+    for (const id of projectIds) result.set(id, "WRITE");
+    return result;
+  }
+
+  const [workspace, members] = await Promise.all([
+    db.userCompanyRole.findUnique({
+      where: { userId_companyId: { userId, companyId } },
+      select: { role: true },
+    }),
+    db.projectMember.findMany({
+      where: {
+        userId,
+        projectId: { in: projectIds },
+        project: { group: { companyId } },
+      },
+      select: { projectId: true, role: true, accessOverride: true },
+    }),
+  ]);
+
+  for (const member of members) {
+    result.set(
+      member.projectId,
+      resolveProjectAccess(member, workspace?.role),
+    );
+  }
+  return result;
 }
 
 export async function assertProjectWrite(

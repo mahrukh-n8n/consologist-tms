@@ -87,7 +87,7 @@ export const taskTools: McpToolDefinition[] = [
       "Create a task with multiple assignees, status, priority, due date and create-on-the-go tags.",
     inputSchema: createTaskSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as CreateTaskInput;
       const created = await ctx.db.$transaction((tx) =>
@@ -113,7 +113,7 @@ export const taskTools: McpToolDefinition[] = [
       "Update any task field: title, description, project, list, status, priority, due date, custom status, assignees and tags.",
     inputSchema: updateTaskDetailsSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const updated = await ctx.db.$transaction(
         (tx) =>
@@ -132,7 +132,7 @@ export const taskTools: McpToolDefinition[] = [
     description: "Update one task's status.",
     inputSchema: updateTaskStatusSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const updated = await ctx.db.$transaction((tx) =>
         gkUpdateTaskStatus(
@@ -155,7 +155,7 @@ export const taskTools: McpToolDefinition[] = [
       "Add a comment to a task. Assignees receive alerts; @email mentions notify tagged assignees.",
     inputSchema: addCommentSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const comment = await createTaskComment(
         ctx.db,
@@ -197,7 +197,7 @@ export const taskTools: McpToolDefinition[] = [
     description: "Create a task list under a project.",
     inputSchema: createTaskListSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const row = await gkCreateTaskList(
         ctx.db,
@@ -214,7 +214,7 @@ export const taskTools: McpToolDefinition[] = [
       "Delete a task list with an audited snapshot of the list and all its tasks. A project must keep one list.",
     inputSchema: deleteTaskListSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { listId: number; reason: string };
       const audit = await deleteTaskListWithAudit(ctx.db, {
@@ -231,10 +231,10 @@ export const taskTools: McpToolDefinition[] = [
     description: "Rename a task list.",
     inputSchema: renameTaskListSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       return commitResult(
-        await renameTaskList(ctx.db, ctx.companyId, input as never),
+        await renameTaskList(ctx.db, ctx.companyId, ctx.userId, input as never),
       );
     },
   },
@@ -243,10 +243,10 @@ export const taskTools: McpToolDefinition[] = [
     description: "Archive an empty task list.",
     inputSchema: archiveTaskListSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       return commitResult(
-        await archiveTaskList(ctx.db, ctx.companyId, input as never),
+        await archiveTaskList(ctx.db, ctx.companyId, ctx.userId, input as never),
       );
     },
   },
@@ -256,7 +256,7 @@ export const taskTools: McpToolDefinition[] = [
       "Delete a task with an immutable audit snapshot. A reason is required.",
     inputSchema: deleteTaskSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { taskId: number; reason: string };
       const audit = await deleteTaskWithAudit(ctx.db, {
@@ -274,7 +274,7 @@ export const taskTools: McpToolDefinition[] = [
       "Delete a task comment with an immutable audit snapshot. A reason is required.",
     inputSchema: deleteCommentSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { commentId: number; reason: string };
       const audit = await deleteCommentWithAudit(ctx.db, {
@@ -292,7 +292,7 @@ export const taskTools: McpToolDefinition[] = [
       "Archive or restore a task and its subtasks (archived tasks are hidden from default lists).",
     inputSchema: archiveTaskSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const result = await ctx.db.$transaction((tx) =>
         gkSetTaskArchived(tx, ctx.companyId, ctx.userId, input as never),
@@ -306,7 +306,7 @@ export const taskTools: McpToolDefinition[] = [
       "Archive, restore or move one or more tasks. Set listId to an active list in any writable project. Cross-project moves include descendants and retain assignments to destination members. Set parentId separately to reparent or detach.",
     inputSchema: bulkTaskActionSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const result = await ctx.db.$transaction(
         (tx) =>

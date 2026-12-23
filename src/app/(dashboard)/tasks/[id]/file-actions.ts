@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
-import { requirePageWrite, requireWriteGate } from "@/modules/auth-rbac/middleware/page-access";
+import {
+  requireProjectPageWrite,
+  requireProjectWriteGate,
+} from "@/lib/projects/page-write";
 import { MAX_UPLOAD_BYTES, uploadTaskFile } from "@/lib/files/service";
 import { gkDeleteTaskFile } from "@/lib/mutations/task-files";
 
@@ -14,7 +17,7 @@ export async function uploadTaskFileAction(_prev: TaskFileState, formData: FormD
   const taskId = Number(formData.get("taskId"));
   try {
     if (!Number.isInteger(taskId) || taskId <= 0) return { success: false, error: "Invalid task." };
-    const gate = await requireWriteGate(user.id, company.id, "tasks");
+    const gate = await requireProjectWriteGate(user.id, company.id, "tasks");
     if (gate.needsApproval) return { success: false, error: "This action requires approval and is not available here." };
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) return { success: false, error: "Choose a file." };
@@ -36,7 +39,7 @@ export async function deleteTaskFileAction(_prev: TaskFileState, formData: FormD
   const { user, company } = await requireCompany();
   const taskId = Number(formData.get("taskId"));
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const fileId = Number(formData.get("fileId"));
     if (!Number.isInteger(fileId) || fileId <= 0) return { success: false, error: "Invalid attachment." };
     await gkDeleteTaskFile(prisma, company.id, user.id, fileId);

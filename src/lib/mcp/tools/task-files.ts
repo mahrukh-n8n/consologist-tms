@@ -34,7 +34,7 @@ export const taskFileTools: McpToolDefinition[] = [
     description: "Upload a base64 file to Google Drive (max 10 MB) and attach it to a task. Google Drive must be connected.",
     inputSchema: attachSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as z.infer<typeof attachSchema>;
       const bytes = Buffer.from(data.base64, "base64");
@@ -53,7 +53,7 @@ export const taskFileTools: McpToolDefinition[] = [
     description: "Remove a task attachment from the workspace. The Google Drive object is retained.",
     inputSchema: removeSchema,
     requiredPageKey: "tasks",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const { fileId } = input as z.infer<typeof removeSchema>;
       return commitResult(await gkDeleteTaskFile(ctx.db, ctx.companyId, ctx.userId, fileId));

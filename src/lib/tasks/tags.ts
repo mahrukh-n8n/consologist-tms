@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { assertProjectWrite } from "@/lib/projects/access";
 
 export const tagTitlesSchema = z.object({
   taskId: z.coerce.number().int().positive(),
@@ -17,8 +18,9 @@ export function listTags(db: PrismaClient, companyId: number) {
 }
 
 export async function attachTags(db: PrismaClient, companyId: number, userId: number, taskId: number, titles: string[]) {
-  const task = await db.task.findFirst({ where: { id: taskId, project: { group: { companyId } } }, select: { id: true } });
+  const task = await db.task.findFirst({ where: { id: taskId, project: { group: { companyId } } }, select: { id: true, projectId: true } });
   if (!task) throw new Error("Task not found in this workspace.");
+  await assertProjectWrite(db, companyId, userId, task.projectId);
   return db.$transaction(async (tx) => {
     for (const title of [...new Set(titles.map((t) => t.trim()).filter(Boolean))]) {
       const tag = await tx.tag.upsert({
@@ -35,9 +37,10 @@ export async function attachTags(db: PrismaClient, companyId: number, userId: nu
   });
 }
 
-export async function detachTag(db: PrismaClient, companyId: number, taskId: number, tagId: number) {
-  const task = await db.task.findFirst({ where: { id: taskId, project: { group: { companyId } } }, select: { id: true } });
+export async function detachTag(db: PrismaClient, companyId: number, userId: number, taskId: number, tagId: number) {
+  const task = await db.task.findFirst({ where: { id: taskId, project: { group: { companyId } } }, select: { id: true, projectId: true } });
   if (!task) throw new Error("Task not found in this workspace.");
+  await assertProjectWrite(db, companyId, userId, task.projectId);
   await db.taskTag.deleteMany({ where: { taskId, tagId } });
 }
 

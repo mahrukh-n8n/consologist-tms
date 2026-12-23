@@ -175,7 +175,7 @@ export function createMcpServer<TDb = unknown>(
 
       // Approval routing for WRITE tools
       if (
-        tool.accessLevel === "WRITE" &&
+        tool.accessLevel !== "READ" &&
         gateResult &&
         (gateResult as McpWriteGateResult).needsApproval
       ) {

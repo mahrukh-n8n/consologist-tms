@@ -111,7 +111,7 @@ Access levels: `NONE` → `READ_ONLY` → `READ_WRITE`. Effective permission = u
 | any → NONE             | template/override                         | same                          | page redirect / Access Denied                       |
 | approval required      | `PermissionTemplatePage.requiresApproval` | `getPageApprovalRequired`     | creates → PendingApproval; non-create writes denied |
 
-Invariants: server check on full load (`layout.tsx` + `x-pathname`), client guard on soft nav (`PageAccessGuard`), nav filtering is UX only. No permission-assignment UI exists (GAP-09).
+Invariants: server check on full load (`layout.tsx` + `x-pathname`), client guard on soft nav (`PageAccessGuard`), nav filtering is UX only. For project-scoped pages (Documents, Tasks, Files), a project member override (READ_WRITE / COMMENT / READ_ONLY) wins inside that project even when the page permission is READ_ONLY; INHERIT follows the workspace role. Page access NONE still blocks the page, and approval requirements still gate writes. No permission-assignment UI exists (GAP-09).
 
 ## Domain: Task
 

@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
+import { requirePageAccess } from "@/modules/auth-rbac/middleware/page-access";
 import {
-  requirePageAccess,
-  requirePageWrite,
-  requireWriteGate,
-} from "@/modules/auth-rbac/middleware/page-access";
+  requireProjectPageWrite,
+  requireProjectWriteGate,
+} from "@/lib/projects/page-write";
 import {
   attachmentSchema,
   MAX_ATTACHMENT_BYTES,
@@ -59,7 +59,7 @@ export async function createDocumentAction(
 ): Promise<DocumentState> {
   const { user, company } = await requireCompany();
   try {
-    const gate = await requireWriteGate(user.id, company.id, "documents");
+    const gate = await requireProjectWriteGate(user.id, company.id, "documents");
     const parsed = createDocumentSchema.safeParse({
       projectId: formData.get("projectId"),
       title: formData.get("title"),
@@ -70,6 +70,12 @@ export async function createDocumentAction(
         error: parsed.error.issues[0]?.message ?? "Invalid document.",
       };
     if (gate.needsApproval) {
+      await assertProjectWrite(
+        prisma,
+        company.id,
+        user.id,
+        parsed.data.projectId,
+      );
       await prisma.pendingApproval.create({
         data: {
           companyId: company.id,
@@ -99,7 +105,7 @@ export async function updateDocumentAction(
 ): Promise<DocumentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
+    await requireProjectPageWrite(user.id, company.id, "documents");
     const parsed = updateDocumentSchema.safeParse({
       documentId: formData.get("documentId"),
       title: formData.get("title"),
@@ -133,7 +139,7 @@ export async function repairDocumentAction(
 ): Promise<DocumentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
+    await requireProjectPageWrite(user.id, company.id, "documents");
     const parsed = repairDocumentSchema.safeParse({
       documentId: formData.get("documentId"),
       version: formData.get("version"),
@@ -170,7 +176,7 @@ export async function setDocumentArchivedAction(
 ): Promise<DocumentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
+    await requireProjectPageWrite(user.id, company.id, "documents");
     await gkSetDocumentArchived(prisma, company.id, user.id, {
       documentId,
       archived,
@@ -191,7 +197,7 @@ export async function deleteDocumentAction(
 ): Promise<DocumentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
+    await requireProjectPageWrite(user.id, company.id, "documents");
     const parsed = deleteDocumentSchema.safeParse({
       documentId: formData.get("documentId"),
       reason: formData.get("reason"),
@@ -256,7 +262,7 @@ export async function uploadAttachmentAction(
 ): Promise<AttachmentState> {
   const { user, company } = await requireCompany();
   try {
-    const gate = await requireWriteGate(user.id, company.id, "documents");
+    const gate = await requireProjectWriteGate(user.id, company.id, "documents");
     const input = await readDocumentItem(formData);
     if (gate.needsApproval) {
       const doc = await prisma.projectDocument.findFirst({
@@ -301,7 +307,7 @@ export async function uploadAttachmentAction(
 export async function reanchorDocumentNoteAction(rawInput: unknown): Promise<AttachmentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
+    await requireProjectPageWrite(user.id, company.id, "documents");
     const parsed = reanchorNoteSchema.safeParse(rawInput);
     if (!parsed.success) return { success: false, error: "Invalid note or passage." };
     const attachment = await gkReanchorDocumentNote(prisma, company.id, user.id, parsed.data);
@@ -321,7 +327,7 @@ export async function deleteAttachmentAction(
 ): Promise<AttachmentState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "documents");
+    await requireProjectPageWrite(user.id, company.id, "documents");
     const parsed = deleteAttachmentSchema.safeParse({
       attachmentId: formData.get("attachmentId"),
       reason: formData.get("reason") ?? undefined,

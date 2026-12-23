@@ -393,12 +393,13 @@ async function executeTagAttach(
 async function executeTagDetach(
   db: Db,
   payload: Record<string, unknown>,
-  _s: number,
+  submitterId: number,
   companyId: number,
 ) {
   await detachTag(
     db,
     companyId,
+    submitterId,
     Number(payload["taskId"]),
     Number(payload["tagId"]),
   );
@@ -546,19 +547,19 @@ async function executeTaskListCreate(
 async function executeTaskListRename(
   db: Db,
   payload: Record<string, unknown>,
-  _s: number,
+  submitterId: number,
   companyId: number,
 ) {
-  const list = await renameTaskList(db, companyId, payload as never);
+  const list = await renameTaskList(db, companyId, submitterId, payload as never);
   return { entityId: list.id, result: list };
 }
 async function executeTaskListArchive(
   db: Db,
   payload: Record<string, unknown>,
-  _s: number,
+  submitterId: number,
   companyId: number,
 ) {
-  const list = await archiveTaskList(db, companyId, payload as never);
+  const list = await archiveTaskList(db, companyId, submitterId, payload as never);
   return { entityId: list.id, result: list };
 }
 async function executeMarkRead(

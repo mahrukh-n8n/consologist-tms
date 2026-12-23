@@ -204,7 +204,7 @@ export const documentTools: McpToolDefinition[] = [
     description: "Mark all notes on this document read for the authenticated user at execution time. Returns notesSeenAt.",
     inputSchema: getDocumentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const { documentId } = getDocumentSchema.parse(input);
       const notesSeenAt = await markDocumentNotesSeen(ctx.db, ctx.companyId, ctx.userId, documentId);
@@ -216,7 +216,7 @@ export const documentTools: McpToolDefinition[] = [
     description: "Create a project document.",
     inputSchema: createDocumentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const doc = await gkCreateDocument(
         ctx.db,
@@ -234,7 +234,7 @@ export const documentTools: McpToolDefinition[] = [
       MERMAID_FLOW_FORMAT_DESCRIPTION,
     inputSchema: updateDocumentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const doc = await gkUpdateDocument(
         ctx.db,
@@ -251,7 +251,7 @@ export const documentTools: McpToolDefinition[] = [
       "Repair a document that contains raw HTML or angle-bracket links by converting them to plain markdown. Pass the current version.",
     inputSchema: repairDocumentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const doc = await gkRepairDocumentMarkdown(
         ctx.db,
@@ -268,7 +268,7 @@ export const documentTools: McpToolDefinition[] = [
       "Archive a document or restore it to the active list. Its content and attachments are preserved.",
     inputSchema: setDocumentArchivedSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       return commitResult(
         await gkSetDocumentArchived(ctx.db, ctx.companyId, ctx.userId, input),
@@ -281,7 +281,7 @@ export const documentTools: McpToolDefinition[] = [
       "Delete a document with an immutable audit snapshot. A reason is required.",
     inputSchema: deleteDocumentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const data = input as { documentId: number; reason: string };
       const audit = await deleteDocumentWithAudit(ctx.db, {
@@ -299,7 +299,7 @@ export const documentTools: McpToolDefinition[] = [
       "Add a written note to a document. An optional passage identifies rendered text by UTF-16 offset, exact quote and saved document version, or a Mermaid entity by diagramKey, entityType, entityId and label. To reply to a note or reply, pass replyToId instead of passage.",
     inputSchema: textNoteSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       return commitResult(
         await gkAddDocumentAttachment(
@@ -317,7 +317,7 @@ export const documentTools: McpToolDefinition[] = [
       "Attach a base64 audio/image/file (max 5 MB). Audio notes accept a text or Mermaid-entity passage, or a replyToId to record a reply.",
     inputSchema: attachmentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const attachment = await gkAddDocumentAttachment(
         ctx.db,
@@ -334,7 +334,7 @@ export const documentTools: McpToolDefinition[] = [
       "Move a root TEXT or AUDIO note, including a general or orphaned note, without changing IDs, authorship or replies. Read documents.get with includeDiagramAnchors=true. Pass documentId, attachmentId and the exact stored passage as expectedPassage (null if general). For passage use a node/group/edge anchor or {version, start, quote} with the current version and zero-based UTF-16 offset in renderedText. Returns updated attachment metadata. Re-read on conflict.",
     inputSchema: reanchorNoteSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       return commitResult(
         await gkReanchorDocumentNote(ctx.db, ctx.companyId, ctx.userId, input),
@@ -346,7 +346,7 @@ export const documentTools: McpToolDefinition[] = [
     description: "Delete a note or attachment with an audit snapshot. Reason is optional. Delete replies first.",
     inputSchema: deleteAttachmentSchema,
     requiredPageKey: "documents",
-    accessLevel: "WRITE",
+    accessLevel: "PROJECT_WRITE",
     async handler(ctx, input) {
       const { attachmentId, reason } = deleteAttachmentSchema.parse(input);
       await gkDeleteDocumentAttachment(

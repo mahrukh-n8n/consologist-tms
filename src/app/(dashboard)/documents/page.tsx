@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { DOCUMENT_PAGE_SIZE, listDocumentRows } from "@/lib/documents/query";
 import {
   canSeeAllProjects,
+  getProjectAccessMap,
   projectVisibilityWhere,
 } from "@/lib/projects/access";
 import {
@@ -18,7 +19,6 @@ import {
 } from "@/components/ui/card";
 import { NotifyForm } from "@/components/ui/notify-form";
 import {
-  AccessLevel,
   requirePageAccess,
   getPageApprovalRequired,
 } from "@/modules/auth-rbac/middleware/page-access";
@@ -47,13 +47,11 @@ export default async function DocumentsPage({
   });
   if (!filters.success) notFound();
   const { projectId, afterId, archived = false } = filters.data;
-  const [access, needsApproval, seeAll] = await Promise.all([
+  const [, needsApproval, seeAll] = await Promise.all([
     requirePageAccess(user.id, company.id, "documents"),
     getPageApprovalRequired(user.id, company.id, "documents"),
     canSeeAllProjects(prisma, user.id, company.id),
   ]);
-  const canCreate = access === AccessLevel.READ_WRITE;
-  const canManage = canCreate && !needsApproval;
   const [projects, result] = await Promise.all([
     prisma.project.findMany({
       where: {
@@ -71,6 +69,17 @@ export default async function DocumentsPage({
     ),
   ]);
 
+  const accessByProject = await getProjectAccessMap(
+    prisma,
+    company.id,
+    user.id,
+    projects.map((project) => project.id),
+    seeAll,
+  );
+  const writableProjects = projects.filter(
+    (project) => accessByProject.get(project.id) === "WRITE",
+  );
+  const canCreate = !needsApproval && writableProjects.length > 0;
   const documents = result.slice(0, DOCUMENT_PAGE_SIZE);
   function href(showArchived: boolean, cursor?: number) {
     const query = new URLSearchParams();
@@ -112,7 +121,7 @@ export default async function DocumentsPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {projects.length === 0 ? (
+            {writableProjects.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Create a project first.
               </p>
@@ -129,7 +138,7 @@ export default async function DocumentsPage({
                     name: "projectId",
                     label: "Project",
                     required: true,
-                    options: projects.map((p) => ({
+                    options: writableProjects.map((p) => ({
                       value: String(p.id),
                       label: p.name,
                     })),
@@ -176,7 +185,11 @@ export default async function DocumentsPage({
           </p>
         ) : (
           <ul className="block-card divide-y divide-border">
-            {documents.map((doc) => (
+            {documents.map((doc) => {
+              const writable =
+                !needsApproval &&
+                accessByProject.get(doc.project.id) === "WRITE";
+              return (
               <li
                 key={doc.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-4"
@@ -187,7 +200,7 @@ export default async function DocumentsPage({
                       asTitle
                       id={doc.id}
                       title={doc.title}
-                      canManage={canManage}
+                      canManage={writable}
                     />
                   </h2>
                   <p className="text-sm text-muted-foreground">
@@ -200,9 +213,9 @@ export default async function DocumentsPage({
                   <DocumentButton
                     id={doc.id}
                     title={doc.title}
-                    canManage={canManage}
+                    canManage={writable}
                   />
-                  {canManage && (
+                  {writable && (
                     <>
                       <ArchiveDocumentButton
                         document={{ id: doc.id, title: doc.title }}
@@ -215,7 +228,8 @@ export default async function DocumentsPage({
                   )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         <div className="flex flex-wrap gap-3 text-sm font-semibold underline">

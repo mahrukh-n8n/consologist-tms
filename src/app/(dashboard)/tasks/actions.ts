@@ -4,15 +4,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
+import { requirePageAccess } from "@/modules/auth-rbac/middleware/page-access";
 import {
-  requirePageAccess,
-  requirePageWrite,
-  requireWriteGate,
-} from "@/modules/auth-rbac/middleware/page-access";
+  requireProjectPageWrite,
+  requireProjectWriteGate,
+} from "@/lib/projects/page-write";
 import { TASK_INCLUDE, presentTask } from "@/lib/tasks/query";
 import { listTaskFiles } from "@/lib/files/service";
 import { isConnected } from "@/modules/google-drive";
-import { assertProjectMember } from "@/lib/projects/access";
+import {
+  assertProjectComment,
+  assertProjectMember,
+  assertProjectWrite,
+} from "@/lib/projects/access";
 import {
   deleteSavedFilter,
   deleteSavedFilterSchema,
@@ -59,7 +63,7 @@ export async function createTaskAction(
   formData: FormData,
 ): Promise<TaskActionState> {
   const { user, company } = await requireCompany();
-  const gate = await requireWriteGate(user.id, company.id, "tasks");
+  const gate = await requireProjectWriteGate(user.id, company.id, "tasks");
 
   const parsed = createTaskSchema.safeParse({
     projectId: formData.get("projectId"),
@@ -88,6 +92,12 @@ export async function createTaskAction(
   }
 
   if (gate.needsApproval) {
+    await assertProjectWrite(
+      prisma,
+      company.id,
+      user.id,
+      parsed.data.projectId,
+    );
     await prisma.pendingApproval.create({
       data: {
         companyId: company.id,
@@ -130,7 +140,7 @@ export async function updateTaskStatusAction(
   formData: FormData,
 ): Promise<void> {
   const { user, company } = await requireCompany();
-  await requirePageWrite(user.id, company.id, "tasks");
+  await requireProjectPageWrite(user.id, company.id, "tasks");
   const parsed = updateTaskStatusSchema.safeParse({
     taskId: formData.get("taskId"),
     status: formData.get("status"),
@@ -149,7 +159,7 @@ export async function addTaskCommentAction(
   formData: FormData,
 ): Promise<{ success: boolean; error?: string }> {
   const { user, company } = await requireCompany();
-  const gate = await requireWriteGate(user.id, company.id, "tasks");
+  const gate = await requireProjectWriteGate(user.id, company.id, "tasks");
   const parsed = addCommentSchema.safeParse({
     taskId: formData.get("taskId"),
     body: formData.get("body"),
@@ -161,6 +171,15 @@ export async function addTaskCommentAction(
     };
 
   if (gate.needsApproval) {
+    const task = await prisma.task.findFirst({
+      where: {
+        id: parsed.data.taskId,
+        project: { group: { companyId: company.id } },
+      },
+      select: { projectId: true },
+    });
+    if (!task) return { success: false, error: "Task not found in this workspace." };
+    await assertProjectComment(prisma, company.id, user.id, task.projectId);
     await prisma.pendingApproval.create({
       data: {
         companyId: company.id,
@@ -193,7 +212,7 @@ export async function createTaskListAction(
 ): Promise<ListActionState> {
   const { user, company } = await requireCompany();
   try {
-    const gate = await requireWriteGate(user.id, company.id, "tasks");
+    const gate = await requireProjectWriteGate(user.id, company.id, "tasks");
     const parsed = createTaskListSchema.safeParse({
       projectId: formData.get("projectId"),
       name: formData.get("name"),
@@ -204,6 +223,12 @@ export async function createTaskListAction(
         error: parsed.error.issues[0]?.message ?? "Invalid list.",
       };
     if (gate.needsApproval) {
+      await assertProjectWrite(
+        prisma,
+        company.id,
+        user.id,
+        parsed.data.projectId,
+      );
       await prisma.pendingApproval.create({
         data: {
           companyId: company.id,
@@ -232,7 +257,7 @@ export async function renameTaskListAction(
 ): Promise<ListActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = renameTaskListSchema.safeParse({
       listId: formData.get("listId"),
       name: formData.get("name"),
@@ -242,7 +267,7 @@ export async function renameTaskListAction(
         success: false,
         error: parsed.error.issues[0]?.message ?? "Invalid list.",
       };
-    await renameTaskList(prisma, company.id, parsed.data);
+    await renameTaskList(prisma, company.id, user.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
   } catch (error) {
@@ -259,12 +284,12 @@ export async function archiveTaskListAction(
 ): Promise<ListActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = archiveTaskListSchema.safeParse({
       listId: formData.get("listId"),
     });
     if (!parsed.success) return { success: false, error: "Invalid list." };
-    await archiveTaskList(prisma, company.id, parsed.data);
+    await archiveTaskList(prisma, company.id, user.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
   } catch (error) {
@@ -281,7 +306,7 @@ export async function updateTaskDetailsAction(
 ): Promise<TaskActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = updateTaskDetailsSchema.safeParse({
       taskId: formData.get("taskId"),
       projectId: formData.get("projectId"),
@@ -342,7 +367,7 @@ export async function updateTaskInlineAction(
 ): Promise<TaskActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const taskId = Number(formData.get("taskId"));
     if (!Number.isInteger(taskId) || taskId <= 0)
       return { success: false, error: "Invalid task." };
@@ -578,7 +603,7 @@ export async function bulkTaskAction(
 ): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     let payload: unknown;
     try {
       payload = JSON.parse(String(formData.get("payload") ?? "{}"));
@@ -611,7 +636,7 @@ export async function setTaskArchivedAction(
 ): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = archiveTaskSchema.safeParse({
       taskId: formData.get("taskId"),
       archived: formData.get("archived") ?? "true",
@@ -637,7 +662,7 @@ export async function deleteTaskListAction(
 ): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = deleteTaskListSchema.safeParse({
       listId: formData.get("listId"),
       reason: formData.get("reason"),
@@ -710,7 +735,7 @@ export async function bulkDeleteTasksAction(
 ): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const reason = String(formData.get("reason") ?? "").trim();
     if (!reason)
       return { success: false, error: "A deletion reason is required." };
@@ -750,13 +775,13 @@ export async function setTaskListArchivedAction(
 ): Promise<BulkActionState> {
   const { user, company } = await requireCompany();
   try {
-    await requirePageWrite(user.id, company.id, "tasks");
+    await requireProjectPageWrite(user.id, company.id, "tasks");
     const parsed = archiveTaskListSchema.safeParse({
       listId: formData.get("listId"),
       archived: formData.get("archived") ?? "true",
     });
     if (!parsed.success) return { success: false, error: "Invalid task list." };
-    await archiveTaskList(prisma, company.id, parsed.data);
+    await archiveTaskList(prisma, company.id, user.id, parsed.data);
     revalidatePath("/tasks");
     return { success: true };
   } catch (error) {

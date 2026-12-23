@@ -9,6 +9,7 @@ import type {
   McpPermissionChecker,
 } from "@/modules/mcp/types";
 import {
+  getPageApprovalRequired,
   requirePageAccess,
   requireWriteGate,
 } from "@/modules/auth-rbac/middleware/page-access";
@@ -60,6 +61,15 @@ export function createPermissionChecker(
       throw new Error(
         "MCP writes are not enabled for this key. Check My Account.",
       );
+    }
+    if (level === "PROJECT_WRITE") {
+      await requirePageAccess(userId, companyId, pageKey);
+      const needsApproval = await getPageApprovalRequired(
+        userId,
+        companyId,
+        pageKey,
+      );
+      return { needsApproval };
     }
     const gate = await requireWriteGate(userId, companyId, pageKey);
     return { needsApproval: gate.needsApproval };

@@ -198,9 +198,10 @@ export async function gkUpdateTaskDescription(
 ): Promise<Task> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
-    select: { id: true, description: true },
+    select: { id: true, description: true, projectId: true },
   });
   if (!task) throw new Error("Task not found in this workspace.");
+  await assertProjectWrite(tx, companyId, actorId, task.projectId);
   const description = input.description ?? "";
   if (description.length > 100_000)
     throw new Error("Description is limited to 100,000 characters.");
@@ -390,9 +391,10 @@ export async function gkSetTaskArchived(
 ): Promise<{ updated: number }> {
   const task = await tx.task.findFirst({
     where: { id: input.taskId, project: { group: { companyId } } },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
   if (!task) throw new Error("Task not found in this workspace.");
+  await assertProjectWrite(tx, companyId, actorId, task.projectId);
 
   const ids = new Set<number>([task.id]);
   let frontier = [task.id];

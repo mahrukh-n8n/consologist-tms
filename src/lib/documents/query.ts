@@ -51,7 +51,7 @@ export function listDocumentRows(
       title: true,
       updatedAt: true,
       version: true,
-      project: { select: { name: true } },
+      project: { select: { id: true, name: true } },
       _count: { select: { attachments: true } },
     },
     take: DOCUMENT_PAGE_SIZE + 1,
