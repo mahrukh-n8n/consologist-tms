@@ -1,7 +1,34 @@
-.tms-mdx {
+.tms-mdx,
+.tms-mdx [class*="_editorRoot"] {
   --mdxeditor-border-color: var(--border);
   --mdxeditor-toolbar-bg: var(--muted);
+  --basePageBg: var(--card);
+  --baseBase: var(--card);
+  --baseBgSubtle: var(--muted);
+  --baseBg: var(--muted);
+  --baseBgHover: var(--accent);
+  --baseBgActive: var(--accent);
+  --baseLine: var(--border);
+  --baseBorder: var(--border);
+  --baseBorderHover: var(--primary);
+  --baseSolid: var(--muted-foreground);
+  --baseSolidHover: var(--foreground);
+  --baseText: var(--muted-foreground);
+  --baseTextContrast: var(--foreground);
+  --accentBase: var(--accent);
+  --accentBgSubtle: var(--accent);
+  --accentBg: var(--accent);
+  --accentBgHover: var(--accent);
+  --accentBgActive: var(--accent);
+  --accentLine: var(--border);
+  --accentBorder: var(--primary);
+  --accentBorderHover: var(--primary);
+  --accentSolid: var(--primary);
+  --accentSolidHover: var(--primary);
+  --accentText: var(--primary);
+  --accentTextContrast: var(--foreground);
   background: var(--card);
+  color: var(--foreground);
 }
 .tms-mdx [class*="_toolbarRoot"] {
   background: var(--muted) !important;
@@ -15,6 +42,9 @@
   outline: none !important;
   font-family: var(--font-body) !important;
   min-height: var(--tms-min-height, 180px);
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+  caret-color: var(--foreground) !important;
 }
 .tms-prose h1, .tms-prose h2, .tms-prose h3 { font-family: var(--font-heading); font-weight: 800; letter-spacing: -0.02em; }
 .tms-prose h1 { font-size: 1.8rem; margin: 1rem 0 .5rem; }
