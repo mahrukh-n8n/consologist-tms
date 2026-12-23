@@ -118,17 +118,17 @@ export function DeleteCommentForm({
     }
   }, [state, commentId, onDeleted]);
   return (
-    <form action={action} className="mt-1 flex flex-wrap items-end gap-2">
+    <form
+      action={action}
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        if (!window.confirm("Delete this comment? This cannot be undone.")) {
+          event.preventDefault();
+        }
+      }}
+    >
       <input type="hidden" name="commentId" value={commentId} />
       <input type="hidden" name="taskId" value={taskId} />
-      <Input
-        id={`comment-reason-${commentId}`}
-        name="reason"
-        placeholder="Delete reason"
-        compact
-        className="w-40"
-        required
-      />
       <Button
         id={`delete-comment-${commentId}`}
         type="submit"

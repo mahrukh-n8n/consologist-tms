@@ -6,12 +6,11 @@ import { requireCompany } from "@/lib/company/require-company";
 import { prisma } from "@/lib/db";
 import { presentTask, TASK_INCLUDE } from "@/lib/tasks/query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CommentForm } from "./comment-form";
+import { TaskComments } from "./task-comments";
 import { TaskEditButton } from "../task-editor";
 import { TaskInlineEditor } from "./inline-editor";
 import { listCustomStatuses } from "@/lib/tasks/custom-statuses";
-import { MarkdownView } from "@/components/documents/markdown-view";
-import { TagForm, DeleteTaskForm, DeleteCommentForm } from "./task-actions";
+import { TagForm, DeleteTaskForm } from "./task-actions";
 import { detachTagAction } from "./actions";
 import { TaskFiles } from "./task-files";
 import { TaskDescription } from "./task-description";
@@ -104,6 +103,10 @@ export default async function TaskDetailPage({
     listCustomStatuses(prisma, company.id),
   ]);
 
+  const commentMembers =
+    projects
+      .find((project) => project.id === task.projectId)
+      ?.members.map((member) => member.user) ?? [];
   const [comments, files, driveConnected] = await Promise.all([
     prisma.comment.findMany({
       where: { itemType: "task", itemId: taskId },
@@ -283,41 +286,17 @@ export default async function TaskDetailPage({
               <CardTitle>Comments ({comments.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5 pt-4">
-              <CommentForm taskId={taskId} />
-              <div className="space-y-3">
-                {comments.length === 0 ? (
-                  <p className="rounded-xl border-2 border-dashed border-ink p-5 text-center text-sm text-muted-foreground">
-                    No comments yet. Start the thread.
-                  </p>
-                ) : (
-                  comments.map((comment) => (
-                    <div
-                      key={comment.id}
-                      className="rounded-xl border-2 border-ink bg-card p-3 shadow-[3px_3px_0_var(--ink)]"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-extrabold">
-                          {comment.user.fullName}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {comment.createdAt
-                            .toISOString()
-                            .slice(0, 16)
-                            .replace("T", " ")}
-                        </p>
-                      </div>
-                      <MarkdownView
-                        markdown={comment.body}
-                        className="mt-1 text-muted-foreground"
-                      />
-                      <DeleteCommentForm
-                        commentId={comment.id}
-                        taskId={taskId}
-                      />
-                    </div>
-                  ))
-                )}
-              </div>
+              <TaskComments
+                taskId={taskId}
+                members={commentMembers}
+                comments={comments.map((comment) => ({
+                  id: comment.id,
+                  replyToId: comment.replyToId,
+                  body: comment.body,
+                  authorName: comment.user.fullName,
+                  createdAt: comment.createdAt.toISOString(),
+                }))}
+              />
             </CardContent>
           </Card>
         </div>

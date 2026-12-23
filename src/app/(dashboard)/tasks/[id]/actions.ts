@@ -70,13 +70,11 @@ export async function deleteCommentAction(_prev: ActionState, formData: FormData
   const { user, company } = await requireCompany();
   try {
     await requireProjectPageWrite(user.id, company.id, "tasks");
-    const reason = String(formData.get("reason") ?? "").trim();
-    if (!reason) return { success: false, error: "A deletion reason is required." };
     await deleteCommentWithAudit(prisma, {
       companyId: company.id,
       actorId: user.id,
       commentId: Number(formData.get("commentId")),
-      reason,
+      reason: String(formData.get("reason") ?? "").trim(),
     });
     revalidatePath(`/tasks/${Number(formData.get("taskId"))}`);
     return { success: true };

@@ -99,11 +99,28 @@ export type DigestTask = {
   dueAt: Date | null;
 };
 
+export type DigestMention = {
+  taskId: number;
+  taskTitle: string;
+  projectName: string;
+  actorName: string;
+  body: string;
+};
+
 function digestRows(tasks: DigestTask[]): string {
   return tasks
     .map(
       (task) =>
         `<li style="margin:0 0 6px;font-size:14px;color:#374151;">${escapeHtml(task.title)} · ${escapeHtml(task.projectName)}${task.dueAt ? ` · due ${task.dueAt.toISOString().slice(0, 10)}` : ""}</li>`,
+    )
+    .join("");
+}
+
+function mentionRows(mentions: DigestMention[]): string {
+  return mentions
+    .map(
+      (mention) =>
+        `<li style="margin:0 0 10px;font-size:14px;color:#374151;"><a href="${APP_URL}/tasks/${mention.taskId}" style="color:#2f6fe0;font-weight:600;">${escapeHtml(mention.taskTitle)}</a> · ${escapeHtml(mention.projectName)} — <strong>${escapeHtml(mention.actorName)}</strong>: <span style="color:#4b5563;">${escapeHtml(mention.body)}</span></li>`,
     )
     .join("");
 }
@@ -116,9 +133,11 @@ export async function sendDailyDigestEmail(input: {
   overdue: DigestTask[];
   dueSoon: DigestTask[];
   assigned: DigestTask[];
+  mentions?: DigestMention[];
   total: number;
   date: string;
 }) {
+  const mentions = input.mentions ?? [];
   const sections: string[] = [];
   if (input.overdue.length > 0) {
     sections.push(
@@ -135,10 +154,15 @@ export async function sendDailyDigestEmail(input: {
       `<h2 style="margin:18px 0 8px;font-size:16px;color:#111827;">Assigned (${input.assigned.length})</h2><ul style="padding-left:18px;margin:0;">${digestRows(input.assigned)}</ul>`,
     );
   }
+  if (mentions.length > 0) {
+    sections.push(
+      `<h2 style="margin:18px 0 8px;font-size:16px;color:#7c3aed;">You were mentioned (${mentions.length})</h2><ul style="padding-left:18px;margin:0;">${mentionRows(mentions)}</ul>`,
+    );
+  }
 
   await sendEmail({
     to: input.to,
-    subject: `${APP_NAME} daily diary · ${input.date} · ${input.total} task${input.total === 1 ? "" : "s"}`,
+    subject: `${APP_NAME} daily diary · ${input.date} · ${input.total} task${input.total === 1 ? "" : "s"}${mentions.length ? ` · ${mentions.length} mention${mentions.length === 1 ? "" : "s"}` : ""}`,
     html: `
       <h1 style="margin:0 0 8px;font-size:22px;color:#111827;">Your daily diary</h1>
       <p style="margin:0 0 8px;font-size:15px;color:#374151;">Hi ${escapeHtml(input.recipientName)}, here is ${escapeHtml(input.companyName)} for ${input.date}.</p>

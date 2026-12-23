@@ -153,16 +153,16 @@ Google Drive OAuth is blocked until the callback URI is registered.
 Implemented: auth (login/register/session, Google sign-in, forgot/reset password, invitations/accept),
 email module (Resend), workspace shell + RBAC guards,
 backup module (create/preview/restore/delete, DB + filesystem + Drive adapter),
-tasks (statuses, multiple assignees, create-on-the-go tags, comments) with one gatekeeper,
+tasks (statuses, multiple assignees, create-on-the-go tags, threaded comments with project-member @mentions) with one gatekeeper,
 MCP tools (shared gatekeepers): `tasks.list` / `tasks.create` / `tasks.update_status` / `tasks.comment`,
 `backups.list` / `backups.create` / `backups.preview_restore` / `backups.restore` / `backups.delete`,
 `users.list` / `users.invite` / `users.revoke_invitation`,
 `account.get_alert_prefs` / `account.update_alert_prefs`,
-email alerts (due soon, overdue, comment, mention, daily diary digest) for assignees + alert cron.
+email alerts (due soon, overdue, comment, mention, daily diary digest with recent mentions) for assignees/tagged project members + alert cron.
 The digest and due alerts include only open tasks: not `CLOSED` (completed work remains open for review; custom
 statuses are labels and never close a task), not archived, and in an active task list and project. Deleted
 tasks are hard-deleted through the audited path and cannot appear. A member with the digest on receives the
-diary instead of per-task due/overdue mail.
+diary instead of per-task due/overdue or mention mail; the diary includes the member's recent mentions.
 account page with MCP API keys and write toggle.
 
 Next slices follow `../RECONSTRUCTION-SCOPE.md`: discussions, files (Drive), calendar,

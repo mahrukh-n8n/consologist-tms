@@ -78,6 +78,7 @@ export const archiveTaskSchema = z.object({
 export const addCommentSchema = z.object({
   taskId: z.coerce.number().int().positive(),
   body: z.string().trim().min(1, "Comment is required").max(10_000),
+  replyToId: z.coerce.number().int().positive().optional(),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

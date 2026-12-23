@@ -62,10 +62,10 @@ export async function deleteCommentWithAudit(
     companyId: number;
     actorId: number;
     commentId: number;
-    reason: string;
+    reason?: string;
   },
 ) {
-  if (!input.reason.trim()) throw new Error("A deletion reason is required.");
+  const reason = input.reason?.trim() || "Deleted by user";
   return db.$transaction(async (tx) => {
     const projectIds = (
       await tx.project.findMany({
@@ -83,13 +83,16 @@ export async function deleteCommentWithAudit(
       input.actorId,
       comment.projectId,
     );
+    if (await tx.comment.count({ where: { replyToId: comment.id } })) {
+      throw new Error("Delete this comment’s replies first.");
+    }
     const audit = await tx.deletionAudit.create({
       data: {
         companyId: input.companyId,
         actorId: input.actorId,
         entityType: "Comment",
         entityId: comment.id,
-        reason: input.reason.trim(),
+        reason,
         snapshot: { comment },
       },
     });

@@ -18,6 +18,19 @@ export async function gkCreateComment(
   if (!task) throw new Error("Task not found in this workspace.");
   await assertProjectComment(tx, companyId, userId, task.projectId);
 
+  if (input.replyToId) {
+    const parent = await tx.comment.findFirst({
+      where: {
+        id: input.replyToId,
+        projectId: task.projectId,
+        itemType: "task",
+        itemId: task.id,
+      },
+      select: { id: true },
+    });
+    if (!parent) throw new Error("Reply target not found on this task.");
+  }
+
   return tx.comment.create({
     include: { user: { select: { fullName: true } } },
     data: {
@@ -26,6 +39,7 @@ export async function gkCreateComment(
       itemId: task.id,
       userId,
       body: input.body,
+      replyToId: input.replyToId ?? null,
     },
   });
 }

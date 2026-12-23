@@ -109,7 +109,7 @@ export default async function AccountPage() {
                 name="digest"
                 defaultChecked={alertPrefs.digest}
               />
-              Daily diary (one email a day: overdue, due soon, assigned)
+              Daily diary (one email a day: overdue, due soon, assigned, mentions)
             </label>
             <Button type="submit" variant="outline" size="sm">
               Save alert preferences

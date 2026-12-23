@@ -191,11 +191,18 @@ export async function notifyTaskComment(
   const mentionedEmails = new Set(
     [...comment.body.matchAll(MENTION_RE)].map((m) => m[1]!.toLowerCase()),
   );
-  const mentionedAssignees = assignees.filter((u) =>
-    mentionedEmails.has(u.email.toLowerCase()),
-  );
+  const mentionedUsers = mentionedEmails.size
+    ? await db.user.findMany({
+        where: {
+          OR: [...mentionedEmails].map((email) => ({
+            email: { equals: email, mode: "insensitive" as const },
+          })),
+        },
+        select: { id: true, email: true, fullName: true },
+      })
+    : [];
 
-  for (const user of mentionedAssignees) {
+  for (const user of mentionedUsers) {
     if (user.id === comment.userId) continue;
     if (
       !(await canSeeTaskProject(db, companyId, user.id, task.project.members))
@@ -203,6 +210,8 @@ export async function notifyTaskComment(
       continue;
     const prefs = await preferences(db, user.id, companyId);
     if (!prefs.mention) continue;
+    // The daily diary carries today's mentions when enabled.
+    if (prefs.digest) continue;
     await deliver(
       db,
       {
@@ -231,7 +240,7 @@ export async function notifyTaskComment(
       !(await canSeeTaskProject(db, companyId, user.id, task.project.members))
     )
       continue;
-    if (mentionedAssignees.some((m) => m.id === user.id)) continue;
+    if (mentionedEmails.has(user.email.toLowerCase())) continue;
     const prefs = await preferences(db, user.id, companyId);
     if (!prefs.comment) continue;
     await deliver(
@@ -405,28 +414,90 @@ export async function runDailyDigests(
       continue;
     }
 
-    const tasks = await db.task.findMany({
-      where: {
-        archivedAt: null,
-        status: OPEN_TASK_STATUS_FILTER,
-        assignees: { some: { userId: member.userId } },
-        project: {
-          ...projectVisibilityWhere(member.companyId, member.userId, seeAll),
+    const mentionSince = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const [tasks, mentions] = await Promise.all([
+      db.task.findMany({
+        where: {
           archivedAt: null,
+          status: OPEN_TASK_STATUS_FILTER,
+          assignees: { some: { userId: member.userId } },
+          project: {
+            ...projectVisibilityWhere(member.companyId, member.userId, seeAll),
+            archivedAt: null,
+          },
+          list: { archived: false },
         },
-        list: { archived: false },
-      },
-      select: {
-        id: true,
-        title: true,
-        dueAt: true,
-        project: { select: { name: true } },
-      },
-      orderBy: { dueAt: "asc" },
-      take: 200,
+        select: {
+          id: true,
+          title: true,
+          dueAt: true,
+          project: { select: { name: true } },
+        },
+        orderBy: { dueAt: "asc" },
+        take: 200,
+      }),
+      prefs.mention
+        ? db.comment.findMany({
+            where: {
+              project: projectVisibilityWhere(
+                member.companyId,
+                member.userId,
+                seeAll,
+              ),
+              itemType: "task",
+              userId: { not: member.userId },
+              createdAt: { gte: mentionSince, lte: now },
+              body: {
+                contains: `@${member.user.email}`,
+                mode: "insensitive",
+              },
+            },
+            select: {
+              id: true,
+              itemId: true,
+              body: true,
+              user: { select: { fullName: true } },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 20,
+          })
+        : Promise.resolve([]),
+    ]);
+    const mentionTasks = mentions.length
+      ? await db.task.findMany({
+          where: {
+            id: { in: [...new Set(mentions.map((comment) => comment.itemId))] },
+            project: projectVisibilityWhere(
+              member.companyId,
+              member.userId,
+              seeAll,
+            ),
+          },
+          select: {
+            id: true,
+            title: true,
+            project: { select: { name: true } },
+          },
+        })
+      : [];
+    const mentionTaskById = new Map(
+      mentionTasks.map((task) => [task.id, task]),
+    );
+    const mentionRows = mentions.flatMap((comment) => {
+      const task = mentionTaskById.get(comment.itemId);
+      if (!task) return [];
+      return [
+        {
+          taskId: task.id,
+          taskTitle: task.title,
+          projectName: task.project.name,
+          actorName: comment.user.fullName ?? "Someone",
+          body: comment.body.slice(0, 300),
+        },
+      ];
     });
     scanned += tasks.length;
-    if (tasks.length === 0) {
+    if (tasks.length === 0 && mentionRows.length === 0) {
       skipped += 1;
       continue;
     }
@@ -475,6 +546,7 @@ export async function runDailyDigests(
           overdue: overdue.slice(0, 20),
           dueSoon: dueSoon.slice(0, 20),
           assigned: assigned.slice(0, 20),
+          mentions: mentionRows.slice(0, 20),
           total: tasks.length,
           date,
         }),

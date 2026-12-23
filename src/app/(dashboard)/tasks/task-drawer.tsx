@@ -13,14 +13,12 @@ import {
 } from "react";
 import { ExternalLink, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MarkdownView } from "@/components/documents/markdown-view";
 import { notify } from "@/lib/notifications/client";
 import { TaskInlineEditor } from "./[id]/inline-editor";
 import type { TaskProjectOption } from "./task-editor";
 import { TaskDescription } from "./[id]/task-description";
 import { TaskFiles } from "./[id]/task-files";
-import { CommentForm } from "./[id]/comment-form";
-import { DeleteCommentForm } from "./[id]/task-actions";
+import { TaskComments } from "./[id]/task-comments";
 import { getTaskDrawerDataAction, type TaskDrawerData } from "./actions";
 
 type DrawerContextValue = { openTask: (taskId: number) => void };
@@ -286,41 +284,16 @@ export function TaskDrawerProvider({
                     <h3 className="eyebrow text-muted-foreground">
                       Comments ({data.comments.length})
                     </h3>
-                    <CommentForm taskId={data.task.id} onAdded={reload} />
-                    <div className="space-y-2">
-                      {data.comments.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                          No comments yet.
-                        </p>
-                      ) : (
-                        data.comments.map((comment) => (
-                          <div
-                            key={comment.id}
-                            className="rounded-xl border-2 border-ink bg-card p-3 shadow-[2px_2px_0_var(--ink)]"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-sm font-extrabold">
-                                {comment.authorName}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {comment.createdAt
-                                  .slice(0, 16)
-                                  .replace("T", " ")}
-                              </p>
-                            </div>
-                            <MarkdownView
-                              markdown={comment.body}
-                              className="mt-1 text-sm text-muted-foreground"
-                            />
-                            <DeleteCommentForm
-                              commentId={comment.id}
-                              taskId={data.task.id}
-                              onDeleted={reload}
-                            />
-                          </div>
-                        ))
-                      )}
-                    </div>
+                    <TaskComments
+                      taskId={data.task.id}
+                      comments={data.comments}
+                      members={
+                        projects.find(
+                          (project) => project.id === data.task.projectId,
+                        )?.members ?? []
+                      }
+                      onChanged={reload}
+                    />
                   </section>
                 </div>
               ) : null}

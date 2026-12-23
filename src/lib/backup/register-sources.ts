@@ -258,26 +258,43 @@ export function registerBackupSources(): void {
           );
       },
     }),
-    childSource({
-      key: "comments",
-      displayName: "Comments",
-      group: BACKUP_GROUP.CONTENT,
-      dependsOn: ["projects", "users", "tasks", "discussions"],
+    (() => {
+      const source = childSource({
+        key: "comments",
+        displayName: "Comments",
+        group: BACKUP_GROUP.CONTENT,
+        dependsOn: ["projects", "users", "tasks", "discussions"],
 
-      model: (db: any) => db.comment,
-      parentRelation: "project",
-      companyWhere: (companyId) => ({
-        project: { is: { group: { is: { companyId } } } },
-      }),
-      remapFks: (row, idMaps) => {
-        row.projectId = remap(idMaps, "projects", row.projectId);
-        if (row.itemType === "task")
-          row.itemId = remap(idMaps, "tasks", row.itemId);
-        if (row.itemType === "discussion")
-          row.itemId = remap(idMaps, "discussions", row.itemId);
-        row.userId = remap(idMaps, "users", row.userId);
-      },
-    }),
+        model: (db: any) => db.comment,
+        parentRelation: "project",
+        companyWhere: (companyId) => ({
+          project: { is: { group: { is: { companyId } } } },
+        }),
+        remapFks: (row, idMaps) => {
+          row.projectId = remap(idMaps, "projects", row.projectId);
+          if (row.itemType === "task")
+            row.itemId = remap(idMaps, "tasks", row.itemId);
+          if (row.itemType === "discussion")
+            row.itemId = remap(idMaps, "discussions", row.itemId);
+          row.userId = remap(idMaps, "users", row.userId);
+          if (row.replyToId != null)
+            row.replyToId = remap(idMaps, "comments", row.replyToId);
+        },
+      });
+      const importRows = source.import;
+      source.import = async (db, companyId, rows, maps) => {
+        const sorted = [...rows].sort(
+          (a, b) => Number((a as AnyRow).id) - Number((b as AnyRow).id),
+        );
+        await importRows(db, companyId, sorted, maps);
+      };
+      source.export = async (db, companyId) =>
+        db.comment.findMany({
+          where: { project: { group: { companyId } } },
+          orderBy: { id: "asc" },
+        });
+      return source;
+    })(),
     childSource({
       key: "discussions",
       displayName: "Discussions",

@@ -163,6 +163,7 @@ export async function addTaskCommentAction(
   const parsed = addCommentSchema.safeParse({
     taskId: formData.get("taskId"),
     body: formData.get("body"),
+    replyToId: formData.get("replyToId") || undefined,
   });
   if (!parsed.success)
     return {
@@ -480,6 +481,7 @@ export type TaskDrawerData = {
   parentOptions: { id: number; title: string }[];
   comments: {
     id: number;
+    replyToId: number | null;
     body: string;
     authorName: string;
     createdAt: string;
@@ -572,6 +574,7 @@ export async function getTaskDrawerDataAction(
     parentOptions,
     comments: comments.map((comment) => ({
       id: comment.id,
+      replyToId: comment.replyToId,
       body: comment.body,
       authorName: comment.user.fullName,
       createdAt: comment.createdAt.toISOString(),

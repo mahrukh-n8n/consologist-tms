@@ -733,12 +733,16 @@ model Comment {
   itemId    Int      @map("item_id")
   userId    Int      @map("user_id")
   body      String
+  replyToId Int?     @map("reply_to_id")
   createdAt DateTime @default(now()) @map("created_at")
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replyTo Comment?  @relation("CommentReplies", fields: [replyToId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies Comment[] @relation("CommentReplies")
 
   @@index([projectId, itemType, itemId])
+  @@index([replyToId])
   @@map("comments")
 }
 

@@ -49,7 +49,7 @@ const deleteTaskSchema = z.object({
 });
 const deleteCommentSchema = z.object({
   commentId: z.coerce.number().int().positive(),
-  reason: z.string().trim().min(1).max(500),
+  reason: z.string().trim().max(500).optional(),
 });
 
 export const taskTools: McpToolDefinition[] = [
@@ -152,7 +152,7 @@ export const taskTools: McpToolDefinition[] = [
   {
     name: "tasks.comment",
     description:
-      "Add a comment to a task. Assignees receive alerts; @email mentions notify tagged assignees.",
+      "Add a comment or threaded reply to a task (pass replyToId). Assignees receive alerts; @email mentions notify tagged project members; daily diary includes mentions.",
     inputSchema: addCommentSchema,
     requiredPageKey: "tasks",
     accessLevel: "PROJECT_WRITE",
@@ -166,6 +166,7 @@ export const taskTools: McpToolDefinition[] = [
       return commitResult({
         id: comment.id,
         taskId: comment.itemId,
+        replyToId: comment.replyToId,
         body: comment.body,
         createdById: comment.userId,
         authorName: comment.user.fullName,
@@ -271,7 +272,7 @@ export const taskTools: McpToolDefinition[] = [
   {
     name: "tasks.delete_comment",
     description:
-      "Delete a task comment with an immutable audit snapshot. A reason is required.",
+      "Delete a task comment with an immutable audit snapshot after confirmation. A reason is optional.",
     inputSchema: deleteCommentSchema,
     requiredPageKey: "tasks",
     accessLevel: "PROJECT_WRITE",

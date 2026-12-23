@@ -177,7 +177,7 @@ No tag rename/delete/list UI or MCP tool; no detach. Tags are reusable across ta
 | ------- | ---------- | ----------------------- |
 | CREATED | row exists | yes (immutable in code) |
 
-Transition: create only. No edit/delete. `itemType`/`itemId` are polymorphic; only `"task"` is used by comment alerts. Comment creation triggers assignee/mention alerts post-commit.
+Transition: create (including threaded `replyToId` replies to a comment on the same task) and confirmed audited deletion without a typed reason. Edits are not implemented. `itemType`/`itemId` are polymorphic; only `"task"` is used by comment alerts. Comment creation triggers assignee/mention alerts post-commit; @email mentions can target any project member who can see the task, not only assignees. When the recipient's daily diary is enabled, the daily digest carries recent mentions instead of an immediate mention email.
 
 ## Domain: Email Alert and Preference
 
@@ -192,9 +192,10 @@ Transition: create only. No edit/delete. `itemType`/`itemId` are polymorphic; on
 | dueSoon    | true    | `runDueAlerts`      |
 | overdue    | true    | `runDueAlerts`      |
 | comment    | true    | `notifyTaskComment` |
-| mention    | true    | `notifyTaskComment` |
+| mention    | true    | `notifyTaskComment` (or daily diary when digest is on) |
+| digest     | true    | `runDailyDigests` (tasks + recent mentions) |
 
-Invariants: only current assignees receive email; actor excluded; mention alert wins over comment alert for the same comment; dedupe key unique. **Claim-before-send and `take:500` are defects** (GAP-06).
+Invariants: assignees receive comment email; mentioned project members with task visibility receive mention email; actor excluded; mention wins over comment alert for the same comment; dedupe key unique. **Claim-before-send and `take:500` are defects** (GAP-06).
 
 ## Domain: Backup and Restore
 
