@@ -158,6 +158,8 @@ DOC-RA (required) · `/documents` → open the saved document → **Notes** pane
 ### Mermaid diagrams
 
 **Required:** Documents → Open and Documents → Edit show the same native Mermaid drawing. Writers can edit directly in either place. Nonwriters have read-only access: pan, zoom, fit, open full screen and inspect notes.
+- **Find in flowchart:** Open Find in either the reader or editor, type text and see every matching node, group and connection label. Click a result or use Previous/Next (Enter/Shift+Enter) to select and center the related object.
+
 
 - **Reader:** Changes stay in a local draft. Save submits the [versioned document change](ENTITY_LIFECYCLES.md#mermaid-diagrams); Cancel discards it and restores the saved chart.
 - **Flowcharts:** Add Node creates a standalone step. Select an unlocked node → Add connected node to branch from it. Select a connection → click its + to insert a step, or drag either endpoint circle onto another unlocked node. Dropping on empty space cancels. The original connection keeps its notes and label on the first segment.

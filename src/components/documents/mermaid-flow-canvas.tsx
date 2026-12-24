@@ -11,11 +11,13 @@ import {
   type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Maximize2, MessageSquare, Minimize2 } from "lucide-react";
+import { Maximize2, MessageSquare, Minimize2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Layout, Offset } from "@/lib/documents/mermaid-layout";
 import MermaidPreview, { PreviewImage } from "./mermaid-preview";
 import { MermaidFocus } from "./mermaid-focus";
+import { MermaidSearchBar } from "./mermaid-search";
+import { mermaidSearchItems, type MermaidSearchItem } from "@/lib/documents/mermaid-search";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { useNoteDrafts } from "./notes-panel";
 import { cn } from "@/lib/utils";
@@ -172,12 +174,41 @@ export default function MermaidFlowCanvas(props: CanvasProps) {
 
 function DiagramReader({ flow, layout, onMove }: CanvasProps) {
   const [expanded, setExpanded] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchSelection, setSearchSelection] = useState<MermaidSearchItem | null>(null);
   const source=flow ? flow.source : layout.source;
   const {rail,toggle,view,railExpanded,setFullscreenOpen,notesContext,diagramKey,diagramNotes,activeNoteIds,selectedAnchor,notesVisible,clearEntity,selectEntity}=useChartNotes(source,expanded,()=>setExpanded(false),flow);
-  const surface = useFlowSurface(flow, view?.nodes ?? [], view?.edges ?? []);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
+  const searchItems = useMemo(
+    () => (flow ? mermaidSearchItems(flow) : []),
+    [flow],
+  );
+  function selectSearchItem(item: MermaidSearchItem | null) {
+    setSearchSelection(item);
+    if (!item || !flow) return;
+    const rf = instance.current;
+    if (!rf) return;
+    if (item.type === "edge") {
+      const edge = flow.edges.find((candidate) => candidate.id === item.id);
+      if (edge)
+        void rf.fitView({
+          nodes: [{ id: edge.source }, { id: edge.target }],
+          padding: 0.6,
+          maxZoom: 1.5,
+          duration: 250,
+        });
+    } else {
+      void rf.fitView({
+        nodes: [{ id: item.id }],
+        padding: 0.8,
+        maxZoom: 1.5,
+        duration: 250,
+      });
+    }
+  }
+  const surface = useFlowSurface(flow, view?.nodes ?? [], view?.edges ?? []);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -223,6 +254,25 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
         {layout && onMove && <div className="mr-auto flex items-center gap-2 text-xs">Drag items to arrange · arrows to nudge
         <Button type="button" size="sm" variant="outline" disabled={!layout.nodes.some(n=>n.offset.x||n.offset.y)} onClick={()=>onMove("",{x:0,y:0})}>Reset layout</Button></div>}
 
+        {flow && (
+          <Button
+            type="button"
+            size="sm"
+            variant={searchOpen ? "default" : "outline"}
+            aria-pressed={searchOpen}
+            onClick={() => {
+              if (searchOpen) {
+                setSearchOpen(false);
+                selectSearchItem(null);
+              } else setSearchOpen(true);
+            }}
+            title="Find text in diagram"
+            aria-label="Find text in diagram"
+          >
+            <Search />
+            <span>Find</span>
+          </Button>
+        )}
         {toggle}
         <Button
           type="button"
@@ -247,6 +297,13 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
         aria-label="Mermaid diagram"
       >
         {surface.frame}
+        {flow && searchOpen && (
+          <MermaidSearchBar
+            items={searchItems}
+            onSelect={selectSearchItem}
+            onClose={() => setSearchOpen(false)}
+          />
+        )}
         {layout ? (
           <MermaidPreview flow={layout} onPaneClick={clearEntity} items={{diagramKey,nodes:layout.nodes,onMove,onSelect:notesContext ? (node)=>selectEntity('node',node.id,node.label) : undefined,notes:notesVisible ? diagramNotes : [], activeNoteIds,selectedId:selectedAnchor?.entityId}}/>
         ) : surface.imageOnly ? (
@@ -255,8 +312,27 @@ function DiagramReader({ flow, layout, onMove }: CanvasProps) {
           <ReactFlow<MermaidCanvasNode, Edge>
             proOptions={{ hideAttribution: true }}
             className={surface.boxes ? 'native-flow' : undefined}
-            nodes={surface.nodes.map((node) => ({ ...node, selectable: !!notesContext, draggable: false, connectable: false }))}
-            edges={surface.edges}
+            nodes={surface.nodes.map((node) => ({
+              ...node,
+              selectable: !!notesContext,
+              draggable: false,
+              connectable: false,
+              selected: Boolean(
+                node.selected ||
+                  (searchSelection &&
+                    searchSelection.type !== "edge" &&
+                    searchSelection.id === node.id),
+              ),
+            }))}
+            edges={surface.edges.map((edge) => ({
+              ...edge,
+              selected: Boolean(
+                edge.selected ||
+                  (searchSelection &&
+                    searchSelection.type === "edge" &&
+                    searchSelection.id === edge.id),
+              ),
+            }))}
             nodeTypes={mermaidNodeTypes}
             edgeTypes={surfaceEdges}
             onPaneClick={clearEntity}

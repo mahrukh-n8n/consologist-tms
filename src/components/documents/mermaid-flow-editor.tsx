@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -57,6 +58,7 @@ import {
   Plus,
   RectangleEllipsis,
   RectangleHorizontal,
+  Search,
   SendToBack,
   Square,
   StickyNote,
@@ -70,6 +72,8 @@ import { insertFlowNode, reconnectFlow, type Insertion } from "@/lib/documents/m
 import { ConnectionTools } from "./mermaid-connection-tools";
 import { useChartNotes } from "./mermaid-flow-canvas";
 import { MermaidFocus } from "./mermaid-focus";
+import { MermaidSearchBar } from "./mermaid-search";
+import { mermaidSearchItems, type MermaidSearchItem } from "@/lib/documents/mermaid-search";
 import { useFlowSurface, surfaceEdges } from "./mermaid-flow-surface";
 import { PreviewImage } from "./mermaid-preview";
 import { Input } from "@/components/ui/input";
@@ -363,6 +367,7 @@ export default function MermaidFlowEditor({
   const [draftSource, setDraftSource] = useState(state.source);
   const [codeCollapsed, setCodeCollapsed] = useState(true);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const instance = useRef<ReactFlowInstance<MermaidCanvasNode, Edge> | null>(
     null,
   );
@@ -371,6 +376,47 @@ export default function MermaidFlowEditor({
   const gutterRef = useRef<HTMLDivElement>(null);
   if (flow.state !== state) setFlow(mermaidFlowToReactFlow(state, flow));
   const notes = useChartNotes(state.source, expanded, () => setExpanded(false), state, flow);
+  const searchItems = useMemo(() => mermaidSearchItems(state), [state]);
+  function selectSearchItem(item: MermaidSearchItem | null) {
+    if (!item) {
+      setFlow((current) => ({
+        ...current,
+        nodes: current.nodes.map((node) => ({ ...node, selected: false })),
+        edges: current.edges.map((edge) => ({ ...edge, selected: false })),
+      }));
+      return;
+    }
+    setFlow((current) => ({
+      ...current,
+      nodes: current.nodes.map((node) => ({
+        ...node,
+        selected: item.type !== "edge" && node.id === item.id,
+      })),
+      edges: current.edges.map((edge) => ({
+        ...edge,
+        selected: item.type === "edge" && edge.id === item.id,
+      })),
+    }));
+    const edge =
+      item.type === "edge"
+        ? state.edges.find((candidate) => candidate.id === item.id)
+        : undefined;
+    if (edge) {
+      void instance.current?.fitView({
+        nodes: [{ id: edge.source }, { id: edge.target }],
+        padding: 0.6,
+        maxZoom: 1.5,
+        duration: 250,
+      });
+    } else {
+      void instance.current?.fitView({
+        nodes: [{ id: item.id }],
+        padding: 0.8,
+        maxZoom: 1.5,
+        duration: 250,
+      });
+    }
+  }
   function onChange(next: MermaidFlow) {
     // Keep the original anchor even when source edits discard the previous layout.
     saveFlow({ ...next, diagramKey: notes.diagramKey });
@@ -966,6 +1012,23 @@ export default function MermaidFlowEditor({
               Auto layout
             </Button>
             <div className="ml-auto flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={searchOpen ? "default" : "outline"}
+                aria-pressed={searchOpen}
+                onClick={() => {
+                  if (searchOpen) {
+                    setSearchOpen(false);
+                    selectSearchItem(null);
+                  } else setSearchOpen(true);
+                }}
+                title="Find text in diagram"
+                aria-label="Find text in diagram"
+              >
+                <Search />
+                Find
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -1596,6 +1659,13 @@ export default function MermaidFlowEditor({
           aria-label="Mermaid diagram canvas"
         >
           {surface.frame}
+          {searchOpen && (
+            <MermaidSearchBar
+              items={searchItems}
+              onSelect={selectSearchItem}
+              onClose={() => setSearchOpen(false)}
+            />
+          )}
           {surface.imageOnly ? (
             <PreviewImage result={surface.image} onPaneClick={notes.clearEntity} />
           ) : (
