@@ -13,6 +13,7 @@ import {
   Settings,
   type LucideIcon,
   FileText,
+  FileCog,
 } from "lucide-react";
 
 export interface NavItem {
@@ -57,6 +58,12 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Discussions", href: "/discussions", icon: FileText, pageKey: "discussions", hidden: true },
       { label: "Calendar", href: "/dashboard/calendar", icon: FileText, pageKey: "dashboard-calendar", hidden: true },
       { label: "Time", href: "/dashboard/time", icon: FileText, pageKey: "dashboard-time", hidden: true },
+    ],
+  },
+  {
+    title: "Tools",
+    items: [
+      { label: "PDF Tools", href: "/tools", icon: FileCog, pageKey: "tools" },
     ],
   },
   {

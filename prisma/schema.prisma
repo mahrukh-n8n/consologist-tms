@@ -104,6 +104,7 @@ model Company {
   googleDrive               CompanyGoogleDrive?
   backups                   Backup[]
   backupSchedules           BackupSchedule[]
+  toolRuns                  ToolRun[]
 
   @@map("companies")
 }
@@ -145,6 +146,7 @@ model User {
   savedSearches             SavedSearch[]
   backups                   Backup[]
   documentNoteReads         DocumentNoteRead[]
+  toolRuns                  ToolRun[] @relation("ToolRunCreator")
 
   @@map("users")
 }
@@ -960,4 +962,44 @@ model EmailAlertPreference {
 
   @@unique([userId, companyId])
   @@map("email_alert_preferences")
+}
+
+// ─── Tools (PDF tools + run history) ───
+
+model ToolRun {
+  id             Int       @id @default(autoincrement())
+  companyId      Int       @map("company_id")
+  toolKey        String    @map("tool_key")
+  status         String    @default("SUCCESS")
+  params         Json      @default("{}")
+  inputFiles     Json      @default("[]") @map("input_files")
+  errorMessage   String?   @map("error_message")
+  outputCount    Int       @default(0) @map("output_count")
+  totalOutputSize Int      @default(0) @map("total_output_size")
+  createdById    Int       @map("created_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  completedAt    DateTime? @map("completed_at")
+
+  company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User         @relation("ToolRunCreator", fields: [createdById], references: [id])
+  outputs   ToolOutput[]
+
+  @@index([companyId, toolKey, createdAt])
+  @@index([companyId, createdAt])
+  @@map("tool_runs")
+}
+
+model ToolOutput {
+  id        Int      @id @default(autoincrement())
+  runId     Int      @map("run_id")
+  fileName  String   @map("file_name")
+  mimeType  String   @map("mime_type")
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  run ToolRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("tool_outputs")
 }

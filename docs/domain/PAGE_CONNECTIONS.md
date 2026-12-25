@@ -171,3 +171,10 @@ Show notes → select a saved item to inspect its thread. Writers can comment or
 Diagram notes start hidden inline and open on each full-screen entry. The first inline selection opens notes. Hide notes or Close notes keeps the rail closed across selections until Show notes; selection still updates the filter. Click the background or All notes to see the whole diagram's threads again. Closing full screen restores the inline visibility setting. Ctrl/⌘-click two unlocked nodes to align, or three or more to distribute.
 
 Flowchart tools include theme, direction, auto layout, 1:1 zoom, align/distribute, node and edge styling, duplicate, delete, lock, ordering and PNG export. Double-click a node to edit its label.
+
+### PDF Tools
+
+- Route `/tools` (pageKey `tools`) appears in the **Tools** nav section as **PDF Tools** (desktop and mobile share `nav-sections.ts`).
+- Page loads the tool catalog grouped into Organize Pages, Combine & Overlay, Text & Markup, Images and Document, plus the 20 latest runs per tool. Each tool opens a dialog with file inputs, option fields, input preview, current-run output, preview/download and per-tool history (including failed runs) with audited delete.
+- Output links use `GET /api/tools/outputs/[id]`, requiring `tools` page access; `?download=1` switches to attachment disposition.
+- Permission template page `tools` may require approval: `runPdfToolAction` stores a `PendingApproval` (`tools.pdf_run`) with base64 inputs; approval executes the same gatekeeper.

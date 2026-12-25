@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-const guides = ["index.html", "documents.html"];
+const guides = ["index.html", "documents.html", "tools.html"];
 export const dynamic = "force-static";
 export const dynamicParams = false;
 

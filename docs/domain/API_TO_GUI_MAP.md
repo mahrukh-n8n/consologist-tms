@@ -203,3 +203,16 @@ DOC-RA (required) · **Re-anchor → Confirm** and MCP `documents.reanchor_note 
 | `passage` | New target at the current saved `version`. For text use rendered UTF-16 `start`, exact `quote` and surrounding `prefix`/`suffix`. For charts copy the returned node, group or edge `anchor` including `diagram` (`diagramKey`, `entityType`, `entityId`, `label`). Never pass `null` to detach. |
 
 Apply normal document write authorization and MCP write enablement. Route approval-required writes through the existing approval flow; return pending status, not a moved thread. Audit dispatch outcomes and record the successful move with actor, root and before/after anchors. Read back with `documents.get` to verify the same attachment ID and new `passage`; on conflict fetch fresh state before retrying.
+
+### PDF Tools actions and routes
+
+| Contract | Kind | GUI source | Shared logic |
+|---|---|---|---|
+| `runPdfToolAction` | server action | `/tools` tool dialog form (`toolKey`, `param.*`, `input.*`) | `parseToolParams`/`parseToolFiles` → `gkRunPdfTool` (or `PendingApproval` `tools.pdf_run`) |
+| `deleteToolRunAction` | server action | history row delete form (`runId`, `reason`) | `gkDeleteToolRun` (Serializable + `DeletionAudit`) |
+| `GET /api/tools/outputs/[id]` | route | Preview / Download buttons | `readToolOutput` scoped to run company; requires `tools` access |
+| `tools.list_pdf_tools` | MCP READ | tool catalog | `PDF_TOOLS` |
+| `tools.list_pdf_runs` / `tools.get_pdf_run` | MCP READ | history panel | `listToolRuns` / `gkGetPdfToolRun` |
+| `tools.run_pdf` | MCP WRITE | Run button | `runPdfToolMcpSchema` → `gkRunPdfTool` |
+| `tools.read_pdf_output` | MCP READ | Preview / Download | `readToolOutput` |
+| `tools.delete_pdf_run` | MCP WRITE | Delete run | `deleteToolRunSchema` → `gkDeleteToolRun` |

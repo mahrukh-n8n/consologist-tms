@@ -13,6 +13,7 @@ import { tagTools } from "./tools/tags";
 import { permissionTools } from "./tools/permissions";
 import { documentTools } from "./tools/documents";
 import { statusTools } from "./tools/statuses";
+import { toolTools } from "./tools/tools";
 
 let registered = false;
 
@@ -24,7 +25,7 @@ export function registerMcpTools(): void {
 
   for (const tool of [
     ...taskTools, ...taskFileTools, ...backupTools, ...userTools, ...accountTools,
-    ...projectTools, ...collaborationTools, ...fileTools, ...tagTools, ...permissionTools, ...documentTools, ...statusTools,
+    ...projectTools, ...collaborationTools, ...fileTools, ...tagTools, ...permissionTools, ...documentTools, ...statusTools, ...toolTools,
   ]) {
     if (!pageRegistry.getPageByKey(tool.requiredPageKey)) {
       throw new Error(`MCP tool "${tool.name}" uses unknown page key "${tool.requiredPageKey}".`);

@@ -275,3 +275,8 @@ Historical checks only. The [single native drawing and reader drafts](OPEN_GAPS.
 ### Mermaid entity notes (2026-12-19)
 
 A Chromium check rendered a document-style Mermaid group with node, group and edge notes, verified note badges, active entity highlighting, node/group/edge selection, nested reply threads, New badges, reply controls, the full-screen diagram note rail and its notes visibility toggle. Unit tests cover diagram indexing, stable source keys, schema validation, gatekeeper acceptance/rejection of Mermaid entity anchors and the opt-in `documents.get` diagram catalog.
+
+## PDF Tools (2026-12-25)
+
+- Static + automated verification ran: `npx vitest run src/lib/tools/pdf/operations.test.ts src/lib/mutations/tools.test.ts` (29 tests) covering all 19 PDF operations, input validation, failed-run recording, audited deletion and metadata-only snapshots.
+- Not yet runtime-verified: authenticated browser uploads/downloads against Postgres, approval-required PDF run execution, backup/restore with output bytes, and MCP server calls (`tools.*`). Treat those as statically traced only until exercised in a running stack.

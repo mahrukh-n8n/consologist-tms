@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF Tools · Consologist TMS</title></head>
+<body><main>
+<h1>PDF Tools</h1>
+<p>Open <a href="/tools">Tools → PDF Tools</a> to edit PDF files without leaving the workspace. Choose a tool card, upload the required files, set its options and choose <strong>Run</strong>. The result appears under <strong>This run’s output</strong> with <strong>Preview</strong> and <strong>Download</strong>. Click <strong>Preview</strong> on a selected input PDF to check pages before running.</p>
+<p>Every run is saved under that tool’s history with its status, time, who ran it, input file names, options and output files. Failed runs are kept with the error message so you can see what went wrong. Use <strong>Delete run</strong> and enter a reason to remove a run and its output files; deletion is recorded in the audit log.</p>
+<p>Limits: each file may be up to 20 MB and all files in one run up to 40 MB in total. Only unencrypted PDFs can be edited. Up to two PDF runs execute at the same time; if the tools are busy, try again in a moment. Outputs and history are visible only to members with access to the PDF Tools page. Workspace backups include run history and output files.</p>
+
+<h2>Organize Pages</h2>
+<ul>
+<li><strong>Split PDF</strong> creates several PDFs: split every N pages, or list comma-separated page groups such as <code>1-3, 4-6</code> where each group becomes its own file.</li>
+<li><strong>Extract pages</strong> copies selected pages into a new PDF in the order listed.</li>
+<li><strong>Remove pages</strong> deletes selected pages; at least one page must remain.</li>
+<li><strong>Reorder pages</strong> lists pages in the new order, e.g. <code>3,1,2</code>; pages left out are appended in their original order.</li>
+<li><strong>Rotate pages</strong> rotates selected pages clockwise by 90, 180 or 270 degrees.</li>
+<li><strong>Crop pages</strong> trims margins in PDF points (72 points = 1 inch) from selected pages.</li>
+</ul>
+
+<h2>Combine &amp; Overlay</h2>
+<ul>
+<li><strong>Merge PDFs</strong> combines two to ten PDFs into one file in the selected order.</li>
+<li><strong>Insert pages from PDF</strong> copies pages from one PDF into another, before a chosen page or appended at the end.</li>
+<li><strong>Add blank pages</strong> inserts blank pages with a matching, A4, Letter, Legal or custom size.</li>
+<li><strong>Duplicate pages</strong> appends copies of selected pages.</li>
+<li><strong>Overlay PDF</strong> stamps one page of another PDF onto selected base pages; choose fit, stretch or original size and opacity.</li>
+</ul>
+
+<h2>Text &amp; Markup</h2>
+<ul>
+<li><strong>Add text</strong> draws text on selected pages with a standard font, size, color, opacity, alignment, wrapping, rotation and preset or custom position.</li>
+<li><strong>Add watermark</strong> stamps semi-transparent tiled or centred text.</li>
+<li><strong>Add page numbers</strong> stamps numbers in a header or footer using presets or a custom format with <code>{page}</code> and <code>{total}</code>.</li>
+<li><strong>Draw shape or cover area</strong> draws rectangles, ellipses or lines, including white cover boxes. A cover box hides content visually but is not permanent redaction.</li>
+</ul>
+
+<h2>Images</h2>
+<ul>
+<li><strong>Add image</strong> embeds a PNG or JPEG on selected pages with optional size, aspect ratio, position, rotation and opacity.</li>
+<li><strong>Remove images</strong> removes raster image drawings from selected pages while keeping text and vector shapes. Images inside embedded form objects are not removed.</li>
+</ul>
+
+<h2>Document</h2>
+<ul>
+<li><strong>Edit metadata</strong> changes title, author, subject, keywords, creator, producer and creation/modification dates. Blank fields stay as they are unless <strong>Clear fields left blank</strong> is enabled.</li>
+<li><strong>Attach file</strong> embeds a file inside the PDF so readers show it in their attachments panel.</li>
+</ul>
+
+<h2>Page selection</h2>
+<p>Where a tool asks for pages, use 1-based numbers and ranges such as <code>1-3,5,8-10</code>, or <code>all</code> for every page. Invalid, duplicate-when-not-allowed or out-of-range pages are rejected with a clear message.</p>
+
+<h2>Agent access</h2>
+<p>Every PDF tool is available through MCP using the same validation, permissions, approvals and history. Use <code>tools.list_pdf_tools</code> to read each tool’s inputs and fields, <code>tools.run_pdf</code> to run it with base64 files, <code>tools.list_pdf_runs</code> and <code>tools.get_pdf_run</code> to read history, <code>tools.read_pdf_output</code> to download an output and <code>tools.delete_pdf_run</code> to delete a run with a reason. Writes require an MCP key with writes enabled and follow the same page permission and approval rules.</p>
+<div class="doc-timestamp">Last updated: 2026-12-25</div>
+</main></body></html>

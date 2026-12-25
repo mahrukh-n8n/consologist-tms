@@ -52,6 +52,7 @@ import { attachTags, deleteTag, detachTag, renameTag } from "@/lib/tasks/tags";
 import { assignTemplate } from "@/modules/auth-rbac/services/assignment-service";
 import { uploadWorkspaceFile } from "@/lib/files/service";
 import { markAllAsRead } from "@/lib/notifications/service";
+import { gkRunPdfTool } from "@/lib/mutations/tools";
 import {
   deleteDocumentWithAudit,
   gkAddDocumentAttachment,
@@ -726,6 +727,34 @@ async function executeCustomStatusArchive(
   return { entityId: null };
 }
 
+async function executePdfToolRun(
+  db: Db,
+  payload: Record<string, unknown>,
+  submitterId: number,
+  companyId: number,
+) {
+  const rawFiles = (payload["files"] ?? {}) as Record<
+    string,
+    { name: string; mimeType: string; base64: string }[]
+  >;
+  const files = Object.fromEntries(
+    Object.entries(rawFiles).map(([name, list]) => [
+      name,
+      (list ?? []).map((file) => ({
+        name: file.name,
+        mimeType: file.mimeType,
+        bytes: Buffer.from(file.base64 ?? "", "base64"),
+      })),
+    ]),
+  );
+  const run = await gkRunPdfTool(db, companyId, submitterId, {
+    toolKey: payload["toolKey"],
+    params: payload["params"] ?? {},
+    files,
+  });
+  return { entityId: run.id, result: { runId: run.id, outputs: run.outputs } };
+}
+
 async function executeBackupScheduleSave(
   db: Db,
   payload: Record<string, unknown>,
@@ -782,6 +811,7 @@ const HANDLERS: Record<string, Handler> = {
   "tags.detach": executeTagDetach,
   "permissions.assign_template": executeAssignTemplate,
   "files.upload": executeFileUpload,
+  "tools.pdf_run": executePdfToolRun,
   "notifications.mark_read": executeMarkRead,
   TaskList: executeTaskListCreate,
   "tasks.update": executeTaskUpdate,

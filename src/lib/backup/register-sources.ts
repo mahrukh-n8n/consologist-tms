@@ -156,6 +156,33 @@ function documentAttachmentsSource(): DataSource {
   return source;
 }
 
+
+function toolOutputsSource(): DataSource {
+  const source = childSource({
+    key: "tool-outputs",
+    displayName: "Tool output files",
+    group: BACKUP_GROUP.CONTENT,
+    dependsOn: ["tool-runs"],
+    model: (db) => db.toolOutput,
+    parentRelation: "run",
+    remapFks: (row) => {
+      row.data = Buffer.from(row.data, "base64");
+    },
+  });
+  source.export = async (db, companyId) => {
+    const rows = await db.toolOutput.findMany({
+      where: { run: { is: { companyId } } },
+      orderBy: { id: "asc" },
+    });
+    return rows.map((row) => ({
+      ...row,
+      data: Buffer.from(row.data).toString("base64"),
+    }));
+  };
+  installPagedExport(source, "toolOutput");
+  return source;
+}
+
 function documentNoteReadsSource(): DataSource {
   return childSource({
     key: "document-note-reads",
@@ -752,6 +779,17 @@ export function registerBackupSources(): void {
           row.updatedById = remap(idMaps, "users", row.updatedById);
       },
     }),
+    simpleSource({
+      key: "tool-runs",
+      displayName: "Tool Runs",
+      group: BACKUP_GROUP.CONTENT,
+      dependsOn: ["users"],
+      model: (db: any) => db.toolRun,
+      remapFks: (row, idMaps) => {
+        row.createdById = remap(idMaps, "users", row.createdById);
+      },
+    }),
+    toolOutputsSource(),
     documentAttachmentsSource(),
     documentNoteReadsSource(),
     simpleSource({

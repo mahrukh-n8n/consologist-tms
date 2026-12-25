@@ -297,3 +297,22 @@ For stored `tms-mermaid` changes, retain the existing `diagramKey` and all survi
 **Layout and identity.** Mermaid computes the drawing for both storage formats. Legacy parser coordinates neither move items nor select a renderer. A drag or nudge records an explicit offset from the native position; reset removes it. Raw `mermaid` source can end with a validated `%% tms-layout-v1` comment. Layout metadata is excluded from the source key, so moving an item preserves its notes. Replacing raw source resets offsets and may unlink anchors. Activating a text or voice note highlights its node, group or edge without editing the chart or incrementing the document version.
 
 The gatekeeper checks diagram count, source length, family headers, flowchart syntax, `tms-mermaid` schema, node and edge limits, unique IDs and endpoint references. Report render errors for source correction. Archive, restore, deletion and backup follow the document lifecycle.
+
+## Domain: PDF Tool Runs
+
+### States
+- **SUCCESS** — operation completed; one or more `ToolOutput` files stored.
+- **FAILED** — operation or PDF parsing failed; error message saved; no output rows.
+
+### Transitions
+| From | To | Trigger |
+|---|---|---|
+| — | SUCCESS | Gatekeeper validates inputs, runs operation, stores outputs in one transaction |
+| — | FAILED | Operation throws after input validation; FAILED row stored then error rethrown |
+| SUCCESS / FAILED | (deleted) | Audited delete by permissioned user with reason; metadata snapshot in `DeletionAudit`, outputs cascade |
+
+### Invariants
+- Tool key must exist in the catalog; params and file kinds/counts/sizes validated before any row is written.
+- Input and output file bytes are never stored in deletion audit snapshots; only metadata.
+- Output files are owned by exactly one run and removed with it.
+- Failed runs never have outputs (`outputCount = 0`).
